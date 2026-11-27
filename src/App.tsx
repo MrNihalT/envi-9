@@ -1,0 +1,40 @@
+import { useLayoutEffect } from "react";
+import { MotionConfig } from "motion/react";
+import { SmoothScrollWrapper } from "./envi9/components/SmoothScrollWrapper";
+import { Navigation } from "./envi9/components/Navigation";
+import { HeroSection } from "./envi9/sections/HeroSection";
+import { ThemeShowcase } from "./envi9/sections/ThemeShowcase";
+import { EventsSection, ScheduleTimeline } from "./envi9/sections/Programme";
+import { FestivalInfo } from "./envi9/sections/FestivalInfo";
+import "./envi9/styles/theme.css";
+
+export default function App() {
+  useLayoutEffect(() => {
+    // Old bookmarks open the current programme instead of last year's registration.
+    if (/^\/(events|arcade)(\/|$)/.test(location.pathname)) {
+      history.replaceState(null, "", "/#events");
+    } else if (location.pathname === "/schedule") {
+      history.replaceState(null, "", "/#schedule");
+    }
+    const id = location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <SmoothScrollWrapper>
+        <div className="envi9" id="top">
+          <a className="skip" href="#main">Skip to content</a>
+          <Navigation />
+          <main id="main" tabIndex={-1}>
+            <HeroSection />
+            <ThemeShowcase />
+            <EventsSection />
+            <ScheduleTimeline />
+            <FestivalInfo />
+          </main>
+        </div>
+      </SmoothScrollWrapper>
+    </MotionConfig>
+  );
+}
