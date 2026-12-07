@@ -134,36 +134,253 @@ function roofTexture() {
   return texture;
 }
 
-function gateLetteringTexture() {
+/** Sign plane in world units: the lettering canvas maps 1:1 onto a 14 x 5.8 plane whose top edge is at y = 12.1. */
+const GATE_SIGN = { width: 14, height: 5.8, top: 12.1 };
+
+/**
+ * Sets "ARKHAM ASYLUM" between the gate's two iron rails. Both rails are sampled from the same curves
+ * that build the tubes, so every letter sits on the band's real centerline, turns with the rail's local
+ * slope, and is spaced by arc length (not x), so letters near the steep ends do not crowd together.
+ */
+function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Curve<THREE.Vector3>, manager: THREE.LoadingManager) {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
   canvas.height = 848;
   const ctx = canvas.getContext("2d")!;
+  const unit = canvas.width / GATE_SIGN.width;
+  const toCanvas = (x: number, y: number) => [(x + GATE_SIGN.width / 2) * unit, (GATE_SIGN.top - y) * unit] as const;
+
+  // y(x) for a rail, linearly interpolated from dense samples (each rail is monotonic in x on either side).
+  const sample = (curve: THREE.Curve<THREE.Vector3>) => curve.getPoints(480).sort((a, b) => a.x - b.x);
+  const upperPoints = sample(upper);
+  const lowerPoints = sample(lower);
+  const yAt = (points: THREE.Vector3[], x: number) => {
+    let index = 1;
+    while (index < points.length - 1 && points[index].x < x) index++;
+    const a = points[index - 1], b = points[index];
+    return a.y + (b.y - a.y) * THREE.MathUtils.clamp((x - a.x) / (b.x - a.x || 1), 0, 1);
+  };
+  const middle = (x: number) => (yAt(upperPoints, x) + yAt(lowerPoints, x)) / 2;
+  const band = Math.min(...[-5.5, -3, 0, 3, 5.5].map(x => yAt(upperPoints, x) - yAt(lowerPoints, x)));
+
+  // Arc-length table along the band's centerline, kept clear of the gateposts.
+  const span = 6.15;
+  const steps = 600;
+  const table: { x: number; length: number }[] = [];
+  let length = 0;
+  for (let step = 0; step <= steps; step++) {
+    const x = -span + 2 * span * step / steps;
+    if (step) {
+      const previous = table[step - 1].x;
+      length += Math.hypot(x - previous, middle(x) - middle(previous));
+    }
+    table.push({ x, length });
+  }
+  const xAtLength = (target: number) => {
+    let index = 1;
+    while (index < table.length - 1 && table[index].length < target) index++;
+    const a = table[index - 1], b = table[index];
+    return a.x + (b.x - a.x) * (target - a.length) / (b.length - a.length || 1);
+  };
+
   const title = "ARKHAM ASYLUM";
+  const fontFamily = `Cinzel, Georgia, serif`;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+
+  /** Seeded PRNG (mulberry32), so the decay pattern is identical on every visit. */
+  const seeded = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  /** Letters that have worked loose from their rivets: index in the title -> extra turn (rad) and drop (x cap height). */
+  const loose: Record<number, { turn: number; drop: number }> = { 2: { turn: -.09, drop: .05 }, 9: { turn: .27, drop: .16 } };
+
+  const draw = () => {
+    const random = seeded(1913);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Size from the band: capitals fill about 62% of the gap between the rails, then shrink if the line is too long.
+    ctx.font = `700 100px ${fontFamily}`;
+    const capRatio = ctx.measureText("H").actualBoundingBoxAscent / 100 || .69;
+    const tracking = .1;
+    const measure = (size: number) => {
+      ctx.font = `700 ${size}px ${fontFamily}`;
+      return [...title].map(letter => (letter === " " ? ctx.measureText("M").width * .55 : ctx.measureText(letter).width) + size * tracking);
+    };
+    let size = band * .62 * unit / capRatio;
+    let advances = measure(size);
+    const available = length * unit * .94;
+    const natural = advances.reduce((sum, advance) => sum + advance, 0);
+    if (natural > available) {
+      size *= available / natural;
+      advances = measure(size);
+    }
+    const total = advances.reduce((sum, advance) => sum + advance, 0) / unit;
+    const capHeight = capRatio * size;
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.lineJoin = "round";
+    const drips: { x: number; y: number; length: number; width: number }[] = [];
+    let cursor = (length - total) / 2;
+    for (let index = 0; index < title.length; index++) {
+      const advance = advances[index] / unit;
+      const x = xAtLength(cursor + advance / 2);
+      cursor += advance;
+      if (title[index] === " ") continue;
+      const letter = title[index];
+      const width = ctx.measureText(letter).width;
+      const slope = (middle(x + .01) - middle(x - .01)) / .02;
+      const [canvasX, canvasY] = toCanvas(x, middle(x));
+      ctx.save();
+      ctx.translate(canvasX, canvasY + (random() - .5) * capHeight * .06);
+      // Canvas y points down, so a rail rising to the right is a counter-clockwise (negative) turn.
+      // A small random lean on top makes the row look hand-hung and neglected.
+      ctx.rotate(-Math.atan(slope) + (random() - .5) * .07);
+      const hang = loose[index];
+      if (hang) {
+        // Swing a loose letter about its one remaining top-left rivet.
+        const pivotX = -width / 2, pivotY = -capHeight / 2;
+        ctx.translate(pivotX, pivotY + hang.drop * capHeight);
+        ctx.rotate(hang.turn);
+        ctx.translate(-pivotX, -pivotY);
+      }
+      const baseline = capHeight / 2;
+
+      // 1. A sickly green haze behind the metal, like gaslight through fog.
+      ctx.shadowColor = "rgba(126, 196, 138, .5)";
+      ctx.shadowBlur = size * .22;
+      ctx.fillStyle = "#0d120f";
+      ctx.fillText(letter, 0, baseline);
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+
+      // 2. Dark keyline, then tarnished bone-to-bronze metal that darkens toward the bottom.
+      ctx.lineWidth = size * .06;
+      ctx.strokeStyle = "#0e0b07";
+      ctx.strokeText(letter, 0, baseline);
+      const metal = ctx.createLinearGradient(0, -capHeight / 2, 0, baseline);
+      metal.addColorStop(0, "#ddd2ad");
+      metal.addColorStop(.45, "#b4a57a");
+      metal.addColorStop(1, "#6a5634");
+      ctx.fillStyle = metal;
+      ctx.fillText(letter, 0, baseline);
+
+      // Rust drips start at the letter's foot but fall straight down, so their origin is kept in canvas space.
+      const matrix = ctx.getTransform();
+      const count = 1 + Math.floor(random() * 3);
+      for (let drip = 0; drip < count; drip++) {
+        const foot = matrix.transformPoint(new DOMPoint((random() - .5) * width * .75, baseline - size * .02));
+        drips.push({ x: foot.x, y: foot.y, length: size * (.12 + random() * random() * .75), width: size * (.018 + random() * .03) });
+      }
+      ctx.restore();
+    }
+
+    // 3. Rust streaks: tapered runs that fade as they fall.
+    for (const drip of drips) {
+      const streak = ctx.createLinearGradient(0, drip.y, 0, drip.y + drip.length);
+      streak.addColorStop(0, "rgba(104, 46, 22, .85)");
+      streak.addColorStop(.7, "rgba(74, 32, 16, .45)");
+      streak.addColorStop(1, "rgba(60, 26, 12, 0)");
+      ctx.fillStyle = streak;
+      ctx.beginPath();
+      ctx.moveTo(drip.x - drip.width, drip.y);
+      ctx.quadraticCurveTo(drip.x - drip.width * .3, drip.y + drip.length * .6, drip.x, drip.y + drip.length);
+      ctx.quadraticCurveTo(drip.x + drip.width * .3, drip.y + drip.length * .6, drip.x + drip.width, drip.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(drip.x, drip.y + drip.length * .82, drip.width * .55, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(70, 30, 14, .35)";
+      ctx.fill();
+    }
+
+    // 4. Grime and verdigris blotches, painted only where metal already exists.
+    ctx.globalCompositeOperation = "source-atop";
+    for (let blotch = 0; blotch < 140; blotch++) {
+      ctx.fillStyle = random() < .35 ? `rgba(62, 104, 82, ${.18 + random() * .22})` : `rgba(28, 20, 10, ${.15 + random() * .3})`;
+      ctx.beginPath();
+      ctx.arc(random() * canvas.width, random() * canvas.height, size * (.03 + random() * .12), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 5. Corrosion: pits eaten through the metal.
+    ctx.globalCompositeOperation = "destination-out";
+    for (let pit = 0; pit < 2600; pit++) {
+      ctx.globalAlpha = .45 + random() * .55;
+      ctx.beginPath();
+      ctx.arc(random() * canvas.width, random() * canvas.height, .6 + random() * random() * size * .03, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+    texture.needsUpdate = true;
+  };
+
+  draw();
+  // Cinzel is a page font, so it may still be loading. Register with the scene's loading manager so
+  // the first reveal waits for it, then redraw with the real letterforms.
+  const fontKey = "gate-lettering-font";
+  manager.itemStart(fontKey);
+  document.fonts.load(`700 100px Cinzel`).catch(() => undefined).finally(() => {
+    draw();
+    manager.itemEnd(fontKey);
+  });
+  return texture;
+}
+
+/** Aged, backlit tower-clock dial: Roman numerals, minute track and an ivory face. */
+function clockDialTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1024;
+  const ctx = canvas.getContext("2d")!;
+  const c = 512;
+  const glow = ctx.createRadialGradient(c, c, 60, c, c, 500);
+  glow.addColorStop(0, "#efe2bd");
+  glow.addColorStop(.72, "#d9c79a");
+  glow.addColorStop(1, "#a58f61");
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(c, c, 506, 0, Math.PI * 2); ctx.fill();
+  // Soot and age stains keep the dial from looking new.
+  for (let i = 0; i < 26; i++) {
+    const angle = i * 2.39996, radius = 90 + (i * 53) % 360;
+    ctx.fillStyle = `rgba(70, 52, 28, ${.03 + (i % 5) * .012})`;
+    ctx.beginPath(); ctx.arc(c + Math.cos(angle) * radius, c + Math.sin(angle) * radius, 40 + (i * 17) % 70, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = "#20180f";
+  ctx.lineWidth = 6;
+  for (const radius of [470, 404]) { ctx.beginPath(); ctx.arc(c, c, radius, 0, Math.PI * 2); ctx.stroke(); }
+  // Minute track between the two rings; heavier marks at the hours.
+  for (let minute = 0; minute < 60; minute++) {
+    const angle = minute / 60 * Math.PI * 2;
+    const hour = minute % 5 === 0;
+    ctx.lineWidth = hour ? 12 : 5;
+    ctx.beginPath();
+    ctx.moveTo(c + Math.sin(angle) * 470, c - Math.cos(angle) * 470);
+    ctx.lineTo(c + Math.sin(angle) * (hour ? 404 : 440), c - Math.cos(angle) * (hour ? 404 : 440));
+    ctx.stroke();
+  }
+  // Roman numerals stand radially, as on traditional tower clocks; IIII is the customary clock four.
+  const numerals = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+  ctx.fillStyle = "#1a130b";
+  ctx.font = "bold 86px Georgia, serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "bold 164px Georgia, serif";
-  const advances = [...title].map(letter => letter === " " ? ctx.measureText("M").width * .72 : ctx.measureText(letter).width);
-  const total = advances.reduce((sum, advance) => sum + advance, 0);
-  let cursor = 0;
-  for (let index = 0; index < title.length; index++) {
-    const letter = title[index];
-    const x = -5.8 + 11.6 * (cursor + advances[index] / 2) / total;
-    cursor += advances[index];
-    if (letter === " ") continue;
-    const railY = 10.6 - 3.1 * Math.pow(Math.abs(x) / 7, 1.65);
-    const y = railY - .72;
+  numerals.forEach((numeral, hour) => {
+    const angle = hour / 12 * Math.PI * 2;
     ctx.save();
-    ctx.translate((x + 7) / 14 * canvas.width, (12.1 - y) / 5.8 * canvas.height);
-    ctx.rotate(x / 7 * .33);
-    // Warm brass matches the clock rim while the dark keyline keeps the letters legible.
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = "#1c150d";
-    ctx.strokeText(letter, 0, 0);
-    ctx.fillStyle = "#f0d192";
-    ctx.fillText(letter, 0, 0);
+    ctx.translate(c + Math.sin(angle) * 330, c - Math.cos(angle) * 330);
+    ctx.rotate(angle);
+    ctx.scale(.78, 1);
+    ctx.fillText(numeral, 0, 4);
     ctx.restore();
-  }
+  });
+  ctx.font = "italic 600 34px Georgia, serif";
+  ctx.fillStyle = "#3a2c18";
+  ctx.fillText("ARKHAM", c, c - 170);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -545,7 +762,6 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     harley: new THREE.MeshBasicMaterial({ map: paintMaps.harley, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
   };
   materials.push(wantedMaterial, harleyGateMaterial, paintMaterials.laugh, paintMaterials.harley);
-  const gateLetters = gateLetteringTexture();
   const posterMeshes: THREE.Mesh[] = [];
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material, parent: THREE.Object3D = scene) => {
     const geometry = new THREE.BoxGeometry(w, h, d);
@@ -800,21 +1016,53 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   wallDamage(-19.7, 8.8, -24.12, 1.25);
   wallDamage(16.2, 9.1, -24.12, 1.1);
   box(0, 21, -27.8, 1.6, 2.6, .16, glass);
-  const clockGeometry = new THREE.CylinderGeometry(1.7, 1.7, .18, 36);
+  const clockGeometry = new THREE.CylinderGeometry(1.7, 1.7, .18, 48);
   geometries.push(clockGeometry);
   const clock = new THREE.Mesh(clockGeometry, clockFace);
   clock.rotation.x = Math.PI / 2;
   clock.position.set(0, 20.8, -27.5);
   scene.add(clock);
-  const rimGeometry = new THREE.TorusGeometry(1.72, .12, 8, 48);
+  const rimGeometry = new THREE.TorusGeometry(1.72, .12, 10, 64);
   geometries.push(rimGeometry);
   const rim = new THREE.Mesh(rimGeometry, clockRim);
   rim.position.set(0, 20.8, -27.34);
   scene.add(rim);
-  const longHand = box(0, 21.24, -27.18, .09, .95, .1, clockRim);
-  longHand.rotation.z = -.35;
-  const shortHand = box(.3, 20.9, -27.17, .62, .09, .1, clockRim);
-  shortHand.rotation.z = .35;
+  // Backlit dial on the front of the drum. Basic material so it reads as lit glass at night.
+  const dialMap = clockDialTexture();
+  const dialGeometry = new THREE.CircleGeometry(1.66, 64);
+  const dialMaterial = new THREE.MeshBasicMaterial({ map: dialMap, color: 0xd8cdb4, toneMapped: false });
+  geometries.push(dialGeometry);
+  materials.push(dialMaterial);
+  const dial = new THREE.Mesh(dialGeometry, dialMaterial);
+  dial.position.set(0, 20.8, -27.4);
+  scene.add(dial);
+  // Each hand hangs from a pivot group at the dial center, so rotation.z turns it about the arbor.
+  // Lengths are fractions of the 1.66 dial radius: hour reaches the numerals, minute the minute track.
+  const handMaterial = new THREE.MeshStandardMaterial({ color: 0x14110d, roughness: .5, metalness: .55 });
+  const secondMaterial = new THREE.MeshStandardMaterial({ color: 0x8c1b1b, roughness: .5, metalness: .3 });
+  materials.push(handMaterial, secondMaterial);
+  const clockHand = (length: number, width: number, tail: number, z: number, material: THREE.Material) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 20.8, z);
+    scene.add(pivot);
+    const hand = box(0, (length - tail) / 2, 0, width, length + tail, .035, material, pivot);
+    hand.castShadow = false;
+    return pivot;
+  };
+  const hourHand = clockHand(.88, .13, .2, -27.37, handMaterial);
+  const minuteHand = clockHand(1.36, .085, .26, -27.33, handMaterial);
+  const secondHand = clockHand(1.42, .03, .36, -27.29, secondMaterial);
+  cylinder(0, 20.8, -27.27, .09, .06, clockRim).rotation.x = Math.PI / 2;
+  /** Sets the hands from the visitor's local time. Hour and minute sweep continuously; seconds tick. */
+  const setClock = (now: Date) => {
+    const seconds = now.getSeconds();
+    const minutes = now.getMinutes() + seconds / 60;
+    const hours = (now.getHours() % 12) + minutes / 60;
+    hourHand.rotation.z = -hours / 12 * Math.PI * 2;
+    minuteHand.rotation.z = -minutes / 60 * Math.PI * 2;
+    secondHand.rotation.z = -seconds / 60 * Math.PI * 2;
+  };
+  setClock(new Date());
   for (const x of [-3.4, 3.4]) box(x, 3.3, -20.44, .62, 6.6, .7, stone);
   box(0, 7.5, -20.4, 7.4, .55, .7, facadeTrim);
   arch(0, 7.5, -20, 7, 2.8, stone);
@@ -913,12 +1161,13 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const signBacking = new THREE.Mesh(signBackingGeometry, signBackingMaterial);
   signBacking.position.z = 11.90;
   scene.add(signBacking);
-  const signGeometry = new THREE.PlaneGeometry(14, 5.8);
+  const gateLetters = gateLetteringTexture(curve, lowerCurve, manager);
+  const signGeometry = new THREE.PlaneGeometry(GATE_SIGN.width, GATE_SIGN.height);
   const signMaterial = new THREE.MeshBasicMaterial({ map: gateLetters, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   geometries.push(signGeometry);
   materials.push(signMaterial);
   const sign = new THREE.Mesh(signGeometry, signMaterial);
-  sign.position.set(0, 9.2, 12.02);
+  sign.position.set(0, GATE_SIGN.top - GATE_SIGN.height / 2, 12.02);
   scene.add(sign);
 
   // The walk-through hall uses open, pointed stone arches so the far hall stays visible.
@@ -1097,7 +1346,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     }
   }
 
-  return { leaves, posterMeshes, scheduleBoard, setForeground, dispose: () => { foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, scheduleBoard, setForeground, setClock, dispose: () => { dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 export function AsylumScene({ hallView, hallPoster, onViewChange, onPosterChange, onPosterSelect, onWalk }: AsylumSceneProps) {
@@ -1251,7 +1500,19 @@ export function AsylumScene({ hallView, hallPoster, onViewChange, onPosterChange
     observer.observe(element);
     document.addEventListener("visibilitychange", render);
     resize();
+    // The tower clock follows real time. The scene renders on demand, so redraw once per second,
+    // only while the exterior is on screen and the clock face can still be in view.
+    let clockSecond = -1;
+    const tickClock = () => {
+      const now = new Date();
+      if (now.getSeconds() === clockSecond) return;
+      clockSecond = now.getSeconds();
+      model.setClock(now);
+      const bounds = element.getBoundingClientRect();
+      if (state.progress < .7 && bounds.bottom > 0 && bounds.top < innerHeight) render();
+    };
     const tick = (_time: number, deltaMs: number) => {
+      tickClock();
       const pose = galleryPose();
       const yaw = THREE.MathUtils.damp(viewMotion.yaw, pose.yaw, 6, deltaMs / 1000);
       const x = THREE.MathUtils.damp(viewMotion.x, pose.x, 5, deltaMs / 1000);

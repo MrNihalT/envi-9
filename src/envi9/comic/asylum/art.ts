@@ -6,7 +6,7 @@ export const eventArt: Record<string, Art> = {
   "star-of-envi": { src: "/cardImages/harley.jpg", pos: "50% 38%" },
   "escape-room": { src: "/cardImages/riddler.jpg", pos: "50% 22%" },
   "vibe-coding": { src: "/cardImages/bane.jpg", pos: "48% 30%" },
-  "ad-poster-making": { src: "/cardImages/quinn.jpg", pos: "45% 34%" },
+  "ad-poster-making": { src: "/cardImages/penguin.jpg", pos: "48% 28%" },
   debate: { src: "/cardImages/twoface.avif", pos: "80% 30%" },
   "ui-ux": { src: "/cardImages/scarecrow.jpg", pos: "50% 42%" },
   quiz: { src: "/cardImages/constantine-web.jpg", pos: "50% 34%" },

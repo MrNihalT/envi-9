@@ -10,7 +10,7 @@ export const cardArt: Record<string, { src: string; focus: string }> = {
   "star-of-envi": { src: "/cardImages/harley.jpg", focus: "50% 38%" },
   "escape-room": { src: "/cardImages/riddler.jpg", focus: "50% 22%" },
   "vibe-coding": { src: "/cardImages/bane.jpg", focus: "48% 30%" },
-  "ad-poster-making": { src: "/cardImages/quinn.jpg", focus: "45% 34%" },
+  "ad-poster-making": { src: "/cardImages/penguin.jpg", focus: "48% 28%" },
   "debate": { src: "/cardImages/twoface.avif", focus: "80% 30%" },
   "ui-ux": { src: "/cardImages/scarecrow.jpg", focus: "50% 42%" },
   "quiz": { src: "/cardImages/constantine-web.jpg", focus: "50% 34%" },

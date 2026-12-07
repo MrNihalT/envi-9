@@ -70,14 +70,14 @@ On wide screens, scrolling deals twelve mixed photo and film cards from a lower-
 
 ## Event card artwork (2026-12-06)
 
-The six smaller cards in the "Event files" section (`src/envi9/sections/FestivalInfo.tsx`) use images the user placed in `public/envi9/cardImages/` (served at `/cardImages/`). They are third-party character artwork (DC villains; `quinn.jpg` is a painted likeness of a film actor). Their origin and publication rights have not been recorded or confirmed. Confirm rights with the organizers or replace them with licensed or original art before public release.
+The six smaller cards in the "Event files" section (`src/envi9/sections/FestivalInfo.tsx`) use images the user placed in `public/envi9/cardImages/` (served at `/cardImages/`). They are third-party character artwork (DC villains; `penguin.jpg` is a signed illustration ("FLOPS1") resembling a film actor). Their origin and publication rights have not been recorded or confirmed. Confirm rights with the organizers or replace them with licensed or original art before public release.
 
 | File | Card |
 | --- | --- |
 | `harley.jpg` | Star of ENVI |
 | `riddler.jpg` | Escape Room |
 | `bane.jpg` | Vibe Coding |
-| `quinn.jpg` | Ad / Poster Making |
+| `penguin.jpg` | Ad / Poster Making |
 | `twoface.avif` | Debate |
 | `scarecrow.jpg` | UI/UX |
 
