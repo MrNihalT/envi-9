@@ -5,6 +5,7 @@ const links = [
   { href: "#hall", label: "Experience" },
   { href: "#event-files", label: "Events" },
   { href: "#schedule", label: "Schedule" },
+  { href: "#past-events", label: "Archive" },
   { href: "#location", label: "Visit" },
 ];
 
