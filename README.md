@@ -68,7 +68,7 @@ npm run build
 npm run preview
 ```
 
-Publish `dist/` to a static host. On Vercel, set the build command to `npm run build` and the output directory to `dist`. The supplied rewrite handles direct visits. Serve the site from the domain root so absolute asset paths resolve.
+Publish `dist/` to a static host. The repository's `vercel.json` pins the Vite framework, `npm run build`, and the `dist` output directory, even if the Vercel project dashboard has a different framework preset. The supplied rewrite handles direct visits. Serve the site from the domain root so absolute asset paths resolve.
 
 Before publishing:
 
