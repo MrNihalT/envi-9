@@ -4,7 +4,7 @@ import { SmoothScrollWrapper } from "./envi9/components/SmoothScrollWrapper";
 import { JokerIntroLoader } from "./envi9/components/JokerIntroLoader";
 import { StoryExperience } from "./envi9/sections/StoryExperience";
 import { ScheduleTimeline } from "./envi9/sections/Programme";
-import { FestivalInfo } from "./envi9/sections/FestivalInfo";
+import { EventFiles, FestivalInfo } from "./envi9/sections/FestivalInfo";
 import { PastEvents } from "./envi9/sections/PastEvents";
 import { SiteHeader } from "./envi9/components/SiteHeader";
 import "./envi9/styles/theme.css";
@@ -45,6 +45,7 @@ function FestivalPage() {
           <main id="main" tabIndex={-1}>
             <StoryExperience />
             <ScheduleTimeline />
+            <EventFiles />
             <PastEvents />
             <FestivalInfo />
           </main>

@@ -290,7 +290,7 @@
 }
 
 /* Event files: a deck of case-file cards. Corners carry the file number and suit; no arrows. */
-.footer-event-files { scroll-margin-top:68px; padding-bottom:clamp(3rem,6vw,5rem); }
+.event-files-section { scroll-margin-top:68px; padding-block:clamp(3rem,6vw,5rem); background:#101a15; }
 .footer-event-heading { display:flex; align-items:end; justify-content:space-between; gap:1rem 3rem; margin-bottom:clamp(1.5rem,3vw,2.25rem); }
 .footer-event-heading h2 { margin:.6rem 0 0; color:#f0ecdb; font:normal clamp(2.5rem,5vw,5rem)/1.05 var(--arkham-display); text-transform:uppercase; }
 .footer-event-note { display:flex; align-items:baseline; gap:.6rem; max-width:33ch; margin:0; padding:.75rem .95rem; border:1px solid #e4efd22e; border-radius:10px; background:#f4ffde0a; color:#cbd7c8; font:400 .95rem/1.5 "Barlow",Georgia,serif; }

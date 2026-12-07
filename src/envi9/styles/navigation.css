@@ -56,7 +56,7 @@
   .hall-gallery-frame { top:60px; height:calc(100svh - 60px); min-height:calc(100svh - 60px); padding-top:1rem; padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
   .hall-topbar > span { display:none; }
   .hall-touch-hint { display:block; max-width:22ch; padding:.42rem .65rem; border-radius:999px; background:#111b16d9; color:#e9efdf; font:600 .81rem/1.25 "Barlow",Arial,sans-serif; letter-spacing:0; }
-  .footer-event-files { scroll-margin-top:60px; }
+  .event-files-section { scroll-margin-top:60px; }
   .envi9 .footer-event-heading h2 { font-size:clamp(2.25rem,10vw,3.4rem); }
 }
 @media (max-width:960px) and (max-height:470px) {

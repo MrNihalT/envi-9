@@ -11,10 +11,10 @@ import { cardArt, categorySuits } from "../data/eventMeta";
 const allEvents = events as Envi9Event[];
 
 
-export function FestivalInfo() {
+export function EventFiles() {
   const [selectedEvent, setSelectedEvent] = useState<Envi9Event | null>(null);
-  return <footer id="info" className="info">
-    <section id="event-files" className="wrap footer-event-files" aria-labelledby="footer-events-title">
+  return <section id="event-files" className="event-files-section" aria-labelledby="footer-events-title">
+    <div className="wrap">
       <div className="footer-event-heading">
         <div><p className="kicker"><span className="pink-rule"/> THE EVENT FILES</p><h2 id="footer-events-title">All eight events.</h2></div>
         <p className="footer-event-note"><span className="footer-event-status" aria-hidden="true"/>Registration details will be posted here once confirmed.</p>
@@ -43,7 +43,13 @@ export function FestivalInfo() {
           </button>
         </li>;
       })}</ol>
-    </section>
+    </div>
+    <EventQRModal event={selectedEvent} onClose={() => setSelectedEvent(null)}/>
+  </section>;
+}
+
+export function FestivalInfo() {
+  return <footer id="info" className="info">
     <div className="wrap footer-callout">THE GATES<br/><em>ARE OPEN.</em><span>THE NEXT MOVE IS YOURS.</span></div>
     <div id="location" className="wrap info-grid">
       <div><p className="kicker"><span className="pink-rule"/> THE REAL-WORLD LOCATION</p>
@@ -52,6 +58,5 @@ export function FestivalInfo() {
         <a className="map-link" href="https://www.google.com/maps/search/?api=1&query=St.+Joseph%27s+College+Devagiri+Calicut"><MapPin size={15}/>Find the college on Maps</a></address>
     </div>
     <div className="wrap footer-base"><a href="#top" aria-label="Envi 9 home"><BrandMark/></a><a href="#top">Back to top</a></div>
-    <EventQRModal event={selectedEvent} onClose={() => setSelectedEvent(null)}/>
   </footer>;
 }

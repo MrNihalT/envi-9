@@ -16,7 +16,7 @@ type Drag = {
 
 export function useArchiveCarousel(count: number, reducedMotion: boolean) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const geometry = useRef<{ cards: HTMLElement[]; width: number; curve: number }>();
+  const geometry = useRef<{ cards: HTMLElement[]; width: number; curve: number; gestureStep: number }>();
   const position = useMotionValue(0);
   const target = useRef(0);
   const tween = useRef<ReturnType<typeof animate>>();
@@ -39,12 +39,15 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
       card.style.visibility = distance > 3.05 ? "hidden" : "visible";
       if (distance > 3.05) return;
 
-      const angle = offset * .48;
-      const x = scene.width * 2.23 * Math.sin(angle);
+      const angle = offset * .49;
+      const x = scene.width * 1.47 * Math.sin(angle);
       const y = scene.curve * (1 - Math.cos(angle));
-      const scale = 1 - .14 * Math.min(distance, 1) - .065 * Math.max(distance - 1, 0);
-      card.style.transform = `translate3d(${x}px, ${y}px, 0) translateX(-50%) rotate(${angle * 52}deg) scale(${scale})`;
-      card.style.opacity = String(Math.max(0, Math.min(1 - distance * .12, (3.05 - distance) * 2)));
+      const normalizedDistance = Math.min(distance, 1);
+      const focus = 1 - normalizedDistance * normalizedDistance * (3 - 2 * normalizedDistance);
+      const scale = .49 + focus * .51 - .055 * Math.max(distance - 1, 0);
+      const tilt = Math.max(-17, Math.min(17, offset * 8));
+      card.style.transform = `translate3d(${x}px, ${y}px, 0) translateX(-50%) rotate(${tilt}deg) scale(${scale})`;
+      card.style.opacity = String(Math.max(0, Math.min(1 - distance * .2, (3.05 - distance) * 2)));
       card.style.zIndex = String(400 - Math.round(distance * 100));
     });
   }, [count]);
@@ -58,7 +61,8 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
     if (!cards[0]) return;
 
     const measure = () => {
-      geometry.current = { cards, width: cards[0].offsetWidth, curve: Math.min(590, stage.clientWidth * .58) };
+      const width = cards[0].offsetWidth;
+      geometry.current = { cards, width, curve: Math.min(455, stage.clientWidth * .55), gestureStep: Math.min(385, width * .64) };
       paint(position.get());
     };
 
@@ -121,7 +125,7 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
 
       tween.current?.stop();
       wheelStart.current ??= position.get();
-      const width = geometry.current?.width ?? 240;
+      const width = geometry.current?.gestureStep ?? 240;
       target.current = position.get() + Math.max(-1, Math.min(1, delta / width));
       setMoving(true);
       position.set(target.current);
@@ -145,6 +149,8 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
     suppressClick.current = false;
+    // Leave the native video's control strip available for play, volume and seeking.
+    if (event.target instanceof HTMLVideoElement && event.target.getBoundingClientRect().bottom - event.clientY < 52) return;
     drag.current = {
       id: event.pointerId, x: event.clientX, y: event.clientY, origin: position.get(),
       lastX: event.clientX, lastTime: event.timeStamp, velocity: 0, active: false,
@@ -178,7 +184,7 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
     pointer.velocity = (event.clientX - pointer.lastX) / elapsed;
     pointer.lastX = event.clientX;
     pointer.lastTime = event.timeStamp;
-    target.current = pointer.origin - distance / (geometry.current?.width ?? 240);
+    target.current = pointer.origin - distance / (geometry.current?.gestureStep ?? 240);
     position.set(target.current);
   };
 
@@ -188,11 +194,15 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
     drag.current = null;
     if (!pointer.active) return;
 
-    const width = geometry.current?.width ?? 240;
+    const width = geometry.current?.gestureStep ?? 240;
     const flick = event.type === "pointerup" && event.timeStamp - pointer.lastTime < 95 ? -pointer.velocity * 145 / width : 0;
     const projection = Math.max(-.9, Math.min(.9, flick));
+    const positionNow = position.get();
+    const nearest = Math.round(positionNow + projection);
+    const from = Math.round(pointer.origin);
+    const travel = positionNow - pointer.origin;
     setDragging(false);
-    moveTo(Math.round(position.get() + projection));
+    moveTo(event.type === "pointerup" && nearest === from && Math.abs(travel) > .26 ? from + Math.sign(travel) : nearest);
   };
 
   const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
