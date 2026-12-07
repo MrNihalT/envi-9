@@ -10,11 +10,15 @@ import { pastEvents, type ArchiveCard } from "../data/pastEvents";
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 const cardNumber = (index: number) => String(index + 1).padStart(2, "0");
 const totalNumber = String(pastEvents.length).padStart(2, "0");
-const desktopQuery = "(min-width: 761px) and (prefers-reduced-motion: no-preference)";
+const desktopQuery = "(min-width: 761px) and (min-height: 540px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
-const smooth = (value: number) => { const t = clamp(value); return t * t * (3 - 2 * t); };
+const clampIndex = (index: number) => Math.max(0, Math.min(pastEvents.length - 1, index));
+const smooth = (value: number) => {
+  const t = clamp(value);
+  return t * t * (3 - 2 * t);
+};
 
-function ArchiveCardFace({ card, index, onOpen }: { card: ArchiveCard; index: number; onOpen: () => void }) {
+function ArchiveCardFace({ card, index, onOpen, videoPreview = false }: { card: ArchiveCard; index: number; onOpen: () => void; videoPreview?: boolean }) {
   return <button type="button" className="archive-card" data-suit={index % 4} aria-label={`Open ${card.label.toLowerCase()} ${cardNumber(index)}: ${card.caption}`} onClick={onOpen}
     onPointerEnter={event => {
       if (event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -26,7 +30,9 @@ function ArchiveCardFace({ card, index, onOpen }: { card: ArchiveCard; index: nu
     <span className="archive-card-media">
       {card.kind === "photo"
         ? <img src={card.src} alt="" width={card.width} height={card.height} loading="lazy" decoding="async"/>
-        : <video src={`${card.src}#t=0.25`} preload="metadata" muted playsInline aria-hidden="true" tabIndex={-1}/>}
+        : videoPreview
+          ? <video src={`${card.src}#t=0.25`} poster={card.poster} preload="none" muted playsInline aria-hidden="true" tabIndex={-1}/>
+          : <img src={card.poster} alt="" loading="lazy" decoding="async"/>}
       {card.kind === "video" && <span className="archive-play" aria-hidden="true"><Play size={25} fill="currentColor"/></span>}
     </span>
     <span className="archive-card-caption"><small>{cardNumber(index)} / {card.label}</small><strong>{card.caption}</strong></span>
@@ -63,28 +69,42 @@ function ArchiveHeading() {
 
 function SwipeDeck({ onOpen }: { onOpen: (index: number) => void }) {
   const reelRef = useRef<HTMLOListElement>(null);
+  const pendingIndex = useRef<number | null>(null);
+  const settleTimer = useRef<number>();
   const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+
+  // Cards have equal widths and gaps, so the first two give us every snap position.
+  const cardStep = (reel: HTMLOListElement) => {
+    const [first, second] = reel.children as HTMLCollectionOf<HTMLElement>;
+    return second ? second.getBoundingClientRect().left - first.getBoundingClientRect().left : 0;
+  };
+
+  const settlePosition = () => {
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
+      pendingIndex.current = null;
+      const reel = reelRef.current;
+      if (!reel) return;
+      const step = cardStep(reel);
+      if (step > 0) setActiveIndex(clampIndex(Math.round(reel.scrollLeft / step)));
+    }, 140);
+  };
 
   const move = (direction: -1 | 1) => {
     const reel = reelRef.current;
     if (!reel) return;
-    const cards = reel.querySelectorAll<HTMLElement>(".archive-card-item");
-    const next = Math.max(0, Math.min(pastEvents.length - 1, activeIndex + direction));
-    if (!cards[0] || !cards[next]) return;
+    const step = cardStep(reel);
+    if (step <= 0) return;
+    const next = clampIndex((pendingIndex.current ?? Math.round(reel.scrollLeft / step)) + direction);
+    pendingIndex.current = next;
     reel.scrollTo({
-      left: cards[next].offsetLeft - cards[0].offsetLeft,
+      left: next * step,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
     setActiveIndex(next);
-  };
-
-  const updatePosition = () => {
-    const reel = reelRef.current;
-    if (!reel) return;
-    const cards = reel.querySelectorAll<HTMLElement>(".archive-card-item");
-    if (cards.length < 2) return;
-    const step = cards[1].offsetLeft - cards[0].offsetLeft;
-    if (step > 0) setActiveIndex(Math.max(0, Math.min(cards.length - 1, Math.round(reel.scrollLeft / step))));
+    settlePosition();
   };
 
   return <>
@@ -96,7 +116,7 @@ function SwipeDeck({ onOpen }: { onOpen: (index: number) => void }) {
         <button type="button" aria-label="Next archive card" onClick={() => move(1)} disabled={activeIndex === pastEvents.length - 1}><ArrowRight aria-hidden="true" size={21}/></button>
       </div>
     </div>
-    <ol ref={reelRef} className="archive-deck" aria-label="Past ENVI photos and videos" onScroll={updatePosition}>
+    <ol ref={reelRef} className="archive-deck" aria-label="Past ENVI photos and videos" data-lenis-prevent onScroll={settlePosition} onPointerDown={() => { pendingIndex.current = null; }}>
       {pastEvents.map((card, index) => <li className="archive-card-item" key={card.src}>
         <ArchiveCardFace card={card} index={index} onOpen={() => onOpen(index)}/>
       </li>)}
@@ -107,81 +127,96 @@ function SwipeDeck({ onOpen }: { onOpen: (index: number) => void }) {
 
 function FlourishDeck({ onOpen }: { onOpen: (index: number) => void }) {
   const sectionRef = useRef<HTMLDivElement>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [archivedCount, setArchivedCount] = useState(0);
+  const [{ activeIndex, archivedCount }, setDeckStatus] = useState({ activeIndex: 0, archivedCount: 0 });
 
   useGSAP(() => {
     const section = sectionRef.current;
     if (!section) return;
-    const items = Array.from(section.querySelectorAll<HTMLElement>(".archive-stage-item"));
-    const buttons = items.map(item => item.querySelector<HTMLButtonElement>(".archive-card"));
-    const captions = items.map(item => item.querySelector<HTMLElement>(".archive-card-caption"));
-    let target = 0;
-    let current = -1;
+    const stage = section.querySelector<HTMLElement>(".archive-stage");
+    const progressBar = section.querySelector<HTMLElement>(".archive-stage-progress");
+    if (!stage || !progressBar) return;
+    const cards = Array.from(section.querySelectorAll<HTMLElement>(".archive-stage-item"), item => ({
+      item,
+      button: item.querySelector<HTMLButtonElement>(".archive-card"),
+      caption: item.querySelector<HTMLElement>(".archive-card-caption"),
+      position: -1,
+    }));
+    cards.forEach(({ button }) => {
+      if (!button) return;
+      button.tabIndex = -1;
+      button.style.pointerEvents = "none";
+    });
+    let width = stage.clientWidth;
+    let height = stage.clientHeight;
     let lastActive = -1;
     let lastArchived = -1;
-    const span = 3.5 / (pastEvents.length + 3.5);
+    // A card takes several scroll steps to cross the stage, overlapping its neighbors.
+    const travel = 3.5;
+    const scrollSteps = cards.length - 1 + travel;
+    const playhead = { progress: 0 };
 
-    const paint = (progress: number) => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      let bestDistance = Infinity;
-      let active = 0;
-      let archived = 0;
-      items.forEach((item, index) => {
-        const center = (index + 1.75) / (pastEvents.length + 3.5);
-        const raw = .5 + (progress - center) / span;
-        const t = clamp(raw);
-        if (raw >= 1) archived++;
-        if (raw > 0 && raw < 1 && Math.abs(t - .5) < bestDistance) {
-          bestDistance = Math.abs(t - .5);
-          active = index;
-        }
-        const u = 2 * t - 1;
-        const eased = .5 + .5 * Math.sign(u) * Math.pow(Math.abs(u), 1.7);
-        const lift = t <= .35 ? 1 - smooth(t / .35) : 0;
-        const land = t >= .65 ? smooth((t - .65) / .35) : 0;
-        const x = (eased - .5) * .76 * vw;
-        const y = (.5 - eased) * .68 * vh - .045 * vh * Math.sin(2 * Math.PI * t);
-        const jitterX = raw <= 0 || raw >= 1 ? ((index * 7) % 7) - 3 : 0;
-        const jitterY = raw <= 0 || raw >= 1 ? ((index * 5) % 5) - 2 : 0;
-        const angleJitter = raw <= 0 || raw >= 1 ? ((index * 3) % 5) - 2 : 0;
-        const scale = 1 - .62 * (lift + land);
-        const transform = `translate3d(${(x + jitterX).toFixed(1)}px,${(y + jitterY).toFixed(1)}px,${(140 - 260 * (lift + land)).toFixed(1)}px) rotateX(${(26 * lift - 24 * land).toFixed(1)}deg) rotateY(${(-34 * lift + 34 * land).toFixed(1)}deg) rotateZ(${(-22 * lift + 22 * land + angleJitter).toFixed(1)}deg) skew(${(-16 * lift + 16 * land).toFixed(1)}deg,${(8 * lift - 8 * land).toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-        const button = buttons[index];
-        if (button) button.style.transform = transform;
-        item.style.zIndex = raw <= 0 ? String(pastEvents.length - index) : raw >= 1 ? String(100 + index) : String(1000 - Math.round(Math.abs(t - .5) * 500));
-        const caption = captions[index];
-        if (caption) caption.style.opacity = String(Math.min(clamp((t - .38) / .08), clamp((.62 - t) / .08)));
+    const paint = () => {
+      const step = playhead.progress * scrollSteps;
+      const active = clampIndex(Math.round(step - travel / 2));
+      const archived = Math.max(0, Math.floor(step - travel) + 1);
+
+      cards.forEach((card, index) => {
+        const t = clamp((step - index) / travel);
+        // Cards resting in either pile already have their final transform.
+        if (t === card.position) return;
+        card.position = t;
+
+        const fromCenter = 2 * t - 1;
+        const position = .5 + .5 * Math.sign(fromCenter) * smooth(Math.abs(fromCenter));
+        const lift = 1 - smooth(t / .35);
+        const land = smooth((t - .65) / .35);
+        const stack = lift + land;
+        const tilt = land - lift;
+        const x = (position - .5) * .76 * width + (index % 5 - 2) * 2 * stack;
+        const y = (.5 - position) * .68 * height - .045 * height * Math.sin(2 * Math.PI * position) + (index % 4 - 1.5) * 2 * stack;
+        const z = 140 - 260 * stack;
+        const turn = 22 * tilt + ((index * 3) % 5 - 2) * stack;
+        const scale = 1 - .62 * stack;
+        if (card.button) card.button.style.transform = `translate3d(${x}px,${y}px,${z}px) rotateX(${-24 * tilt}deg) rotateY(${32 * tilt}deg) rotateZ(${turn}deg) scale(${scale})`;
+        card.item.style.zIndex = String(t === 0 ? cards.length - index : t === 1 ? 100 + index : 1000 - Math.round(Math.abs(t - .5) * 500));
+        if (card.caption) card.caption.style.opacity = String(smooth((t - .26) / .11) * smooth((.74 - t) / .11));
       });
-      if (bestDistance === Infinity) active = progress < .5 ? 0 : pastEvents.length - 1;
+
       if (active !== lastActive) {
-        lastActive = active;
-        setActiveIndex(active);
-        buttons.forEach((button, index) => { if (button) { button.tabIndex = index === active ? 0 : -1; button.style.pointerEvents = index === active ? "auto" : "none"; } });
+        const previous = cards[lastActive]?.button;
+        const next = cards[active].button;
+        if (previous) {
+          previous.tabIndex = -1;
+          previous.style.pointerEvents = "none";
+          previous.querySelector("video")?.pause();
+        }
+        if (next) {
+          next.tabIndex = 0;
+          next.style.pointerEvents = "auto";
+        }
       }
-      if (archived !== lastArchived) { lastArchived = archived; setArchivedCount(archived); }
-      section.style.setProperty("--archive-progress", String(progress));
+      if (active !== lastActive || archived !== lastArchived) {
+        lastActive = active;
+        lastArchived = archived;
+        setDeckStatus({ activeIndex: active, archivedCount: archived });
+      }
+      progressBar.style.transform = `scaleX(${playhead.progress})`;
     };
 
-    const tick = (_time: number, deltaTime: number) => {
-      if (Math.abs(target - current) < .0001) return;
-      current += (target - current) * (1 - Math.pow(.91, deltaTime / (1000 / 60)));
-      if (Math.abs(target - current) < .0001) current = target;
-      paint(current);
-    };
-    const trigger = ScrollTrigger.create({
+    const animation = gsap.to(playhead, { progress: 1, ease: "none", onUpdate: paint });
+    ScrollTrigger.create({
+      animation,
       trigger: section,
       start: "top top",
       end: "bottom bottom",
-      onUpdate: self => { target = self.progress; },
-      onRefresh: self => { target = self.progress; if (current < 0) current = target; paint(current); },
+      scrub: .35,
+      onRefresh: () => {
+        width = stage.clientWidth;
+        height = stage.clientHeight;
+        cards.forEach(card => { card.position = -1; });
+        paint();
+      },
     });
-    target = trigger.progress;
-    current = target;
-    paint(current);
-    gsap.ticker.add(tick);
-    return () => { gsap.ticker.remove(tick); trigger.kill(); };
   }, { scope: sectionRef });
 
   return <div ref={sectionRef} className="archive-scroll-track">
@@ -189,7 +224,7 @@ function FlourishDeck({ onOpen }: { onOpen: (index: number) => void }) {
       <div className="wrap archive-stage-heading"><ArchiveHeading/><p>Scroll to deal · tap to open <span aria-hidden="true">↓</span></p></div>
       <div className="archive-stage-perspective">
         <ol className="archive-stage-cards" aria-label="Past ENVI photos and videos">
-          {pastEvents.map((card, index) => <li className="archive-stage-item" key={card.src}><ArchiveCardFace card={card} index={index} onOpen={() => onOpen(index)}/></li>)}
+          {pastEvents.map((card, index) => <li className="archive-stage-item" key={card.src}><ArchiveCardFace card={card} index={index} onOpen={() => onOpen(index)} videoPreview/></li>)}
         </ol>
       </div>
       <div className="wrap archive-stage-hud" aria-live="off">
