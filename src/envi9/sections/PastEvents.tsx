@@ -1,166 +1,170 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLenis } from "lenis/react";
-import { motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, ArrowRight, Play, RotateCcw, Spade, X } from "lucide-react";
+import { useInView, useReducedMotion } from "motion/react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Play, Spade, X } from "lucide-react";
 import { pastEvents, type ArchiveCard } from "../data/pastEvents";
+import { archiveIndex, useArchiveCarousel } from "./useArchiveCarousel";
 
-type ArchiveFilter = "all" | ArchiveCard["kind"];
+const total = pastEvents.length;
+const displayNumber = (number: number) => String(number).padStart(2, "0");
 
-const filters = [
-  { value: "all", label: "All moments" },
-  { value: "photo", label: "Photos" },
-  { value: "video", label: "Videos" },
-] as const;
-
-const archiveEntries = pastEvents.map((card, index) => ({ card, suit: index % 4 }));
-const cardTransition = { layout: { duration: 0.32, ease: [0.22, 1, 0.36, 1] as const } };
-
-function dealCards(grid: HTMLUListElement, cards: Element[]) {
-  const columns = Number(getComputedStyle(grid).getPropertyValue("--archive-columns"));
-  const slots = Array.from(grid.children, (item, index) => ({ item, index })).filter(({ item }) => cards.includes(item));
-  const firstRow = Math.floor((slots[0]?.index ?? 0) / columns);
-
-  for (const { item, index } of slots) {
-    item.setAttribute("data-dealt", "");
-    const card = item.querySelector<HTMLElement>(".archive-card-turn");
-    if (!card?.animate || item.querySelector(":focus-visible")) continue;
-    card.getAnimations?.().forEach(animation => animation.cancel());
-
-    // Group the sweep by the actual number of columns at this viewport width.
-    const column = index % columns;
-    const row = Math.floor(index / columns) - firstRow;
-    const across = column / (columns - 1) - 0.5;
-    const slide = -across * (columns === 2 ? 52 : 94);
-    const angle = across * 26;
-    card.animate([
-      { transform: `perspective(750px) translate3d(${slide}px, 22px, 0) rotateZ(${angle}deg) rotateY(-134deg) scale(.93)`, easing: "cubic-bezier(.22,.7,.24,1)" },
-      { transform: `perspective(750px) translate3d(${-slide * 0.09}px, -5px, 12px) rotateZ(${-angle * 0.18}deg) rotateY(6deg) scale(1.012)`, offset: 0.76, easing: "ease-out" },
-      { transform: "perspective(750px) translate3d(0, 0, 0) rotateZ(0deg) rotateY(0deg) scale(1)" },
-    ], { duration: 540, delay: column * 48 + Math.min(row, 2) * 56, fill: "backwards" });
-  }
-}
-
-function ArchiveCardButton({ card, suit, onOpen }: { card: ArchiveCard; suit: number; onOpen: (button: HTMLButtonElement) => void }) {
+function ArchiveCardButton({ card, index, featured, preview, onSelect }: {
+  card: ArchiveCard;
+  index: number;
+  featured: boolean;
+  preview: boolean;
+  onSelect: (button: HTMLButtonElement) => void;
+}) {
   return (
     <button
       type="button"
       className="archive-card"
-      data-suit={suit}
-      aria-haspopup="dialog"
-      aria-label={`${card.caption}, ${card.label}`}
-      onFocus={event => event.currentTarget.querySelector(".archive-card-turn")?.getAnimations?.().forEach(animation => animation.cancel())}
-      onClick={event => onOpen(event.currentTarget)}
+      data-suit={index % 4}
+      tabIndex={featured ? 0 : -1}
+      aria-label={featured ? `Open ${card.caption}, ${card.label}` : `Feature ${card.caption}, ${card.label}`}
+      aria-haspopup={featured ? "dialog" : undefined}
+      onClick={event => onSelect(event.currentTarget)}
     >
-      <span className="archive-card-turn">
-        <span className="archive-card-face">
-          <span className="archive-card-corner" aria-hidden="true"><b>J</b><i>♠</i></span>
-          <span className="archive-card-corner archive-card-corner-reverse" aria-hidden="true"><b>J</b><i>♠</i></span>
-          <span className="archive-card-media">
-            {card.kind === "photo" ? (
-              <img src={card.src} alt="" width={card.width} height={card.height} loading="lazy" decoding="async" />
-            ) : (
-              <>
-                <img src={card.poster} alt="" loading="lazy" decoding="async" />
-                <span className="archive-play" aria-hidden="true"><Play size={17} fill="currentColor" /></span>
-              </>
+      <span className="archive-card-corner" aria-hidden="true"><b>J</b><i>♠</i></span>
+      <span className="archive-card-corner archive-card-corner-reverse" aria-hidden="true"><b>J</b><i>♠</i></span>
+      <span className="archive-card-media">
+        {card.kind === "photo" ? (
+          <img src={card.src} alt="" width={card.width} height={card.height} loading="lazy" decoding="async" draggable={false} />
+        ) : (
+          <>
+            <img src={card.poster} alt="" loading="lazy" decoding="async" draggable={false} />
+            {preview && (
+              <video
+                ref={node => { if (node) { node.muted = true; node.defaultMuted = true; } }}
+                src={card.preview} poster={card.poster} muted autoPlay loop playsInline
+                aria-hidden="true" tabIndex={-1}
+              />
             )}
-          </span>
-          <span className="archive-card-caption"><small>{card.label}</small><strong>{card.caption}</strong></span>
-          <span className="archive-card-stamp" aria-hidden="true">ENVI · WILD CARD</span>
-        </span>
-        <span className="archive-card-back" aria-hidden="true"><Spade fill="currentColor" /></span>
+          </>
+        )}
+      </span>
+      <span className="archive-card-mark" aria-hidden="true">
+        {card.kind === "video" ? <><Play size={11} fill="currentColor" /> Film</> : "ENVI · Wild Card"}
       </span>
     </button>
   );
 }
 
 export function PastEvents() {
-  const reduceMotion = useReducedMotion();
-  const gridRef = useRef<HTMLUListElement>(null);
-  const [filter, setFilter] = useState<ArchiveFilter>("all");
+  const reducedMotion = useReducedMotion() === true;
+  const { stageRef, activeIndex, moving, dragging, center, step, gestures } = useArchiveCarousel(total, reducedMotion);
+  const inView = useInView(stageRef, { amount: .32 });
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden);
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [selection, setSelection] = useState<{ index: number; opener: HTMLButtonElement } | null>(null);
-  const entries = filter === "all" ? archiveEntries : archiveEntries.filter(({ card }) => card.kind === filter);
-  const selectedCard = selection && entries[selection.index]?.card;
+  const activeCard = pastEvents[activeIndex];
+  const autoplay = !reducedMotion && !paused;
+  const preview = autoplay && inView && pageVisible && !moving && !selection;
 
   useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid || reduceMotion || typeof IntersectionObserver === "undefined") return;
+    const onVisibilityChange = () => setPageVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
 
-    const observer = new IntersectionObserver(changes => {
-      const visible = changes.filter(change => change.isIntersecting).map(change => change.target);
-      visible.forEach(card => observer.unobserve(card));
-      const undealt = visible.filter(card => !card.hasAttribute("data-dealt"));
-      if (undealt.length) dealCards(grid, undealt);
-    }, { threshold: 0.25 });
-
-    grid.querySelectorAll(":scope > li:not([data-dealt])").forEach(card => observer.observe(card));
-    return () => observer.disconnect();
-  }, [filter, reduceMotion]);
-
-  const replayDeal = () => {
-    const grid = gridRef.current;
-    if (!grid) return;
-    if (grid.getBoundingClientRect().top > window.innerHeight - 64) {
-      grid.scrollIntoView({ block: "nearest", behavior: "instant" });
-    }
-    const visible = Array.from(grid.children).filter(item => {
-      const { top, bottom } = item.getBoundingClientRect();
-      return bottom > 0 && top < window.innerHeight;
-    });
-    dealCards(grid, visible);
-  };
-
-  const move = (direction: -1 | 1) => {
-    setSelection(current => current && { ...current, index: (current.index + direction + entries.length) % entries.length });
-  };
+  useEffect(() => {
+    if (!preview || hovered) return;
+    const timer = window.setTimeout(() => step(1), activeCard.kind === "video" ? 6500 : 4500);
+    return () => window.clearTimeout(timer);
+  }, [activeCard, hovered, preview, step]);
 
   return (
     <section id="past-events" className="past-events" aria-labelledby="past-events-title">
-      <div className="wrap archive-gallery">
-        <div className="archive-heading">
-          <p className="kicker"><Spade size={14} fill="currentColor" aria-hidden="true" /> THE OLD DECK / ENVI ARCHIVE</p>
-          <h2 id="past-events-title">Revisit a <em>moment.</em></h2>
-          <p className="archive-intro">Photos and films from previous editions of ENVI.</p>
-        </div>
-        <div className="archive-toolbar">
-          <div className="archive-filters" role="group" aria-label="Filter archive moments">
-            {filters.map(({ value, label }) => (
-              <button key={value} type="button" aria-pressed={filter === value} aria-controls="archive-moments" onClick={() => setFilter(value)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="archive-toolbar-meta">
-            <p className="archive-count" role="status" aria-atomic="true">{entries.length} {filter === "all" ? "moments" : filter === "photo" ? "photos" : "videos"}</p>
-            {reduceMotion !== true && <button type="button" className="archive-replay" onClick={replayDeal}><RotateCcw size={15} aria-hidden="true" /> Deal again</button>}
-          </div>
-        </div>
-        <ul ref={gridRef} id="archive-moments" className="archive-grid" role="list" aria-label="Past ENVI moments">
-          {entries.map(({ card, suit }, index) => (
-            <motion.li
-              key={card.src}
-              layout={reduceMotion ? false : "position"}
-              transition={cardTransition}
-            >
-              <ArchiveCardButton card={card} suit={suit} onOpen={opener => setSelection({ index, opener })} />
-            </motion.li>
-          ))}
-        </ul>
+      <div className="wrap archive-heading">
+        <p className="kicker"><Spade size={14} fill="currentColor" aria-hidden="true" /> THE OLD DECK / ENVI ARCHIVE</p>
+        <h2 id="past-events-title">Revisit a <em>moment.</em></h2>
       </div>
-      {selection && selectedCard && (
+      <div
+        role="group"
+        aria-label="Past ENVI moments"
+        aria-roledescription="carousel"
+        className="archive-carousel"
+        onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
+        onPointerLeave={event => { if (event.pointerType === "mouse") setHovered(false); }}
+        onFocusCapture={event => { if (event.target.matches(":focus-visible")) setPaused(true); }}
+        onKeyDown={event => {
+          if (event.altKey || event.ctrlKey || event.metaKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+          event.preventDefault();
+          if (stageRef.current?.contains(event.target as Node)) stageRef.current.focus({ preventScroll: true });
+          setPaused(true);
+          step(event.key === "ArrowLeft" ? -1 : 1);
+        }}
+      >
+        <div className="wrap archive-carousel-top">
+          <p id="archive-gesture-hint" className="archive-gesture-hint">
+            <span className="archive-pointer-hint">Drag or scroll sideways to explore</span>
+            <span className="archive-touch-hint">Swipe to explore</span>
+          </p>
+          {!reducedMotion && (
+            <button type="button" className="archive-playback" onClick={() => setPaused(value => !value)} aria-label={paused ? "Start archive autoplay" : "Pause archive autoplay"}>
+              {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
+              {paused ? "Autoplay" : "Pause"}
+            </button>
+          )}
+        </div>
+        <div
+          {...gestures}
+          ref={stageRef}
+          className="archive-wheel"
+          data-dragging={dragging}
+          tabIndex={-1}
+          aria-label="Archive cards"
+          aria-describedby="archive-gesture-hint"
+          data-lenis-prevent-wheel
+          onDragStart={event => event.preventDefault()}
+        >
+          <ul className="archive-wheel-track" role="list" aria-label="Archive cards">
+            {pastEvents.map((card, index) => (
+              <li key={card.src} className="archive-wheel-card" data-start={index === 0 ? "" : undefined}>
+                <ArchiveCardButton
+                  card={card}
+                  index={index}
+                  featured={activeIndex === index}
+                  preview={activeIndex === index && preview}
+                  onSelect={opener => {
+                    if (activeIndex === index && !moving) setSelection({ index, opener });
+                    else center(index);
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="wrap archive-console">
+          <div className="archive-feature" aria-live={autoplay ? "off" : "polite"} aria-atomic="true">
+            <p><span>{activeCard.label}</span> <span aria-hidden="true">/</span> {displayNumber(activeIndex + 1)} of {displayNumber(total)}</p>
+            <h3>{activeCard.caption}</h3>
+          </div>
+          <div className="archive-navigation" role="group" aria-label="Browse archive moments">
+            <button type="button" aria-label="Previous archive moment" onClick={() => step(-1)}><ArrowLeft size={21} aria-hidden="true" /></button>
+            <button type="button" aria-label="Next archive moment" onClick={() => step(1)}><ArrowRight size={21} aria-hidden="true" /></button>
+          </div>
+          <button type="button" className="archive-open" aria-haspopup="dialog" onClick={event => setSelection({ index: activeIndex, opener: event.currentTarget })}>
+            {activeCard.kind === "video" ? "Play full video" : "View photo"} <ArrowUpRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      {selection && (
         <ArchiveViewer
-          card={selectedCard}
+          card={pastEvents[selection.index]}
           position={selection.index + 1}
-          total={entries.length}
+          total={total}
           opener={selection.opener}
           onClose={() => setSelection(null)}
-          onMove={move}
+          onMove={direction => setSelection(current => current && { ...current, index: archiveIndex(current.index + direction, total) })}
         />
       )}
     </section>
   );
 }
+
 
 function ArchiveViewer({ card, position, total, opener, onClose, onMove }: {
   card: ArchiveCard;
@@ -219,7 +223,7 @@ function ArchiveViewer({ card, position, total, opener, onClose, onMove }: {
           {card.kind === "photo" ? (
             <img key={card.src} src={card.src} alt={card.alt} width={card.width} height={card.height} />
           ) : (
-            <video key={card.src} src={card.src} poster={card.poster} controls playsInline preload="metadata" aria-label={card.alt} />
+            <video key={card.src} src={card.src} poster={card.poster} controls muted autoPlay playsInline preload="metadata" aria-label={card.alt} />
           )}
         </div>
         <span className="sr-only" role="status" aria-atomic="true">{card.caption}, {card.label}, {position} of {total}</span>
