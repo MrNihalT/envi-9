@@ -44,7 +44,7 @@ function FestivalPage() {
           <SiteHeader />
           <main id="main" tabIndex={-1}>
             <StoryExperience />
-            <ScheduleTimeline />
+            <div className="schedule-band"><ScheduleTimeline /></div>
             <EventFiles />
             <PastEvents />
             <FestivalInfo />

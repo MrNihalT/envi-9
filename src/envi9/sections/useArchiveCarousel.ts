@@ -5,6 +5,7 @@ export const archiveIndex = (index: number, count: number) => ((index % count) +
 
 type Drag = {
   id: number;
+  kind: "pointer" | "touch";
   x: number;
   y: number;
   origin: number;
@@ -16,13 +17,14 @@ type Drag = {
 
 export function useArchiveCarousel(count: number, reducedMotion: boolean) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const geometry = useRef<{ cards: HTMLElement[]; width: number; curve: number; gestureStep: number }>();
+  const geometry = useRef<{ cards: HTMLElement[]; radius: number; curve: number; gestureStep: number }>();
   const position = useMotionValue(0);
   const target = useRef(0);
   const tween = useRef<ReturnType<typeof animate>>();
   const wheelTimer = useRef<number>();
   const wheelStart = useRef<number | null>(null);
   const drag = useRef<Drag | null>(null);
+  const dragFrame = useRef(0);
   const suppressClick = useRef(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [moving, setMoving] = useState(false);
@@ -40,13 +42,13 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
       if (distance > 3.05) return;
 
       const angle = offset * .49;
-      const x = scene.width * 1.47 * Math.sin(angle);
+      const x = scene.radius * Math.sin(angle);
       const y = scene.curve * (1 - Math.cos(angle));
       const normalizedDistance = Math.min(distance, 1);
       const focus = 1 - normalizedDistance * normalizedDistance * (3 - 2 * normalizedDistance);
       const scale = .49 + focus * .51 - .055 * Math.max(distance - 1, 0);
       const tilt = Math.max(-17, Math.min(17, offset * 8));
-      card.style.transform = `translate3d(${x}px, ${y}px, 0) translateX(-50%) rotate(${tilt}deg) scale(${scale})`;
+      card.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) rotate(${tilt}deg) scale(${scale})`;
       card.style.opacity = String(Math.max(0, Math.min(1 - distance * .2, (3.05 - distance) * 2)));
       card.style.zIndex = String(400 - Math.round(distance * 100));
     });
@@ -61,8 +63,13 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
     if (!cards[0]) return;
 
     const measure = () => {
-      const width = cards[0].offsetWidth;
-      geometry.current = { cards, width, curve: Math.min(455, stage.clientWidth * .55), gestureStep: Math.min(385, width * .64) };
+      const stageWidth = stage.clientWidth;
+      geometry.current = {
+        cards,
+        radius: (cards[0].offsetWidth * .73 + 6) / Math.sin(.49),
+        curve: Math.min(345, stageWidth * .4),
+        gestureStep: Math.max(120, Math.min(370, stageWidth * .45)),
+      };
       paint(position.get());
     };
 
@@ -144,65 +151,141 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
     };
   }, [moveTo, position, reducedMotion, step]);
 
-  useEffect(() => () => tween.current?.stop(), []);
+  useEffect(() => () => {
+    tween.current?.stop();
+    cancelAnimationFrame(dragFrame.current);
+  }, []);
 
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!event.isPrimary || event.button !== 0) return;
-    suppressClick.current = false;
-    // Leave the native video's control strip available for play, volume and seeking.
-    if (event.target instanceof HTMLVideoElement && event.target.getBoundingClientRect().bottom - event.clientY < 52) return;
+  const beginDrag = useCallback((kind: Drag["kind"], id: number, x: number, y: number, time: number) => {
     drag.current = {
-      id: event.pointerId, x: event.clientX, y: event.clientY, origin: position.get(),
-      lastX: event.clientX, lastTime: event.timeStamp, velocity: 0, active: false,
+      kind, id, x, y, origin: position.get(), lastX: x, lastTime: time, velocity: 0, active: false,
     };
-  };
+  }, [position]);
 
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+  const updateDrag = useCallback((x: number, y: number, time: number) => {
     const pointer = drag.current;
-    if (!pointer || pointer.id !== event.pointerId) return;
-    const distance = event.clientX - pointer.x;
+    if (!pointer) return false;
+    const distance = x - pointer.x;
 
     if (!pointer.active) {
-      const vertical = Math.abs(event.clientY - pointer.y);
-      if ((event.pointerType === "mouse" && event.buttons === 0) || (vertical > 8 && vertical > Math.abs(distance))) {
+      const vertical = Math.abs(y - pointer.y);
+      if (vertical > 7 && vertical > Math.abs(distance)) {
         drag.current = null;
-        return;
+        return false;
       }
-      if (Math.abs(distance) < 8) return;
+      if (Math.abs(distance) < 7) return false;
       window.clearTimeout(wheelTimer.current);
       wheelStart.current = null;
       tween.current?.stop();
       pointer.origin = position.get();
       pointer.active = true;
       suppressClick.current = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
       setDragging(true);
       setMoving(true);
     }
 
-    const elapsed = Math.max(event.timeStamp - pointer.lastTime, 8);
-    pointer.velocity = (event.clientX - pointer.lastX) / elapsed;
-    pointer.lastX = event.clientX;
-    pointer.lastTime = event.timeStamp;
+    const elapsed = Math.max(time - pointer.lastTime, 8);
+    pointer.velocity = pointer.velocity * .28 + (x - pointer.lastX) / elapsed * .72;
+    pointer.lastX = x;
+    pointer.lastTime = time;
     target.current = pointer.origin - distance / (geometry.current?.gestureStep ?? 240);
-    position.set(target.current);
-  };
+    if (!dragFrame.current) {
+      dragFrame.current = requestAnimationFrame(() => {
+        dragFrame.current = 0;
+        position.set(target.current);
+      });
+    }
+    return true;
+  }, [position]);
 
-  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
+  const finishDrag = useCallback((time: number, released: boolean) => {
     const pointer = drag.current;
-    if (!pointer || pointer.id !== event.pointerId) return;
     drag.current = null;
-    if (!pointer.active) return;
+    if (!pointer?.active) return;
+    cancelAnimationFrame(dragFrame.current);
+    dragFrame.current = 0;
+    position.set(target.current);
 
     const width = geometry.current?.gestureStep ?? 240;
-    const flick = event.type === "pointerup" && event.timeStamp - pointer.lastTime < 95 ? -pointer.velocity * 145 / width : 0;
-    const projection = Math.max(-.9, Math.min(.9, flick));
+    const flick = released && time - pointer.lastTime < 100 ? -pointer.velocity * 125 / width : 0;
+    const maxProjection = pointer.kind === "touch" ? .48 : .75;
+    const projection = Math.max(-maxProjection, Math.min(maxProjection, flick));
     const positionNow = position.get();
     const nearest = Math.round(positionNow + projection);
     const from = Math.round(pointer.origin);
     const travel = positionNow - pointer.origin;
     setDragging(false);
-    moveTo(event.type === "pointerup" && nearest === from && Math.abs(travel) > .26 ? from + Math.sign(travel) : nearest);
+    moveTo(released && nearest === from && Math.abs(travel) > .22 ? from + Math.sign(travel) : nearest);
+  }, [moveTo, position]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (drag.current?.kind === "pointer") return;
+      if (event.touches.length !== 1) {
+        finishDrag(event.timeStamp, false);
+        return;
+      }
+      suppressClick.current = false;
+      // The video surface above the control bar has a separate drag target.
+      if (event.target instanceof HTMLVideoElement) return;
+      const finger = event.touches[0];
+      beginDrag("touch", finger.identifier, finger.clientX, finger.clientY, event.timeStamp);
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      const pointer = drag.current;
+      const finger = event.touches[0];
+      if (pointer?.kind !== "touch" || event.touches.length !== 1 || finger.identifier !== pointer.id) return;
+      // Claim sideways gestures only. A vertical scroll stays native to the page.
+      if (updateDrag(finger.clientX, finger.clientY, event.timeStamp) && event.cancelable) event.preventDefault();
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      const pointer = drag.current;
+      if (pointer?.kind !== "touch") return;
+      const finger = Array.from(event.changedTouches).find(touch => touch.identifier === pointer.id);
+      if (finger) {
+        if (!pointer.active || finger.clientX !== pointer.lastX) updateDrag(finger.clientX, finger.clientY, event.timeStamp);
+        finishDrag(event.timeStamp, true);
+      }
+    };
+    const onTouchCancel = (event: TouchEvent) => {
+      if (drag.current?.kind === "touch") finishDrag(event.timeStamp, false);
+    };
+
+    stage.addEventListener("touchstart", onTouchStart, { passive: true });
+    stage.addEventListener("touchmove", onTouchMove, { passive: false });
+    stage.addEventListener("touchend", onTouchEnd, { passive: true });
+    stage.addEventListener("touchcancel", onTouchCancel, { passive: true });
+    return () => {
+      stage.removeEventListener("touchstart", onTouchStart);
+      stage.removeEventListener("touchmove", onTouchMove);
+      stage.removeEventListener("touchend", onTouchEnd);
+      stage.removeEventListener("touchcancel", onTouchCancel);
+    };
+  }, [beginDrag, finishDrag, updateDrag]);
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary || event.pointerType === "touch" || event.button !== 0 || drag.current?.kind === "touch") return;
+    suppressClick.current = false;
+    if (event.target instanceof HTMLVideoElement && event.target.getBoundingClientRect().bottom - event.clientY < 52) return;
+    beginDrag("pointer", event.pointerId, event.clientX, event.clientY, event.timeStamp);
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const pointer = drag.current;
+    if (pointer?.kind !== "pointer" || pointer.id !== event.pointerId) return;
+    if (!pointer.active && event.pointerType === "mouse" && event.buttons === 0) {
+      drag.current = null;
+      return;
+    }
+    const wasActive = pointer.active;
+    if (updateDrag(event.clientX, event.clientY, event.timeStamp) && !wasActive) event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const endPointerDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.kind === "pointer" && drag.current.id === event.pointerId) finishDrag(event.timeStamp, event.type === "pointerup");
   };
 
   const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
@@ -214,6 +297,6 @@ export function useArchiveCarousel(count: number, reducedMotion: boolean) {
 
   return {
     stageRef, activeIndex, moving, dragging, center, step,
-    gestures: { onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag, onLostPointerCapture: endDrag, onClickCapture },
+    gestures: { onPointerDown, onPointerMove, onPointerUp: endPointerDrag, onPointerCancel: endPointerDrag, onLostPointerCapture: endPointerDrag, onClickCapture },
   };
 }

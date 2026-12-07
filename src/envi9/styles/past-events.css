@@ -84,7 +84,7 @@
 
 .archive-wheel {
   --archive-card-ratio: 1.62;
-  --archive-card-width: min(74vw, 58rem, calc(65svh * var(--archive-card-ratio)));
+  --archive-card-width: min(69vw, 55rem, calc(59svh * var(--archive-card-ratio)));
   position: relative;
   isolation: isolate;
   height: calc(var(--archive-card-width) / var(--archive-card-ratio) + clamp(2rem, 3.9vw, 3.6rem));
@@ -128,12 +128,12 @@
 
 .archive-wheel-card {
   position: absolute;
-  top: clamp(.62rem, 1.15vw, 1.1rem);
+  top: 50%;
   left: 50%;
   width: var(--archive-card-width);
   aspect-ratio: var(--archive-card-ratio);
   visibility: hidden;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
 }
 
 .archive-wheel-card[data-start] {
@@ -146,6 +146,7 @@
   --archive-card-edge: clamp(4px, .6vw, 8px);
   position: relative;
   isolation: isolate;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -245,6 +246,24 @@
   cursor: auto;
 }
 
+.archive-card-media img {
+  pointer-events: none;
+}
+
+.archive-video-swipe {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 52px;
+  touch-action: pan-y pinch-zoom;
+}
+
+@media (any-pointer: coarse), (hover: none) {
+  .archive-video-swipe {
+    display: block;
+  }
+}
+
 .archive-card-mark {
   position: absolute;
   inset-inline: 14%;
@@ -328,8 +347,8 @@
   }
 
   .archive-wheel {
-    --archive-card-ratio: 1.29;
-    --archive-card-width: min(87vw, 37rem, calc(64svh * var(--archive-card-ratio)));
+    --archive-card-ratio: 1.55;
+    --archive-card-width: min(70vw, 34rem, calc(54svh * var(--archive-card-ratio)));
   }
 
   .archive-card-media {

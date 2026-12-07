@@ -22,18 +22,21 @@ function ArchiveCardFace({ card, index, featured, showVideo, playVideo }: {
         {card.kind === "photo" ? (
           <img src={card.src} alt={card.alt} width={card.width} height={card.height} loading="lazy" decoding="async" draggable={false} />
         ) : showVideo ? (
-          <video
-            ref={node => { if (node) node.defaultMuted = true; }}
-            src={card.src}
-            poster={card.poster}
-            muted
-            autoPlay={playVideo}
-            controls
-            controlsList="nofullscreen"
-            playsInline
-            preload="metadata"
-            aria-label={`${card.caption}. ${card.alt}`}
-          />
+          <>
+            <video
+              ref={node => { if (node) node.defaultMuted = true; }}
+              src={card.src}
+              poster={card.poster}
+              muted
+              autoPlay={playVideo}
+              controls
+              controlsList="nofullscreen"
+              playsInline
+              preload="metadata"
+              aria-label={`${card.caption}. ${card.alt}`}
+            />
+            <span className="archive-video-swipe" aria-hidden="true" />
+          </>
         ) : (
           <img src={card.poster} alt="" loading="lazy" decoding="async" draggable={false} />
         )}
@@ -131,6 +134,7 @@ export function PastEvents() {
           aria-label="Archive cards"
           aria-describedby="archive-gesture-hint archive-feature-title"
           data-lenis-prevent-wheel
+          data-lenis-prevent-touch
           onDragStart={event => event.preventDefault()}
         >
           <ul className="archive-wheel-track" role="list" aria-label="Archive cards">
