@@ -37,7 +37,9 @@ export function Sponsors() {
       </div>
 
       <div className="sponsor-partner-heading"><h3>In good company.</h3><span aria-hidden="true">♠ &nbsp; ♦ &nbsp; ♣ &nbsp; ♥</span></div>
-      <ul className="sponsor-partners" role="list" aria-label="Prototype event partners">
+      <div className="sponsor-marquee">
+        <div className="sponsor-marquee-track">
+          {[false, true].map(duplicate => <ul key={String(duplicate)} className="sponsor-partners" role="list" aria-label={duplicate ? undefined : "Prototype event partners"} aria-hidden={duplicate ? true : undefined}>
         {partners.map(({ name, category, suit: Suit, wordmark, detail, tone }) => <li key={name}>
           <article className="sponsor-partner" data-tone={tone} aria-label={`${name}, prototype ${category.toLowerCase()}`}>
             <span className="sponsor-partner-suit" aria-hidden="true"><Suit size={19} /></span>
@@ -45,7 +47,9 @@ export function Sponsors() {
             <p>{category}</p>
           </article>
         </li>)}
-      </ul>
+          </ul>)}
+        </div>
+      </div>
     </div>
   </section>;
 }
