@@ -1,45 +1,121 @@
 import { Spade } from "lucide-react";
 
-// Prototype profiles. Replace these records with the organizer-approved team.
+// Illustrative profiles. Replace with organizer-approved names and responsibilities.
 const coordinators = [
-  { name: "Arjun Menon", initials: "AM", role: "Festival coordinator", brief: "Bringing the entire ENVI experience together.", suit: "♠", accent: "sage" },
-  { name: "Diya Nair", initials: "DN", role: "Programme coordinator", brief: "The people, the events, and everything in between.", suit: "♦", accent: "rose" },
-  { name: "Rohan Mathew", initials: "RM", role: "Student coordinator", brief: "Keeping the crew connected and the festival moving.", suit: "♣", accent: "gold" },
+  {
+    name: "Arjun Menon", initials: "AM", role: "Festival coordinator",
+    brief: "Bringing the big picture to life, from the first idea to the final curtain.",
+    focus: ["Festival planning", "Team coordination"],
+    signature: "The big-picture thinker", suit: "♠", accent: "sage", rank: "K",
+  },
+  {
+    name: "Diya Nair", initials: "DN", role: "Programme coordinator",
+    brief: "Turning a collection of ideas into a programme worth showing up for.",
+    focus: ["Event programming", "On-ground experience"],
+    signature: "A little method. A little magic.", suit: "♦", accent: "rose", rank: "Q",
+  },
+  {
+    name: "Rohan Mathew", initials: "RM", role: "Student coordinator",
+    brief: "Connecting the people behind the scenes with the energy out in the crowd.",
+    focus: ["Student community", "Volunteer coordination"],
+    signature: "The one who brings us together", suit: "♣", accent: "gold", rank: "J",
+  },
 ];
 
+/** Original vector engravings stay sharp on phones without image downloads. */
+function CrewEngraving({ accent, initials }: { accent: string; initials: string }) {
+  return (
+    <svg className="coordinator-engraving" viewBox="0 0 320 340" fill="none" aria-hidden="true">
+      <ellipse cx="160" cy="164" rx="109" ry="130" stroke="currentColor" strokeWidth=".8" />
+      <ellipse cx="160" cy="164" rx="99" ry="120" stroke="currentColor" strokeWidth=".6" strokeDasharray="2 5" />
+      <g stroke="currentColor" strokeWidth=".8" opacity=".6">
+        {Array.from({ length: 24 }, (_, i) => (
+          <path key={i} d="M160 19v19m-3-11h6" transform={`rotate(${i * 15} 160 164)`} />
+        ))}
+      </g>
+      <g stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
+        <path d="M72 260C27 204 47 129 78 95M248 260c45-56 25-131-6-165" />
+        <path d="M55 214c-27-3-29-25-23-37 15 4 23 17 23 37Zm-3-39c-20-11-17-31-8-40 12 9 15 22 8 40Zm8-38c-12-15-7-32 5-38 8 11 6 25-5 38Zm205 77c27-3 29-25 23-37-15 4-23 17-23 37Zm3-39c20-11 17-31 8-40-12 9-15 22-8 40Zm-8-38c12-15 7-32-5-38-8 11-6 25 5 38Z" fill="currentColor" fillOpacity=".12" />
+      </g>
+      {accent === "sage" && (
+        <g className="coordinator-emblem">
+          <path d="M160 83c-20 27-64 43-64 77 0 28 36 42 58 15-1 24-7 34-20 42h52c-13-8-19-18-20-42 22 27 58 13 58-15 0-34-44-50-64-77Z" fill="currentColor" />
+          <path d="m131 79-12-28 28 12 13-25 13 25 28-12-12 28Z" stroke="currentColor" strokeWidth="2" />
+          <path d="M160 107v75m-5-57-29 34m39-34 29 34" stroke="var(--team-ink)" strokeWidth="1.3" />
+        </g>
+      )}
+      {accent === "rose" && (
+        <g className="coordinator-emblem">
+          <path d="m160 74 66 78-66 80-66-80Z" fill="currentColor" />
+          <path d="m160 90 51 62-51 64-51-64Z" stroke="var(--team-ink)" />
+          <path d="m160 90-18 62 18 64 18-64Zm-51 62h102" stroke="var(--team-ink)" />
+          <path d="M125 70c-21-37-44-13-27 2m97-2c21-37 44-13 27 2M160 44v17m-8-8h16" stroke="currentColor" strokeWidth="2" />
+        </g>
+      )}
+      {accent === "gold" && (
+        <g className="coordinator-emblem">
+          <path d="M160 87c-34 0-42 36-22 52-35-22-65 5-49 32 12 21 41 17 60-1-1 23-7 37-20 47h62c-13-10-19-24-20-47 19 18 48 22 60 1 16-27-14-54-49-32 20-16 12-52-22-52Z" fill="currentColor" />
+          <path d="M160 107v88m-5-40-36 7m46-7 36 7" stroke="var(--team-ink)" strokeWidth="1.3" />
+          <path d="m160 47 6 12 13 2-10 9 2 13-11-6-11 6 2-13-10-9 13-2Z" stroke="currentColor" strokeWidth="1.5" />
+        </g>
+      )}
+      <path d="m79 239 19 10-4 38 66-8 66 8-4-38 19-10-81 8Z" fill="var(--team-ink)" stroke="currentColor" strokeWidth="1.5" />
+      <path d="m103 255 57-5 57 5m-111 24 54-6 54 6" stroke="currentColor" strokeOpacity=".5" />
+      <text x="160" y="272" textAnchor="middle" fill="currentColor" className="coordinator-engraving-initials">{initials}</text>
+      <path d="m145 309 15-8 15 8-15 8Z" stroke="currentColor" />
+    </svg>
+  );
+}
+
 export function Coordinators() {
-  return <section id="coordinators" className="coordinators" aria-labelledby="coordinators-title">
-    <div className="wrap">
-      <div className="coordinator-heading">
-        <div>
-          <p className="kicker"><Spade size={14} fill="currentColor" aria-hidden="true" /> THE PEOPLE BEHIND ENVI</p>
-          <h2 id="coordinators-title">The wild card <em>crew.</em></h2>
+  return (
+    <section id="coordinators" className="coordinators" aria-labelledby="coordinators-title">
+      <div className="wrap">
+        <div className="coordinator-heading">
+          <div>
+            <p className="kicker"><Spade size={14} fill="currentColor" aria-hidden="true" /> THE PEOPLE BEHIND ENVI</p>
+            <h2 id="coordinators-title">The wild card <em>crew.</em></h2>
+          </div>
+          <div className="coordinator-intro">
+            <p>Different hands.<br />One unforgettable show.</p>
+            <span>Prototype team · Names and roles are illustrative.</span>
+          </div>
         </div>
-        <p className="coordinator-preview">Prototype team<br/><span>Names and roles are illustrative.</span></p>
+        <ul className="coordinator-grid" role="list">
+          {coordinators.map(person => (
+            <li key={person.name}>
+              <article className="coordinator-card" data-accent={person.accent} aria-labelledby={`crew-${person.initials}`}>
+                <div className="coordinator-art" aria-hidden="true">
+                  <div className="coordinator-filehead"><span>ENVI / NINE</span><span>THE CREW COLLECTION</span></div>
+                  <div className="coordinator-print">
+                    <span className="coordinator-corner">{person.rank}<i>{person.suit}</i></span>
+                    <span className="coordinator-corner coordinator-corner-end">{person.rank}<i>{person.suit}</i></span>
+                    <CrewEngraving accent={person.accent} initials={person.initials} />
+                    <span className="coordinator-print-caption">{person.signature}</span>
+                  </div>
+                  <span className="coordinator-side-note">A LITTLE CHAOS. A LOT OF CARE.</span>
+                  <span className="coordinator-autograph">{person.name.split(" ")[0]}<i>✳</i></span>
+                </div>
+                <div className="coordinator-profile">
+                  <p className="coordinator-role"><span aria-hidden="true">{person.suit}</span>{person.role}</p>
+                  <h3 id={`crew-${person.initials}`}>{person.name}</h3>
+                  <p className="coordinator-brief">{person.brief}</p>
+                  <div className="coordinator-focus">
+                    <span className="coordinator-focus-label">Behind the scenes</span>
+                    <ul>{person.focus.map(item => <li key={item}>{item}</li>)}</ul>
+                  </div>
+                  <span className="coordinator-paper-suit" aria-hidden="true">{person.suit}</span>
+                </div>
+                <div className="coordinator-contact">
+                  <span>Contact details coming soon</span>
+                  <span className="coordinator-seal" aria-hidden="true">E<span>9</span></span>
+                </div>
+              </article>
+            </li>
+          ))}
+        </ul>
+        <p className="coordinator-colophon"><span aria-hidden="true">♠ &nbsp; ♦</span> The people make the magic. <span aria-hidden="true">♣ &nbsp; ♥</span></p>
       </div>
-      <ul className="coordinator-grid" role="list">
-        {coordinators.map(person => <li key={person.name}>
-          <article className="coordinator-card" data-accent={person.accent} aria-label={`${person.name}, ${person.role}, prototype profile`}>
-            <div className="coordinator-art" aria-hidden="true">
-              <div className="coordinator-filehead"><span>ENVI NINE</span><span>BACKSTAGE / CREW</span></div>
-              <span className="coordinator-corner">K<i>{person.suit}</i></span>
-              <span className="coordinator-corner coordinator-corner-end">K<i>{person.suit}</i></span>
-              <div className="coordinator-orbit" />
-              <span className="coordinator-art-suit">{person.suit}</span>
-              <div className="coordinator-monogram"><span>{person.initials}</span><i>{person.suit}</i></div>
-              <span className="coordinator-autograph">{person.name.split(" ")[0]}</span>
-              <span className="coordinator-stamp">THE WILD CARD EDITION</span>
-            </div>
-            <div className="coordinator-profile">
-              <p className="coordinator-role">{person.role}</p>
-              <h3>{person.name}</h3>
-              <p className="coordinator-brief">{person.brief}</p>
-              <span className="coordinator-paper-suit" aria-hidden="true">{person.suit}</span>
-            </div>
-            <div className="coordinator-contact"><span>Contact details coming soon</span><span aria-hidden="true">{person.suit}</span></div>
-          </article>
-        </li>)}
-      </ul>
-    </div>
-  </section>;
+    </section>
+  );
 }
