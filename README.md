@@ -70,9 +70,19 @@ npm run preview
 
 Publish `dist/` to a static host. The repository's `vercel.json` pins the Vite framework, `npm run build`, and the `dist` output directory, even if the Vercel project dashboard has a different framework preset. The supplied rewrite handles direct visits. Serve the site from the domain root so absolute asset paths resolve.
 
+## Run release checks
+
+```bash
+npm run lint
+npx playwright install chromium webkit
+npm run test:e2e
+```
+
+Playwright starts a separate test server on port 4173. The Pixel Chromium and iPhone WebKit profiles cover the Quick register link, mobile menu, closed-registration message, keyboard focus, reduced motion, and archive swipes. Chromium sends browser-level touch input. WebKit exercises the application's touch handlers with dispatched events. Use real phones for device-specific gesture and playback checks.
+
 Before publishing:
 
 - Confirm the programme and verify each enabled UPI QR with a phone.
 - Confirm publication rights for the character artwork. See the [artwork source notes](docs/envi9-image-sources.md).
-- Run `npx tsc --noEmit -p tsconfig.app.json` and `npx eslint src/envi9 src/App.tsx`.
+- Run the lint, browser, and production build checks.
 - Check mobile and desktop layouts, keyboard navigation, reduced motion, and closing event details with Escape.

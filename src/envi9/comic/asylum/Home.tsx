@@ -7,13 +7,13 @@ import { ArrowUpRight, Mail, MapPin, Navigation, Phone, Scissors, Send } from "l
 import { PageLink } from "./link";
 import { AsylumGate } from "./AsylumGate";
 import { Lightbox, type LightboxItem } from "./Lightbox";
-import { caseFiles, categories, categoryLine, dayLabel, known, statusLabel, type CaseFile } from "./eventModel";
+import { caseFiles, categories, categoryLine } from "./eventModel";
 import { archivePhotos, archivePlaceholders, personnel, personnelGroupPlaceholders, showPlaceholders, sponsorTierPlaceholders, sponsors } from "./data/people";
 import { contactBlocks, directionsUrl, mapEmbedUrl, siteConfig, type ContactBlock } from "./data/siteConfig";
-import { COMIC_EVENTS, eventPath } from "./routes";
-import { Bubble, BurstLink, CellDoor, GrinMark, JesterCard, Pending } from "./ui";
+import { COMIC_EVENTS } from "./routes";
+import { Bubble, BurstLink, GrinMark, JesterCard, Pending } from "./ui";
 import { Backdrop, Boom, Caption, ComicPage, InkArrow, Panel, Sfx, type Shape, type Span, type Tone } from "./Panels";
-import { eventArt, statArt } from "./art";
+import { statArt } from "./art";
 import { PageEvidence } from "./Evidence";
 import { chapters, choreograph } from "./choreography";
 import { ComicProgress } from "./ComicNav";
