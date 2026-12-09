@@ -46,8 +46,8 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
     });
     let minimumTimer: ReturnType<typeof setTimeout> | undefined;
     let limitTimer: ReturnType<typeof setTimeout> | undefined;
-    const minimum = new Promise<void>(resolve => { minimumTimer = setTimeout(resolve, 2500); });
-    const limit = new Promise<void>(resolve => { limitTimer = setTimeout(resolve, 3600); });
+    const minimum = new Promise<void>(resolve => { minimumTimer = setTimeout(resolve, 1400); });
+    const limit = new Promise<void>(resolve => { limitTimer = setTimeout(resolve, 2600); });
     let cancelled = false;
 
     Promise.all([minimum, Promise.race([Promise.allSettled([imageReady, fontsReady, sceneReady]), limit])])
@@ -85,9 +85,11 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
   return <AnimatePresence onExitComplete={() => setBlocking(false)}>
     {visible && <motion.div className="intro-overlay" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
       transition={{ duration: .42, ease: [.76, 0, .24, 1] }}>
-      <button className="intro-logo-skip" type="button" aria-label="Skip intro" onClick={() => { skipped.current = true; finish(); }}>
-        <img className="intro-envi-logo" src="/logo/Logo-fast.webp" alt="ENVI 9" width="900" height="900" />
+      {/* The logo also skips on click; the labelled button below is the visible, keyboard-first control. */}
+      <button className="intro-logo-skip" type="button" tabIndex={-1} aria-hidden="true" onClick={() => { skipped.current = true; finish(); }}>
+        <img className="intro-envi-logo" src="/logo/Logo-fast.webp" alt="" width="900" height="900" />
       </button>
+      <button className="intro-skip-button" type="button" autoFocus onClick={() => { skipped.current = true; finish(); }}>Skip intro</button>
     </motion.div>}
   </AnimatePresence>;
 }

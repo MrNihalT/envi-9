@@ -6,7 +6,7 @@ import { useGSAP } from "@gsap/react";
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 const characters = [
-  { name:"The Joker", rank:"J", suit:"♠", image:"/joker-cinema.jpg", label:"THE ART OF DISRUPTION", text:"A wild idea can change the game. Bring your sharpest thinking, break the expected pattern, and turn a little chaos into something brilliant." },
+  { name:"The Joker", rank:"J", suit:"♠", image:"/joker-cinema.webp", label:"THE ART OF DISRUPTION", text:"A wild idea can change the game. Bring your sharpest thinking, break the expected pattern, and turn a little chaos into something brilliant." },
   { name:"Harley Quinn", rank:"Q", suit:"♦", image:"/harley-cinema.jpg", label:"CREATIVITY WITHOUT A SCRIPT", text:"Bold moves. Unapologetic ideas. A spark of mischief. Give your imagination the stage and make something nobody saw coming." },
 ];
 

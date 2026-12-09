@@ -300,6 +300,26 @@
 .cb-book .cb-plaque-tier { position:absolute; top:-.75rem; left:50%; translate:-50% 0; padding:.15rem .55rem; background:var(--green-neon); color:var(--ink); border:2px solid var(--ink); font:700 .6rem/1.3 var(--mono); letter-spacing:.14em; text-transform:uppercase; white-space:nowrap; }
 .cb-book .cb-plaque-empty { font:400 1.3rem/1 var(--display); letter-spacing:.08em; text-transform:uppercase; color:#8a8290; }
 .cb-book .cb-wall-note { font-size:.9rem; }
+/* Untiered sponsors: an even, centred wall so a short last row does not hang off one side. */
+.cb-book .cb-plaques-even { display:flex; flex-wrap:wrap; justify-content:center; gap:.9rem; list-style:none; margin:0; padding:0; }
+.cb-book .cb-plaques-even > li { flex:0 0 calc((100% - .9rem) / 2); min-width:0; }
+.cb-book .cb-plaques-even .cb-plaque { min-height:5.6rem; height:100%; padding:1.2rem .65rem .65rem; }
+/* Logos are dark or coloured artwork, so each sits on a riveted paper label rather than the dark plate. */
+.cb-book .cb-plaque-label {
+  display:grid; place-items:center; width:100%; height:100%; min-height:3.6rem; padding:.45rem .6rem;
+  background:var(--paper, #f3ead8); border:3px solid var(--ink); box-shadow:inset 0 0 0 2px #0000000f, 2px 2px 0 var(--ink);
+}
+.cb-book .cb-plaque-label img { display:block; max-width:100%; max-height:3rem; width:auto; height:auto; object-fit:contain; }
+/* Sponsor link card: a caption box pops over the plaque on hover or keyboard focus, naming the destination. */
+.cb-book .cb-plaque-visit {
+  position:absolute; inset:auto .45rem .45rem; z-index:2; display:grid; gap:.15rem; padding:.4rem .55rem;
+  background:#f6e94a; color:var(--ink); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink);
+  font:700 .62rem/1.25 var(--mono); letter-spacing:.04em; text-align:left;
+  opacity:0; transform:translateY(.6rem) rotate(-1.5deg) scale(.92); transform-origin:50% 100%; pointer-events:none;
+  transition:opacity .15s ease-out, transform .22s cubic-bezier(.3,1.6,.5,1);
+}
+.cb-book .cb-plaque-visit b { overflow-wrap:anywhere; font-size:.7rem; color:var(--purple-deep); }
+.cb-book a.cb-plaque:hover .cb-plaque-visit, .cb-book a.cb-plaque:focus-visible .cb-plaque-visit { opacity:1; transform:none; }
 .cb-book .cb-ad .cb-face { display:grid; align-content:center; gap:.3rem; text-align:center; border:3px dashed var(--ink); }
 .cb-book .cb-ad-kicker { font:700 .66rem/1 var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--red); }
 .cb-book .cb-ad-title { font:400 clamp(1.7rem, 3vw, 2.3rem)/.95 var(--display); text-transform:uppercase; }
@@ -377,6 +397,7 @@
   .cb-book .cb-plaques { grid-template-columns:repeat(3, minmax(0, 1fr)); }
   .cb-book .cb-plaque-lead { grid-column:span 2; grid-row:span 2; }
   .cb-book .cb-plaque-lead .cb-plaque { height:100%; }
+  .cb-book .cb-plaques-even > li { flex-basis:calc((100% - 1.8rem) / 3); }
   .cb-book .cb-cover-title { top:2rem; left:2rem; }
   .cb-book .cb-hero-bubble { left:-2.5rem; right:auto; width:min(24rem, 115%); }
   .cb-book .cb-clipping { right:-.8rem; }
@@ -413,7 +434,7 @@
 }
 
 @media (prefers-reduced-motion:reduce) {
-  .cb-book .cb-frame, .cb-book .cb-plaque, .cb-book .cb-mug, .cb-book .cb-event .asy-cell-art, .cb-book .cb-event-reveal { transition:none; }
+  .cb-book .cb-frame, .cb-book .cb-plaque, .cb-book .cb-plaque-visit, .cb-book .cb-mug, .cb-book .cb-event .asy-cell-art, .cb-book .cb-event-reveal { transition:none; }
   .cb-book .cb-interactive:hover .cb-frame, .cb-book .cb-interactive:focus-within .cb-frame, .cb-book .cb-event:hover .asy-cell-art { transform:none; }
   .cb-book .cb-cursor { animation:none; }
 }
@@ -421,7 +442,7 @@
 /* ══════════ Photographic art layers (public/envi9) ══════════ */
 .cb-book { background:
     linear-gradient(180deg, #100d13b3 0, #100d13 42rem),
-    url("/asylum-storm-sky.png") top center/max(100%, 1600px) auto no-repeat,
+    url("/asylum-storm-sky.webp") top center/max(100%, 1600px) auto no-repeat,
     radial-gradient(circle, #ffffff0d 1px, transparent 1.4px) 0 0/14px 14px,
     var(--background); }
 .cb-book .cb-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
@@ -448,11 +469,11 @@
 .cb-book .cb-polaroid figcaption { position:absolute; bottom:.2rem; left:0; right:0; text-align:center; font:400 .8rem/1 var(--marker); color:var(--ink); }
 .cb-book .cb-polaroid::before { content:""; position:absolute; top:-.6rem; left:50%; width:3.2rem; height:1.1rem; translate:-50% 0; rotate:-4deg; background:#f6e94acc; border:1px solid #0d0d0d44; }
 .cb-book .cb-archive-title .cb-panel-title-xl { padding-right:5.5rem; }
-.cb-book .cb-photo-pending, .cb-book .cb-photo:nth-of-type(n) .cb-photo-pending { background:linear-gradient(160deg, #29143bd9, #0d0d0df0), url("/asylum-aged-stone.png") center/cover; }
-.cb-book .cb-photo:nth-of-type(3n) .cb-photo-pending { background:linear-gradient(160deg, #0f3a17d9, #0d0d0df0), url("/asylum-aged-stone.png") center/cover; }
-.cb-book .cb-photo:nth-of-type(4n+1) .cb-photo-pending { background:linear-gradient(160deg, #3b0d16d9, #0d0d0df0), url("/asylum-aged-stone.png") center/cover; }
-.cb-book #asy-archive::before { content:""; position:absolute; z-index:6; top:-1.2rem; left:-1.4rem; width:clamp(6rem, 14vw, 10rem); aspect-ratio:2 / 3; background:url("/asylum-ivy-original.png") top left/contain no-repeat; pointer-events:none; }
-.cb-book .cb-page-cover::before { content:""; position:absolute; z-index:6; top:-1rem; right:28%; width:clamp(5rem, 11vw, 8rem); aspect-ratio:2 / 3; background:url("/asylum-ivy-original.png") top/contain no-repeat; pointer-events:none; scale:-1 1; }
+.cb-book .cb-photo-pending, .cb-book .cb-photo:nth-of-type(n) .cb-photo-pending { background:linear-gradient(160deg, #29143bd9, #0d0d0df0), url("/asylum-aged-stone.webp") center/cover; }
+.cb-book .cb-photo:nth-of-type(3n) .cb-photo-pending { background:linear-gradient(160deg, #0f3a17d9, #0d0d0df0), url("/asylum-aged-stone.webp") center/cover; }
+.cb-book .cb-photo:nth-of-type(4n+1) .cb-photo-pending { background:linear-gradient(160deg, #3b0d16d9, #0d0d0df0), url("/asylum-aged-stone.webp") center/cover; }
+.cb-book #asy-archive::before { content:""; position:absolute; z-index:6; top:-1.2rem; left:-1.4rem; width:clamp(6rem, 14vw, 10rem); aspect-ratio:2 / 3; background:url("/asylum-ivy-original.webp") top left/contain no-repeat; pointer-events:none; }
+.cb-book .cb-page-cover::before { content:""; position:absolute; z-index:6; top:-1rem; right:28%; width:clamp(5rem, 11vw, 8rem); aspect-ratio:2 / 3; background:url("/asylum-ivy-original.webp") top/contain no-repeat; pointer-events:none; scale:-1 1; }
 
 /* Events: villain card art replaces the drawn cell doors. */
 .cb-book .cb-bg-event { filter:contrast(1.08); transition:transform .4s ease; }
@@ -512,7 +533,7 @@
 .cb-book { background:
     url("/arkhamPin/a62aeca80772e5e595605080cbd5c0c7.jpg") bottom center/max(100%, 1400px) auto no-repeat,
     linear-gradient(180deg, #100d13b3 0, #100d13 42rem, #100d13 calc(100% - 50rem), #100d13aa),
-    url("/asylum-storm-sky.png") top center/max(100%, 1600px) auto no-repeat,
+    url("/asylum-storm-sky.webp") top center/max(100%, 1600px) auto no-repeat,
     radial-gradient(circle, #ffffff0d 1px, transparent 1.4px) 0 0/14px 14px,
     var(--background); }
 .cb-book .cb-ev-title .cb-face { padding-bottom:2.2rem; }
@@ -727,3 +748,9 @@
 .cb-book .cb-poster-btn:hover .cb-poster-zoom, .cb-book .cb-poster-btn:focus-visible .cb-poster-zoom { opacity:1; scale:1.06; }
 .cb-book .cb-poster-zoom-text { display:none; }
 .cb-book .cb-poster-btn:hover .cb-poster-zoom-text, .cb-book .cb-poster-btn:focus-visible .cb-poster-zoom-text { display:inline; }
+/* Case-file poster while its printed details are unconfirmed: title section plus a pending stamp. */
+.cb-book .cb-poster-window.cb-poster-top { aspect-ratio:auto; display:grid; }
+.cb-book .cb-case-poster-panel:hover .cb-poster-top img { scale:1; }
+.cb-book .cb-poster-window.cb-poster-top { position:relative; }
+.cb-book .cb-poster-pending { position:relative; z-index:2; width:fit-content; max-width:15rem; margin:.7rem .6rem .2rem auto; padding:.4rem .6rem; background:#f6e94a; color:var(--ink); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink); rotate:4deg; font:700 .62rem/1.3 var(--mono); letter-spacing:.05em; text-transform:uppercase; }
+.cb-book .cb-page-evidence.cb-h .cb-case-poster-panel:has(.cb-poster-top) { width:min(34rem, calc((100svh - var(--cb-nav, 64px) - 10.5rem) * 1.15)); }

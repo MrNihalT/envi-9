@@ -367,15 +367,27 @@
 }
 
 @media (max-width: 540px) {
-  .coordinator-heading { display: block; }
-  .coordinator-heading h2 { font-size: clamp(2.4rem, 10vw, 3.4rem); }
-  .coordinator-intro { max-width: none; margin-top: 1.4rem; }
-  .coordinator-intro p { font-size: 1.2rem; margin-bottom: .5rem; }
+  .coordinators { padding-block: 3rem 3.5rem; }
+  .coordinator-heading { display: block; margin-bottom: 2rem; }
+  .coordinator-heading h2 { font-size: clamp(2.3rem, 11vw, 3.4rem); }
+  .coordinator-intro { max-width: none; margin-top: 1.1rem; }
+  .coordinator-intro p { font-size: 1.15rem; margin-bottom: .4rem; }
   .coordinator-intro p br { display: none; }
-  .coordinator-art { height: clamp(295px, 86vw, 365px); }
-  .coordinator-print { inset-inline: 14%; }
-  .coordinator-filehead { font-size: .52rem; }
-  .coordinator-print-caption { font-size: .65rem; }
-  .coordinator-autograph { font-size: 2.5rem; }
-  .coordinator-side-note { font-size: .45rem; }
+  .coordinator-grid { gap: 1.5rem; }
+  /* Shorter art; the print stops above the autograph so the caption stays clear. */
+  .coordinator-art { height: clamp(250px, 74vw, 300px); }
+  .coordinator-filehead { padding: .85rem 1rem; font-size: .52rem; }
+  .coordinator-print { inset: 13% 15% 24%; }
+  .coordinator-corner { font-size: 1.2rem; }
+  .coordinator-print-caption { bottom: 4%; font-size: .62rem; }
+  .coordinator-autograph { bottom: 3%; left: 8%; font-size: 2.1rem; }
+  .coordinator-side-note { display: none; }
+  .coordinator-profile { padding: 1.3rem 1.1rem 1.1rem; }
+  .coordinator-role { margin-bottom: .5rem; }
+  .coordinator-profile h3 { font-size: clamp(1.7rem, 8vw, 2rem); }
+  .coordinator-brief { margin: .6rem 0 1rem; font-size: .92rem; }
+  .coordinator-focus { padding-top: .7rem; }
+  .coordinator-paper-suit { font-size: 9rem; }
+  .coordinator-contact { padding: .7rem 1.1rem; }
+  .coordinator-colophon { margin-top: 2rem; font-size: .9rem; text-align: center; }
 }

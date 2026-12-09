@@ -2,14 +2,14 @@
 export type Art = { src: string; pos: string };
 
 export const eventArt: Record<string, Art> = {
-  hackathon: { src: "/joker-wall-mural.png", pos: "50% 28%" },
-  "star-of-envi": { src: "/cardImages/harley.jpg", pos: "50% 38%" },
+  hackathon: { src: "/joker-wall-mural.webp", pos: "50% 28%" },
+  "star-of-envi": { src: "/cardImages/harley.webp", pos: "50% 38%" },
   "escape-room": { src: "/cardImages/riddler.jpg", pos: "50% 22%" },
-  "vibe-coding": { src: "/cardImages/bane.jpg", pos: "48% 30%" },
+  "vibe-coding": { src: "/cardImages/bane.webp", pos: "48% 30%" },
   "ad-poster-making": { src: "/cardImages/penguin.jpg", pos: "48% 28%" },
   debate: { src: "/cardImages/twoface.avif", pos: "80% 30%" },
-  "ui-ux": { src: "/cardImages/scarecrow.jpg", pos: "50% 42%" },
-  quiz: { src: "/cardImages/constantine-web.jpg", pos: "50% 34%" },
+  "ui-ux": { src: "/cardImages/scarecrow.webp", pos: "50% 42%" },
+  quiz: { src: "/cardImages/constantine-web.webp", pos: "50% 34%" },
 };
 
 /**
@@ -30,14 +30,14 @@ export const eventPoster: Record<string, string> = {
 /** The organizers' original vector posters, opened full size from the poster viewer. */
 export const posterOriginal = (web: string) => web.replace("/posters/web/", "/posters/").replace(/\.jpg$/, "-poster.svg");
 
-export const statArt = ["/door-clown-mask-1.webp", "/door-clown-mask-2.webp", "/door-clown-mask-3.webp", "/floor-mask-joker.png"];
+export const statArt = ["/door-clown-mask-1.webp", "/door-clown-mask-2.webp", "/door-clown-mask-3.webp", "/floor-mask-joker.webp"];
 
 /* Evidence wall (public/envi9/arkhamPin). Notes are original captions; alt text describes each image. */
 const pin = (file: string) => `/arkhamPin/${file}`;
 export type EvidencePin = { src: string; code: string; note: string; alt: string; ratio: string };
 
 export const evidencePins: EvidencePin[] = [
-  { src: pin("6e8303966381ad3cb7148aab99b2fe5f.jpg"), code: "01", ratio: "1440 / 2569", note: "Prime suspect. Still laughing.", alt: "Comic illustration of the Joker laughing wildly, green hair and purple collar" },
+  { src: pin("6e8303966381ad3cb7148aab99b2fe5f.webp"), code: "01", ratio: "1440 / 2569", note: "Prime suspect. Still laughing.", alt: "Comic illustration of the Joker laughing wildly, green hair and purple collar" },
   { src: pin("0bff5e1d739f7beaa94b6aa55e924e7c.jpg"), code: "02", ratio: "640 / 804", note: "The city sign, lit at midnight.", alt: "A tall tower with a glowing neon Gotham sign under a stormy sky" },
   { src: pin("6a5fd710816d627c37936abc40f519c6.jpg"), code: "03", ratio: "790 / 1200", note: "Left a riddle at every door.", alt: "Painted figure in a green suit and hat covering his face, a red question mark above" },
   { src: pin("5a9437655d71a22168aa1ca837fc6b47.jpg"), code: "04", ratio: "626 / 351", note: "Last seen near the manor in the fog.", alt: "A gothic mansion half hidden in mist behind bare trees" },
@@ -55,7 +55,7 @@ export const evidencePins: EvidencePin[] = [
   { src: pin("f134b1b8dad08a2c88301d36eb0949ab.jpg"), code: "16", ratio: "735 / 1122", note: "Issue zero. Found in his cell.", alt: "Retro comic cover with the Joker grinning and the words Welcome to a world without rules" },
 ];
 
-export const evidenceBanner: Art = { src: pin("107eb52684123b00ac25fffc4f03d779.png"), pos: "55% 50%" };
+export const evidenceBanner: Art = { src: pin("107eb52684123b00ac25fffc4f03d779.webp"), pos: "55% 50%" };
 export const evidenceNewspaper = { src: pin("de61fcd716f6711aa80d1349877aa84f.jpg"), alt: "Newspaper front page from The Gotham Times reading Batfreak belongs in Arkham" };
 export const evidenceCctv = { src: pin("c6c1a2b60e0f3c29f758c294b56fe2c1.gif"), still: pin("a62aeca80772e5e595605080cbd5c0c7.jpg"), alt: "Pixel-art security footage of a police car chase at night" };
-export const evidenceSkyline = pin("961c515b4ae6b54ac40f4312340611a4.png");
+export const evidenceSkyline = pin("961c515b4ae6b54ac40f4312340611a4.webp");

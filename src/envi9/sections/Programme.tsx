@@ -9,7 +9,7 @@ import type { Envi9Event } from "../data/types";
 import { EventQRModal } from "../components/EventQRModal";
 
 const programme: Envi9Event[] = events;
-const previewImages = ["/arkham-gate-cinematic.png", "/arkham-hall-cinematic.png", "/arkham-overlook.webp", "/joker-cinema.jpg", "/harley-cinema.jpg", "/arkham-asylum-reference.webp"];
+const previewImages = ["/arkham-gate-cinematic.webp", "/arkham-hall-cinematic.webp", "/arkham-overlook.webp", "/joker-cinema.webp", "/harley-cinema.jpg", "/arkham-asylum-reference.webp"];
 const categories = ["Build", "Battle", "Create", "Explore"] as const;
 type CategoryFilter = (typeof categories)[number];
 function hasPayment(event: Envi9Event) {

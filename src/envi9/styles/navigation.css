@@ -52,7 +52,7 @@
   .arkham-hero-actions .arkham-text-link { display:inline-flex; align-items:center; min-height:44px; padding:.25rem 0; font-size:.92rem; }
   .arkham-hero-bottom { margin-top:auto; min-height:44px; padding:.25rem 0 max(.25rem,env(safe-area-inset-bottom)); border-top:0; }
   .arkham-hero-bottom > span { display:none; }
-  .asylum-step-hall { min-height:500svh; }
+  .asylum-step-hall { min-height:380svh; } /* about 2.8 screens of hall walk on phones; was 500svh */
   .hall-gallery-frame { top:60px; height:calc(100svh - 60px); min-height:calc(100svh - 60px); padding-top:1rem; padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
   .hall-topbar > span { display:none; }
   .hall-touch-hint { display:block; max-width:22ch; padding:.42rem .65rem; border-radius:999px; background:#111b16d9; color:#e9efdf; font:600 .81rem/1.25 "Barlow",Arial,sans-serif; letter-spacing:0; }

@@ -7,6 +7,7 @@ import { useStorySound } from "../components/StorySound";
 import { events } from "../data/events";
 import { EventQRModal } from "../components/EventQRModal";
 import type { Envi9Event } from "../data/types";
+import { WINGS, type WingId } from "../scene/wings";
 
 gsap.registerPlugin(ScrollTrigger);
 const AsylumScene = lazy(() => import("../components/AsylumScene").then(module => ({ default: module.AsylumScene })));
@@ -24,6 +25,8 @@ export function StoryExperience() {
   const [hallPoster, setHallPoster] = useState(1);
   const [selectedEvent, selectEvent] = useState<Envi9Event | null>(null);
   const [showHallGuide, setShowHallGuide] = useState(true);
+  const [wing, setWing] = useState<WingId>("hall");
+  const wingInfo = WINGS.find(item => item.id === wing)!;
   const sound = useStorySound();
   const firstOnWall = hallView === "left" ? 1 : 2;
   const currentIndex = hallView === "ahead" ? 0 : hallPoster % 2 === firstOnWall % 2 ? hallPoster : firstOnWall;
@@ -35,6 +38,7 @@ export function StoryExperience() {
     if (!control) return;
     event.preventDefault();
     setHallView(control.view);
+    setWing("hall");
     event.currentTarget.querySelector<HTMLButtonElement>(`button[value="${control.view}"]`)?.focus({ preventScroll: true });
   }
 
@@ -63,7 +67,7 @@ export function StoryExperience() {
 
   return <div className="arkham-story" ref={root}>
     <div className="asylum-journey">
-      <div className="asylum-stage"><Suspense fallback={<div className="asylum-world asylum-world-fallback" aria-hidden="true"/>}><AsylumScene hallView={hallView} hallPoster={currentIndex} onViewChange={setHallView} onPosterChange={setHallPoster} onPosterSelect={selectEvent} onWalk={sound.walk}/></Suspense></div>
+      <div className="asylum-stage"><Suspense fallback={<div className="asylum-world asylum-world-fallback" aria-hidden="true"/>}><AsylumScene hallView={hallView} hallPoster={currentIndex} onViewChange={setHallView} onPosterChange={setHallPoster} onPosterSelect={selectEvent} onWalk={sound.walk} wing={wing} onWingChange={setWing}/></Suspense></div>
       <div className="asylum-steps">
         <section className="asylum-step asylum-step-arrival" aria-labelledby="arkham-title">
           <div className="wrap asylum-step-frame">
@@ -85,7 +89,12 @@ export function StoryExperience() {
               </div>
             </div>
             <nav className="hall-navigation" aria-label="Event wing navigation">
-              <div className="hall-event-actions">
+              <div className="hall-wing-controls" role="group" aria-label="Walk to a wing of the asylum">
+                {WINGS.map(item => (
+                  <button type="button" key={item.id} aria-pressed={wing === item.id} onClick={() => setWing(item.id)}>{item.label}</button>
+                ))}
+              </div>
+              {wing !== "hall" ? <p className="hall-wing-caption" aria-live="polite"><strong>{wingInfo.label}</strong><span>{wingInfo.caption}</span></p> : <div className="hall-event-actions">
                 <button type="button" className="hall-current-event" onClick={click => {
                   click.currentTarget.focus({ preventScroll: true });
                   selectEvent(currentEvent);
@@ -93,10 +102,10 @@ export function StoryExperience() {
                   <strong aria-live="polite">{currentEvent.title}</strong><ArrowUpRight aria-hidden="true" size={17}/>
                 </button>
                 <a className="hall-directory-link" href="#event-files"><LayoutGrid aria-hidden="true" size={17}/>All events</a>
-              </div>
+              </div>}
               <div className="hall-view-controls" role="group" aria-label="Choose a view of the event wing" onKeyDown={navigateHall}>
                 {hallViews.map(({ view, label, Icon }) => (
-                  <button type="button" key={view} value={view} aria-pressed={hallView === view} onClick={() => setHallView(view)}>
+                  <button type="button" key={view} value={view} aria-pressed={wing === "hall" && hallView === view} onClick={() => { setHallView(view); setWing("hall"); }}>
                     <Icon aria-hidden="true" size={25} strokeWidth={2.25}/><span>{label}</span>
                   </button>
                 ))}

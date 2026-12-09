@@ -1,15 +1,18 @@
 /**
  * Archive photos, sponsors and personnel for the /comic Arkham edition.
- * All three lists are empty until the organizers supply real material. Never add invented
+ * Lists stay empty until the organizers supply real material. Never add invented
  * names, logos or photographs. In development, labeled placeholders show the layouts.
+ * Sponsors come from the organizer-supplied logos in public/envi9/sponsors (shared with the 3D rotunda).
  */
+import { sponsors as sponsorLogos } from "../../../data/sponsors";
 
 export type ArchivePhoto = { src: string; alt: string; caption: string; year: string; category: string };
-export type Sponsor = { name: string; tier: string; logo: string; url?: string };
+/** `tier` is shown only when the organizers confirm one; until then every plaque is equal. */
+export type Sponsor = { name: string; tier?: string; logo: string; url?: string };
 export type Person = { name: string; role: string; group: string; photo: string; email?: string; phone?: string; profile?: string };
 
 export const archivePhotos: ArchivePhoto[] = [];
-export const sponsors: Sponsor[] = [];
+export const sponsors: Sponsor[] = sponsorLogos;
 export const personnel: Person[] = [];
 
 /** Layout previews shown only by the dev server. Clearly marked; never shipped as content. */

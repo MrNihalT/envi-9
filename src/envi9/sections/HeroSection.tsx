@@ -21,7 +21,7 @@ export function HeroSection({ reveal = true }: { reveal?: boolean }) {
     return () => media.revert();
   }, {scope:stage, dependencies:[reveal], revertOnUpdate:true});
   return <section id="hero" className="hero" aria-labelledby="festival-title" ref={stage}>
-    <ParallaxLayer className="hero-atmosphere" speed={.14}><img className="hero-cinema" src="/joker-cinema.jpg" width="3840" height="2400" alt=""/><div className="halftone"/></ParallaxLayer>
+    <ParallaxLayer className="hero-atmosphere" speed={.14}><img className="hero-cinema" src="/joker-cinema.webp" width="3840" height="2400" alt=""/><div className="halftone"/></ParallaxLayer>
     <div className="wrap hero-layout">
       <ParallaxLayer className="hero-copy" speed={-.08}>
         <p className="kicker" data-enter><span className="pink-rule"/> ST. JOSEPH’S COLLEGE · DEVAGIRI</p>

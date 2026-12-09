@@ -22,7 +22,10 @@ export function SiteHeader() {
       const currentY = window.scrollY;
       const delta = currentY - previousY;
       previousY = currentY;
-      if (open || currentY < 80 || window.innerWidth > 760) {
+      // Stays visible through the 3D journey so "Browse events" is always one tap away.
+      const journey = document.querySelector(".asylum-journey");
+      const inJourney = journey ? currentY < journey.getBoundingClientRect().bottom + currentY - window.innerHeight : false;
+      if (open || currentY < 80 || window.innerWidth > 760 || inJourney) {
         setHidden(false);
         distance = 0;
         return;
@@ -62,9 +65,9 @@ export function SiteHeader() {
         {links.map(link => <a key={link.href} href={link.href}>{link.label}</a>)}
       </nav>
       <div className="site-header-actions">
-        <a className="site-header-register" href="#event-files" aria-label="Quick register: browse all eight event files" onClick={() => setOpen(false)}>
+        <a className="site-header-register" href="#event-files" aria-label="Browse all eight event files. Registration opens once details are confirmed" onClick={() => setOpen(false)}>
           <span className="register-ticket-mark" aria-hidden="true"><Spade size={15}/></span>
-          <span>Quick register</span><ArrowUpRight className="register-ticket-arrow" aria-hidden="true" size={15}/>
+          <span>Browse events</span><ArrowUpRight className="register-ticket-arrow" aria-hidden="true" size={15}/>
         </a>
         <button ref={menuButton} className="site-header-menu-button" type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="mobile-site-menu" onClick={() => setOpen(value => !value)}>
           {open ? <X aria-hidden="true" size={22}/> : <Menu aria-hidden="true" size={22}/>}

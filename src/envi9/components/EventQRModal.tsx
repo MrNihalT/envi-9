@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { ArrowLeft, CalendarDays, Clock, ExternalLink, IndianRupee, MapPin, Maximize2, Ticket, X } from "lucide-react";
 import type { Envi9Event } from "../data/types";
-import { categorySuits, dialogArt, fileNumber, known, posterOriginal, type EventDetails } from "../data/eventMeta";
+import { categorySuits, dialogArt, displayPoster, displayPosterSize, fileNumber, known, posterDetailsConfirmed, posterOriginal, type EventDetails } from "../data/eventMeta";
 
 interface EventQRModalProps {
   event: Envi9Event | null;
@@ -113,7 +113,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
         <button type="button" onClick={onClose} aria-label="Close event details" className="evd-close"><X aria-hidden="true" size={22} /></button>
 
         <div ref={bodyRef} data-lenis-prevent className="evd-scroll">
-          {posterView && poster ? <div className="evd-poster-view">
+          {posterView && poster && posterDetailsConfirmed ? <div className="evd-poster-view">
             <div className="evd-poster-bar">
               <button ref={backButton} type="button" className="evd-chip" onClick={() => setPosterView(false)}><ArrowLeft aria-hidden="true" size={16} /> Back to {event.title}</button>
               <a className="evd-chip" href={posterOriginal(poster)} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" size={15} /> Open original<span className="sr-only"> (opens in a new tab)</span></a>
@@ -179,10 +179,16 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
               </div>
 
               {poster && <aside className="evd-side">
-                <button ref={posterButton} type="button" className="evd-poster" onClick={() => setPosterView(true)}>
-                  <img src={poster} alt={`${event.title} event poster for ENVI 9`} width={900} height={1200} />
-                  <span className="evd-poster-hint"><Maximize2 aria-hidden="true" size={14} /> View full poster</span>
-                </button>
+                {posterDetailsConfirmed
+                  ? <button ref={posterButton} type="button" className="evd-poster" onClick={() => setPosterView(true)}>
+                      <img src={poster} alt={`${event.title} event poster for ENVI 9`} width={900} height={1200} />
+                      <span className="evd-poster-hint"><Maximize2 aria-hidden="true" size={14} /> View full poster</span>
+                    </button>
+                  // Title section only: the poster's printed fee, date, contacts and QR are not yet confirmed.
+                  : <figure className="evd-poster evd-poster-top">
+                      <img src={displayPoster(poster)} alt={`${event.title} event poster title for ENVI 9`} {...displayPosterSize} loading="lazy" decoding="async" />
+                      <figcaption>Printed fees, dates, contacts and QR codes are hidden until the organizers confirm them.</figcaption>
+                    </figure>}
               </aside>}
             </div>
           </>}

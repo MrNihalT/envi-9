@@ -10,6 +10,7 @@ import { siteConfig } from "./data/siteConfig";
 import { COMIC_EVENTS, homeSection } from "./routes";
 import { CellDoor, GrinMark, Pending, StatusTag } from "./ui";
 import { eventArt, eventPoster, posterOriginal } from "./art";
+import { displayPoster, displayPosterSize, posterDetailsConfirmed } from "../../data/eventMeta";
 import { Backdrop, Caption, ComicPage, Panel, Sfx } from "./Panels";
 import { EventPanel } from "./EventPanel";
 import { flowLayout } from "./eventLayouts";
@@ -78,7 +79,7 @@ export function EventsDirectory() {
       </Panel>
       <Panel span={{ c: 5, r: 4, tc: 12, tr: 3, mc: 6, mr: 3 }} shape="wedge-t" tone="ink" tilt={.8} enter="iris" bleed className="cb-dir-art"
         overlay={<Caption tone="paper" className="cb-dir-art-cap">Somewhere inside, a filing cabinet creaks open…</Caption>}>
-        <Backdrop src="/arkham-hall-cinematic.png" pos="50% 45%" drift />
+        <Backdrop src="/arkham-hall-cinematic.webp" pos="50% 45%" drift />
       </Panel>
       <Panel span={{ c: 12, r: 3, mc: 6, mr: 6 }} shape="rect" tone="night" num="B" enter="up" className="cb-dir-console"
         overlay={<Caption tone="green" className="cb-dir-console-cap">Search terminal · authorised staff only</Caption>}>
@@ -203,11 +204,17 @@ export function EventCaseFile({ slug }: { slug: string }) {
           <span className="cb-tape cb-poster-tape cb-poster-tape-r" aria-hidden="true" />
           <Caption tone="paper" className="cb-poster-cap">Exhibit A · the official poster</Caption>
         </>}>
-        <button type="button" className="cb-poster-window cb-poster-btn" onClick={() => setPosterOpen(true)} aria-haspopup="dialog">
-          <img src={eventPoster[file.id]} alt={`${file.title} event poster for ${siteConfig.festivalName}`} loading="lazy" decoding="async" width={900} height={1200} />
-          <span className="cb-poster-zoom" aria-hidden="true"><Maximize2 size={16} /><span className="cb-poster-zoom-text">View full poster</span></span>
-          <span className="asy-sr">: open the full poster</span>
-        </button>
+        {posterDetailsConfirmed
+          ? <button type="button" className="cb-poster-window cb-poster-btn" onClick={() => setPosterOpen(true)} aria-haspopup="dialog">
+              <img src={eventPoster[file.id]} alt={`${file.title} event poster for ${siteConfig.festivalName}`} loading="lazy" decoding="async" width={900} height={1200} />
+              <span className="cb-poster-zoom" aria-hidden="true"><Maximize2 size={16} /><span className="cb-poster-zoom-text">View full poster</span></span>
+              <span className="asy-sr">: open the full poster</span>
+            </button>
+          // Title section only until the poster's printed fee, date, contacts and QR code are confirmed.
+          : <div className="cb-poster-window cb-poster-top">
+              <img src={displayPoster(eventPoster[file.id])} alt={`${file.title} event poster title for ${siteConfig.festivalName}`} loading="lazy" decoding="async" {...displayPosterSize} />
+              <p className="cb-poster-pending">Fees, dates, contacts &amp; QR codes pending confirmation</p>
+            </div>}
       </Panel>}
       <Panel as="section" labelledBy="asy-case-facts" span={{ c: 7, r: 5, tc: 12, mc: 6, mr: 6 }} shape="wedge-t" tone="paper" num="1" tilt={-.5} enter="left" className="cb-case-doc cb-case-facts">
         <h2 id="asy-case-facts" className="cb-panel-title">Facts on file</h2>
@@ -234,7 +241,7 @@ export function EventCaseFile({ slug }: { slug: string }) {
       </Panel>
     </ComicPage>
 
-    {eventPoster[file.id] && <Lightbox label={`${file.title} poster viewer`} className="asy-lightbox-poster" index={posterOpen ? 0 : null} onChange={() => {}} onClose={() => setPosterOpen(false)}
+    {eventPoster[file.id] && posterDetailsConfirmed && <Lightbox label={`${file.title} poster viewer`} className="asy-lightbox-poster" index={posterOpen ? 0 : null} onChange={() => {}} onClose={() => setPosterOpen(false)}
       items={[{ src: posterOriginal(eventPoster[file.id]), original: posterOriginal(eventPoster[file.id]), alt: `${file.title} event poster for ${siteConfig.festivalName}`, caption: `${file.title} poster`, year: "Official poster", category: file.category }]} />}
 
     {related.length > 0 && <ComicPage number={3} title="Related experiments" labelledBy="asy-related-title" turn="ink" className="cb-page-related">

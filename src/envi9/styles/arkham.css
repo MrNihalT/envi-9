@@ -11,7 +11,7 @@
 .envi9 a:focus-visible,.envi9 button:focus-visible { outline:2px solid #d4e889; outline-offset:4px; }
 .arkham-story { background:#090e0f; }
 .arkham-hero { position:relative; min-height:780px; min-height:100svh; overflow:hidden; isolation:isolate; border-bottom:1px solid #5a6b5c; }
-.arkham-hero-image { position:absolute; inset:-10% 0; z-index:-3; background:url('/arkham-gate-cinematic.png') center 48%/cover no-repeat; will-change:transform; }
+.arkham-hero-image { position:absolute; inset:-10% 0; z-index:-3; background:url('/arkham-gate-cinematic.webp') center 48%/cover no-repeat; will-change:transform; }
 .arkham-hero-shade { position:absolute; inset:0; z-index:-2; background:linear-gradient(90deg,#050809f5 0%,#061011c9 34%,#0b17158e 57%,#03060643 100%),linear-gradient(0deg,#040707 0%,transparent 31%,#04080872 100%); }
 .arkham-hero::after,.joker-feature::after,.grounds-section::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:.17; background:url('../assets/ink-grain.png') repeat; }
 .arkham-hero-inner { min-height:inherit; display:flex; flex-direction:column; justify-content:space-between; }
@@ -216,11 +216,11 @@
 .asylum-stage,.asylum-steps { grid-area:1/1; min-width:0; }
 .asylum-stage { position:sticky; top:0; align-self:start; height:100svh; overflow:hidden; z-index:0; pointer-events:none; }
 .asylum-world { position:absolute; inset:0; overflow:hidden; background:#070e11; }
-.asylum-world-fallback { background:#07100f url('/arkham-gate-cinematic.png') center/cover; }
-.asylum-world-no-webgl { background:#07100f url('/arkham-gate-cinematic.png') center/cover; }
+.asylum-world-fallback { background:#07100f url('/arkham-gate-cinematic.webp') center/cover; }
+.asylum-world-no-webgl { background:#07100f url('/arkham-gate-cinematic.webp') center/cover; }
 .asylum-world-no-webgl .asylum-exterior-plate { opacity:0; }
 .asylum-exterior-plate { position:absolute; inset:-7%; background-position:center; background-size:cover; will-change:transform,opacity; }
-.asylum-exterior-plate { background-color:#0b171b; background-image:url('/asylum-storm-sky.png'); background-position:center 45%; }
+.asylum-exterior-plate { background-color:#0b171b; background-image:url('/asylum-storm-sky.webp'); background-position:center 45%; }
 .asylum-exterior-plate::after { content:""; position:absolute; inset:52% 0 0; background:linear-gradient(transparent,#0b1614a8 74%,#06100e); }
 .asylum-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none; }
 .asylum-world-interactive .asylum-canvas { pointer-events:auto; cursor:pointer; }
@@ -251,6 +251,14 @@
 .hall-current-event svg { flex:none; color:#d6e2bf; }
 .hall-directory-link { justify-content:center; min-width:44px; padding:.4rem .7rem; background:#d7ebae26; color:#edf6d2; font:700 .88rem/1.15 "Barlow",sans-serif; text-decoration:none; box-shadow:inset 0 1px #fff3; }
 .hall-directory-link svg { flex:none; }
+/* Wing selector: five short labels in one row; the active wing uses the same pressed style as the view buttons. */
+.hall-wing-controls { grid-column:1/-1; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; min-width:0; }
+.hall-wing-controls button { min-height:40px; padding:.25rem .2rem; border:1px solid #e4edde33; border-radius:11px; background:#111a19a8; color:#e9ecde; font:700 .74rem/1.1 "Barlow",sans-serif; letter-spacing:.02em; text-align:center; }
+.hall-wing-controls button[aria-pressed="true"] { border-color:#dceaca; background:linear-gradient(155deg,#ecf3d3,#afc096); color:#172017; }
+.hall-wing-controls button:hover:not([aria-pressed="true"]) { background:#34453d; }
+.hall-wing-caption { display:grid; gap:.1rem; min-height:44px; margin:0; padding:.4rem .7rem; border-radius:14px; background:#eff3e510; color:#d6dccb; font:500 .9rem/1.3 "Barlow",sans-serif; }
+.hall-wing-caption strong { color:#f6f2e5; font:700 clamp(1rem,3.5vw,1.16rem)/1.2 var(--arkham-display); }
+@media (prefers-reduced-motion:reduce) { .hall-wing-controls { display:none; } }
 .hall-view-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; min-width:0; }
 .hall-view-controls button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.18rem; min-height:var(--hall-target-height); padding:.3rem .15rem; border:1px solid #e4edde40; border-radius:14px; background:#111a19c2; color:#f2f1e6; font:700 .84rem/1.15 "Barlow",sans-serif; text-align:center; }
 .hall-view-controls button svg { flex:none; }
@@ -376,21 +384,21 @@
 @media (prefers-reduced-motion:reduce) {
   .asylum-journey { display:block; }
   .asylum-stage { position:relative; height:54svh; }
-  .asylum-world { background:#07100f url('/arkham-gate-cinematic.png') center/cover; }
+  .asylum-world { background:#07100f url('/arkham-gate-cinematic.webp') center/cover; }
   .asylum-exterior-plate { display:none; }
   .asylum-step { min-height:auto; background:#0b1512; }
   .asylum-step-frame { min-height:auto; padding-block:4rem; }
   .asylum-step-arrival .asylum-step-frame { min-height:100svh; }
   .hall-gallery-frame { position:relative; height:auto; min-height:55svh; }
-  .asylum-step-gate { background:#121e19 url('/arkham-gate-cinematic.png') center/cover; }
+  .asylum-step-gate { background:#121e19 url('/arkham-gate-cinematic.webp') center/cover; }
   .hall-poster-fallback { display:block; }
-  .asylum-step-threshold,.asylum-step-hall { background:#121e19 url('/arkham-hall-cinematic.png') center/cover; }
+  .asylum-step-threshold,.asylum-step-hall { background:#121e19 url('/arkham-hall-cinematic.webp') center/cover; }
 }
 
 /* A short, theatrical gate reveal for the first visit. */
 .intro-overlay { background:#07100e !important; }
 .intro-overlay::before,.intro-overlay::after { display:none; }
-.intro-asylum-image { position:absolute; inset:0; z-index:-2; background:url('/arkham-gate-cinematic.png') center 49%/cover; filter:contrast(1.15) saturate(.65); transform:scale(1.06); animation:intro-house-settle 1.8s ease-out both; }
+.intro-asylum-image { position:absolute; inset:0; z-index:-2; background:url('/arkham-gate-cinematic.webp') center 49%/cover; filter:contrast(1.15) saturate(.65); transform:scale(1.06); animation:intro-house-settle 1.8s ease-out both; }
 .intro-overlay::selection { background:#ad1029; color:#fff; }
 .intro-asylum-gate { position:absolute; inset:0; z-index:-1; display:flex; pointer-events:none; overflow:hidden; }
 .intro-asylum-gate span { width:50%; height:100%; background:repeating-linear-gradient(90deg,#050a09 0 7px,transparent 7px 72px),linear-gradient(90deg,#07100eea,#07100e8c); border-right:4px solid #0e1915; transform-origin:left center; animation:intro-gate-left 1.45s .15s cubic-bezier(.7,0,.2,1) both; }
@@ -430,7 +438,7 @@
 
 /* The first-load curtain reads like an Arkham admission file, then the iron parts. */
 .intro-overlay { isolation:isolate; background:#0a0b0b !important; }
-.intro-asylum-image { background-image:linear-gradient(105deg,#030607e8 0%,#08100be0 36%,#1222177d 100%),url('/arkham-gate-cinematic.png'); filter:contrast(1.3) saturate(.56); }
+.intro-asylum-image { background-image:linear-gradient(105deg,#030607e8 0%,#08100be0 36%,#1222177d 100%),url('/arkham-gate-cinematic.webp'); filter:contrast(1.3) saturate(.56); }
 .intro-asylum-copy { overflow:hidden; z-index:1; min-height:0; padding-block:2rem; }
 .intro-asylum-copy::before { inset:4% auto 4% -2rem; width:min(820px,90vw); border-left:7px solid #9c1c2b; background:linear-gradient(90deg,#050908f5,#08100ce5 72%,transparent); transform:skewX(-4deg); }
 .intro-case-file { display:flex; justify-content:space-between; gap:2rem; width:min(690px,90%); border-top:1px solid #a3b693; padding-top:.9rem; margin-bottom:clamp(1.5rem,5vh,3.5rem); color:#d5e1c4; font:400 .8rem/1.4 "Barlow",Georgia,serif; letter-spacing:.13em; }
@@ -565,3 +573,33 @@
 .footer-event-more { display:block; max-width:36ch; max-height:0; margin-top:0; overflow:hidden; opacity:0; color:#d6dccb; font:400 .95rem/1.45 "Barlow",Arial,sans-serif; transform:translateY(6px); transition:opacity .25s ease,transform .25s ease; }
 .footer-event-grid > li[data-expanded] .footer-event-more { max-height:none; margin-top:.45rem; opacity:1; transform:none; transition-delay:.15s; }
 @media (prefers-reduced-motion:reduce) { .footer-event-grid[data-focus-grid],.footer-event-more { transition:none; } }
+
+/* Sponsors rotunda: side card beside the pointer, naming the site a click opens. Positioned by transform only. */
+.sponsor-hover-card { position:absolute; top:0; left:0; z-index:3; display:grid; gap:.3rem; width:min(17.5rem,calc(100% - 16px)); padding:.8rem .95rem .85rem; border:1px solid #eaf0dd68; border-radius:16px; background:linear-gradient(165deg,#34443ef7,#151c20f7 75%); box-shadow:inset 0 1px 1px #fff4,0 10px 30px #000a; color:#eef1e4; font:500 .82rem/1.35 "Barlow",sans-serif; pointer-events:none; transform:translate3d(-999px,-999px,0); }
+.sponsor-hover-card[hidden] { display:none; }
+.sponsor-hover-kicker { color:#c4d694; font:700 .64rem/1.2 "Barlow",sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.sponsor-hover-card strong { font:700 1.05rem/1.2 "Cinzel",Georgia,serif; color:#f6f2e4; }
+.sponsor-hover-note { color:#cbd3c2; }
+.sponsor-hover-url { overflow-wrap:anywhere; padding:.3rem .5rem; border-radius:8px; background:#0b1210cc; color:#f0dcaa; font:600 .78rem/1.3 ui-monospace,SFMono-Regular,Consolas,monospace; }
+.sponsor-hover-hint { margin-top:.1rem; color:#9fb09a; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; }
+@media (prefers-reduced-motion: no-preference) {
+  .sponsor-hover-card:not([hidden]) { animation:sponsor-card-in .16s ease-out; }
+}
+@keyframes sponsor-card-in { from { opacity:0; } to { opacity:1; } }
+
+/* Event dialog poster while its printed details are unconfirmed: title section only, not zoomable. */
+.evd-poster-top { margin:0; cursor:default; }
+.evd-poster-top img { aspect-ratio:900/690; }
+.evd-poster-top:hover img { transform:none; }
+.evd-poster-top figcaption { padding:.6rem .75rem .7rem; border-top:1px solid #e4e9cf33; color:#cdd6c4; font:500 .78rem/1.4 "Barlow",sans-serif; }
+
+/* Phones: a shorter walk to the event directory. The camera path is progress-based, so it plays in full
+   over less scroll: gate and doors take about half a screen each (the hall height is set in navigation.css). */
+@media (max-width:760px) and (prefers-reduced-motion:no-preference) {
+  .asylum-step-gate,.asylum-step-threshold { min-height:55svh; }
+}
+
+/* Visible intro skip: present from the first frame, large touch target, high contrast. */
+.intro-skip-button { position:absolute; z-index:3; left:50%; bottom:max(1.5rem, env(safe-area-inset-bottom)); translate:-50% 0; min-width:9.5rem; min-height:48px; padding:.75rem 1.4rem; border:2px solid #f0dcaa; border-radius:999px; background:#0b120fe6; color:#f7f4ed; font:700 .9rem/1 "Barlow",sans-serif; letter-spacing:.16em; text-transform:uppercase; cursor:pointer; }
+.intro-skip-button:hover { background:#f0dcaa; color:#0b120f; }
+.intro-skip-button:focus-visible { outline:3px solid #f7f4ed; outline-offset:4px; }

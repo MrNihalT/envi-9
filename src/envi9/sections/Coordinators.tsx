@@ -77,7 +77,7 @@ export function Coordinators() {
             <h2 id="coordinators-title">The wild card <em>crew.</em></h2>
           </div>
           <div className="coordinator-intro">
-            <p>Different hands.<br />One unforgettable show.</p>
+            <p>Different hands.{" "}<br />One unforgettable show.</p>
             <span>Prototype team · Names and roles are illustrative.</span>
           </div>
         </div>

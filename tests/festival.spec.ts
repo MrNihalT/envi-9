@@ -8,11 +8,11 @@ async function openFestival(page: Page, path = "/") {
   await expect(page.locator(".envi9")).not.toHaveAttribute("inert", "");
 }
 
-test("Quick register and the mobile Events link open the event directory", async ({ page }) => {
+test("Browse events and the mobile Events link open the event directory", async ({ page }) => {
   await openFestival(page);
   const eventFiles = page.getByRole("region", { name: "All eight events." });
 
-  await page.getByRole("link", { name: /quick register/i }).tap();
+  await page.getByRole("link", { name: /browse all eight event files/i }).tap();
   await expect(page).toHaveURL(/#event-files$/);
   await expect(eventFiles.getByRole("heading")).toBeInViewport();
   await expect(eventFiles.getByRole("button", { name: /open the .* event file/i })).toHaveCount(8);
