@@ -20,5 +20,11 @@ export const initialsOf = (name: string) =>
 /** First name without an honorific, for the autograph: "Dr. Anima P." → "Anima". */
 export const firstNameOf = (name: string) => name.replace(/^(dr|prof|mr|mrs|ms)\.?\s+/i, "").split(/\s+/)[0];
 
+/** "name@gmail.com" → ["name", "@gmail.com"], so long addresses wrap at the @ rather than mid-word. */
+export const emailParts = (email: string): [string, string] => {
+  const at = email.lastIndexOf("@");
+  return at > 0 ? [email.slice(0, at), email.slice(at)] : [email, ""];
+};
+
 /** A `tel:` link value: digits and a leading +. */
 export const telOf = (phone: string) => phone.replace(/[^\d+]/g, "");

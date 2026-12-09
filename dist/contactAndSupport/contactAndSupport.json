@@ -26,5 +26,26 @@
     "email": "kanucalicut@gmail.com",
     "phone": "",
     "image": "/contactAndSupport/Kanuprasad-M.-K.webp"
+  },
+  {
+    "name": "Nihal T.",
+    "role": "ENVI Website Developer",
+    "email": "nihal.chiyoor@gmail.com",
+    "phone": "7736697341",
+    "image": "/contactAndSupport/Nihal-T.jpg"
+  },
+  {
+    "name": "Muhammed Anas O.",
+    "role": "ENVI Website Developer",
+    "email": "mhdanas07z@gmail.com",
+    "phone": "8848162014",
+    "image": "/contactAndSupport/Muhammed-Anas-O.jpg"
+  },
+  {
+    "name": "Shamil T. P.",
+    "role": "ENVI Website Developer",
+    "email": "shamiltp073@gmail.com",
+    "phone": "7902786927",
+    "image": "/contactAndSupport/Shamil-T-P.jpg"
   }
 ]

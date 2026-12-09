@@ -1,12 +1,18 @@
-import { Mail, Phone, Spade } from "lucide-react";
-import { contacts, firstNameOf, initialsOf, telOf } from "../data/contacts";
+import type { CSSProperties } from "react";
+import { ChevronLeft, ChevronRight, Mail, Phone, Spade } from "lucide-react";
+import { useSideScroll } from "../components/useSideScroll";
+import { contacts, emailParts, firstNameOf, initialsOf, telOf } from "../data/contacts";
 
-/** Card styling cycles through the deck; people come from public/envi9/contactAndSupport/contactAndSupport.json. */
+/**
+ * Card styling cycles through the deck: each suit has its own colour, so neighbours never match, and every
+ * other card is printed in reverse (dark face, paper footer, mirrored tilt). People come from
+ * public/envi9/contactAndSupport/contactAndSupport.json.
+ */
 const deck = [
   { suit: "♠", accent: "sage", rank: "K" },
-  { suit: "♦", accent: "rose", rank: "Q" },
-  { suit: "♣", accent: "gold", rank: "J" },
-  { suit: "♥", accent: "sage", rank: "A" },
+  { suit: "♥", accent: "crimson", rank: "Q" },
+  { suit: "♦", accent: "rose", rank: "J" },
+  { suit: "♣", accent: "gold", rank: "A" },
 ];
 
 /** Original vector engravings stay sharp on phones without image downloads. */
@@ -55,6 +61,7 @@ function CrewEngraving({ accent, initials }: { accent: string; initials: string 
 }
 
 export function Coordinators() {
+  const { ref: deckRef, state, step } = useSideScroll<HTMLDivElement>();
   if (!contacts.length) return null;
   return (
     <section id="coordinators" className="coordinators" aria-labelledby="coordinators-title">
@@ -69,14 +76,23 @@ export function Coordinators() {
             <span>Contact and support for ENVI 9.</span>
           </div>
         </div>
-        <ul className={`coordinator-grid${contacts.length > 3 ? " coordinator-grid-four" : ""}`} role="list">
+        {/* More than four people always form a hand that scrolls sideways; fewer only do so below 1280px. */}
+        <div className="coordinator-deck-bar" hidden={!state.scrollable}>
+          <p className="coordinator-deck-hint" aria-hidden="true"><span>♠</span> Swipe through the deck <span>→</span></p>
+          <div className="coordinator-deck-buttons">
+            <button type="button" onClick={() => step(-1)} disabled={state.start} aria-label="Previous card"><ChevronLeft size={20} aria-hidden="true" /></button>
+            <button type="button" onClick={() => step(1)} disabled={state.end} aria-label="Next card"><ChevronRight size={20} aria-hidden="true" /></button>
+          </div>
+        </div>
+        <div ref={deckRef} className={`coordinator-deck${contacts.length > 4 ? " coordinator-deck-always" : ""}`} role="region" aria-label="Contact and support cards" tabIndex={0}>
+        <ul className="coordinator-grid" role="list" style={{ "--crew-count": Math.min(contacts.length, 4) } as CSSProperties}>
           {contacts.map((person, index) => {
             const card = deck[index % deck.length];
             const initials = initialsOf(person.name);
             const titleId = `crew-${index}`;
             return (
               <li key={`${person.name}-${index}`}>
-                <article className="coordinator-card" data-accent={card.accent} aria-labelledby={titleId}>
+                <article className="coordinator-card" data-accent={card.accent} data-face={index % 2 ? "ink" : "paper"} aria-labelledby={titleId}>
                   <div className="coordinator-art">
                     <div className="coordinator-filehead" aria-hidden="true"><span>ENVI / NINE</span><span>THE CREW COLLECTION</span></div>
                     <div className="coordinator-print">
@@ -87,14 +103,14 @@ export function Coordinators() {
                         : <CrewEngraving accent={card.accent} initials={initials} />}
                     </div>
                     <span className="coordinator-side-note" aria-hidden="true">A LITTLE CHAOS. A LOT OF CARE.</span>
-                    <span className="coordinator-autograph" aria-hidden="true">{firstNameOf(person.name)}<i>✳</i></span>
+                    <span className="coordinator-autograph" data-long={firstNameOf(person.name).length > 7 || undefined} aria-hidden="true">{firstNameOf(person.name)}<i>✳</i></span>
                   </div>
                   <div className="coordinator-profile">
                     {person.role && <p className="coordinator-role"><span aria-hidden="true">{card.suit}</span>{person.role}</p>}
                     <h3 id={titleId}>{person.name}</h3>
                     {(person.email || person.phone) && (
                       <ul className="coordinator-links">
-                        {person.email && <li><a href={`mailto:${person.email}`}><Mail size={15} aria-hidden="true" /><span className="sr-only">Email {person.name}: </span>{person.email}</a></li>}
+                        {person.email && <li><a href={`mailto:${person.email}`}><Mail size={15} aria-hidden="true" /><span className="sr-only">Email {person.name}: </span>{emailParts(person.email)[0]}<wbr />{emailParts(person.email)[1]}</a></li>}
                         {person.phone && <li><a href={`tel:${telOf(person.phone)}`}><Phone size={15} aria-hidden="true" /><span className="sr-only">Call {person.name}: </span>{person.phone}</a></li>}
                       </ul>
                     )}
@@ -109,6 +125,7 @@ export function Coordinators() {
             );
           })}
         </ul>
+        </div>
         <p className="coordinator-colophon"><span aria-hidden="true">♠ &nbsp; ♦</span> The people make the magic. <span aria-hidden="true">♣ &nbsp; ♥</span></p>
       </div>
     </section>

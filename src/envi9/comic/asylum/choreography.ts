@@ -105,7 +105,9 @@ export function choreograph(root: HTMLElement, o: Options) {
     enter(q(".cb-cast-title"), "right");
     gsap.from(q(".cb-cutout-joker"), { yPercent: 70, opacity: 0, duration: .9, delay: .35, ease: "power3.out", clearProps: "transform,opacity", scrollTrigger: { trigger: one(".cb-cast-title"), start: "top 80%", once: true } });
     enter(q(".cb-roster-panel"), "up");
-    enter(q(".cb-mug, .cb-casting > *"), "flip", { trigger: one(".cb-roster-panel"), stagger: .07, delay: .3 });
+    // The line-up is a sideways scroller: a 3D flip would widen its scrollable area mid-animation and make it
+    // drift, so the ID cards pop in (scaling never grows past their own box).
+    enter(q(".cb-mug, .cb-casting > *"), "pop", { trigger: one(".cb-roster-panel"), stagger: .07, delay: .3 });
 
     // 7 · Communication: the advert is announced; the hotline rings in; the map irises open.
     pageTurn(contact, "slide-r");

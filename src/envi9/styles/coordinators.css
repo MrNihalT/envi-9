@@ -397,11 +397,86 @@
 .coordinator-print:has(.coordinator-photo)::after { content: ""; position: absolute; inset: 55% 0 0; border-radius: 0 0 4px 4px; background: linear-gradient(transparent, color-mix(in srgb, var(--team-ink) 92%, transparent)); pointer-events: none; }
 .coordinator-print:has(.coordinator-photo) .coordinator-corner { color: #f4efdf; text-shadow: 0 1px 3px #000c; }
 .coordinator-links { display: grid; gap: .45rem; margin: .9rem 0 0; padding: 0; list-style: none; }
-.coordinator-links a { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; max-width: 100%; color: inherit; font: 600 .9rem/1.3 "Barlow", sans-serif; letter-spacing: 0; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.coordinator-links a { display: inline-flex; align-items: center; overflow-wrap: normal; gap: .5rem; min-height: 44px; max-width: 100%; color: inherit; font: 600 .9rem/1.3 "Barlow", sans-serif; letter-spacing: 0; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
 .coordinator-links a:hover { text-decoration-color: currentColor; }
 .coordinator-links a:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 3px; }
 .coordinator-links svg { flex: none; }
 
 /* Four people: two by two on mid screens, four in a row on wide ones. */
-@media (min-width: 921px) { .coordinator-grid-four { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 62rem; margin-inline: auto; } }
-@media (min-width: 1280px) { .coordinator-grid-four { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; } }
+/* Wide screens with four or fewer people: one centred row of equal cards, whatever the count. More than four
+   people always use the deck below, so additions never wrap into a ragged second row. */
+@media (min-width: 1280px) {
+  .coordinator-grid { grid-template-columns: repeat(var(--crew-count, 3), minmax(0, 20.5rem)); justify-content: center; }
+}
+
+/* The deck: the cards sit in one row you swipe, scroll or step through with the arrows, like a hand of cards,
+   instead of stacking into a tall column or leaving a half-empty last row. Cards keep their design; the next one
+   peeks in to show there is more. More than four people: always. Four or fewer: below 1280px only. */
+.coordinator-deck:focus-visible { outline: 2px solid #d4df9e; outline-offset: 6px; border-radius: 12px; }
+.coordinator-deck-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: -.6rem 0 1rem; }
+.coordinator-deck-bar[hidden] { display: none; }
+.coordinator-deck-hint { display: flex; align-items: center; gap: .5rem; margin: 0; color: #b4c1ad; font: 600 .74rem/1 "Barlow", sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+.coordinator-deck-hint span { color: #d4df9e; }
+.coordinator-deck-buttons { display: flex; gap: .55rem; }
+.coordinator-deck-buttons button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #d4df9e80; border-radius: 50%; background: #18231c; color: #f0e7cf; cursor: pointer; }
+.coordinator-deck-buttons button:hover:not(:disabled) { border-color: #d4df9e; color: #d4df9e; }
+.coordinator-deck-buttons button:focus-visible { outline: 2px solid #d4df9e; outline-offset: 3px; }
+.coordinator-deck-buttons button:disabled { opacity: .35; cursor: default; }
+@media (prefers-reduced-motion: no-preference) { .coordinator-deck-buttons button { transition: border-color .15s, color .15s, opacity .15s; } }
+
+.coordinator-deck-always { padding-inline: .3rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: .3rem; scrollbar-width: thin; scrollbar-color: #d4df9e55 transparent; }
+.coordinator-deck-always .coordinator-grid, .coordinator-deck-always .coordinator-grid-four { display: flex; gap: clamp(1rem, 2.4vw, 1.6rem); width: max-content; max-width: none; margin: 0; padding-block: .4rem 1.3rem; }
+.coordinator-deck-always .coordinator-grid > li { flex: none; width: clamp(16.5rem, 31vw, 21.5rem); scroll-snap-align: start; }
+.coordinator-deck-always .coordinator-grid > li { width: clamp(16.5rem, 24vw, 19.5rem); }
+@media (max-width: 1279px) {
+  .coordinator-deck { padding-inline: .3rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: .3rem; scrollbar-width: thin; scrollbar-color: #d4df9e55 transparent; }
+  .coordinator-deck .coordinator-grid, .coordinator-deck .coordinator-grid-four { display: flex; gap: clamp(1rem, 2.4vw, 1.6rem); width: max-content; max-width: none; margin: 0; padding-block: .4rem 1.3rem; }
+  .coordinator-deck .coordinator-grid > li { flex: none; width: clamp(16.5rem, 31vw, 21.5rem); scroll-snap-align: start; }
+}
+@media (max-width: 540px) {
+  .coordinator-deck .coordinator-grid > li { width: min(78vw, 19rem); }
+}
+
+/* Alternating cards. Colour by suit: ♠ sage, ♥ crimson, ♦ rose, ♣ gold. Style by position: every other card is
+   printed in reverse, with a dark face, paper footer, mirrored tilt and autograph, and sits lower so the row fans
+   like a hand of cards. */
+.coordinator-card[data-accent="crimson"] {
+  --team-accent: #f3bcb5;
+  --team-surface: #7c1e2a;
+  --team-ink: #4b111b;
+  --team-turn: 3deg;
+}
+.coordinator-card[data-accent="crimson"] .coordinator-art {
+  background: repeating-linear-gradient(135deg, #fde6dc0d 0 9px, transparent 9px 20px), var(--team-surface);
+}
+.coordinator-card[data-face="ink"] .coordinator-print { transform: rotate(calc(var(--team-turn) * -1)); }
+.coordinator-card[data-face="ink"] .coordinator-profile { color: #f4ecd8; background: var(--team-ink); }
+.coordinator-card[data-face="ink"] .coordinator-role { color: var(--team-accent); }
+.coordinator-card[data-face="ink"] .coordinator-paper-suit { color: var(--team-accent); opacity: .14; }
+.coordinator-card[data-face="ink"] .coordinator-links svg { color: var(--team-accent); }
+.coordinator-card[data-face="ink"] .coordinator-contact { color: var(--team-ink); background: #eee6d1; border-top-color: #4c543b40; }
+.coordinator-card[data-face="ink"] .coordinator-seal { color: var(--team-ink); border-color: var(--team-ink); }
+/* Every card is clipped to its own rounded border, so a paper or dark footer can never show square corners,
+   and all cards in a row share one top edge and one height. */
+.coordinator-card { overflow: clip; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .coordinator-card[data-face="ink"]:hover .coordinator-print { transform: translateY(-5px) rotate(0deg); }
+}
+
+/* Card fixes. Long first names get a smaller autograph so they stay inside the frame and clear of the torn
+   edge; full names balance across lines; contact links sit at the foot of the profile so cards with fewer
+   details read as composed rather than half empty. */
+.coordinator-autograph { z-index: 6; }
+.coordinator-autograph[data-long] { font-size: clamp(1.6rem, 2.7vw, 2.55rem); }
+@media (max-width: 920px) { .coordinator-autograph[data-long] { font-size: 2.3rem; } }
+.coordinator-profile { display: flex; flex-direction: column; }
+.coordinator-profile h3 { text-wrap: balance; }
+.coordinator-links { margin-top: auto; padding-top: 1.1rem; }
+@media (max-width: 540px) {
+  .coordinator-autograph { bottom: 7%; }
+  .coordinator-autograph[data-long] { font-size: 1.65rem; }
+}
+/* The last card snaps to the end, so short decks (two or three people) can still bring it fully into view. */
+.coordinator-deck .coordinator-grid > li:last-child { scroll-snap-align: end; }
+/* A deck shorter than its space centres; a longer one starts at the left edge as usual. */
+.coordinator-deck .coordinator-grid { margin-inline: auto; }
