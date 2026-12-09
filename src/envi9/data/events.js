@@ -1,12 +1,36 @@
+/**
+ * Loads src/envi9/data/events.json, the single place to manage ENVI 9 events (shape: events.schema.json
+ * and types.ts). The hall posters, event directory, detail dialog, schedule and /comic pages all read it.
+ * Optional text fields left empty ("") are dropped here so the pages show them as pending.
+ */
+import data from "./events.json";
+
+const CATEGORIES = ["Build", "Battle", "Create", "Explore"];
+const OPTIONAL_TEXT = ["eligibility", "participation", "teamSize", "registrationDeadline", "registrationUrl", "organizer", "contact"];
+
+/** @param {Record<string, unknown>} raw @param {number} index */
+function clean(raw, index) {
+  const event = { ...raw };
+  for (const key of OPTIONAL_TEXT) if (typeof event[key] === "string" && !event[key].trim()) delete event[key];
+  if (Array.isArray(event.objectives) && !event.objectives.length) delete event.objectives;
+  if (event.payment == null) delete event.payment;
+  if (import.meta.env.DEV) {
+    const where = `events.json event #${index + 1} (${event.id ?? "no id"})`;
+    if (!event.id || !event.title) console.warn(`${where}: id and title are required.`);
+    if (!CATEGORIES.includes(event.category)) console.warn(`${where}: category must be one of ${CATEGORIES.join(", ")}.`);
+    if (![1, 2, null].includes(event.day)) console.warn(`${where}: day must be 1, 2 or null.`);
+  }
+  return event;
+}
+
+/** Poster lower bands (fee, date, phones, QR) are sample data until this is true. */
+export const postersConfirmed = data.postersConfirmed === true;
+
 /** @type {import('./types').Envi9Event[]} */
-// Organizer-supplied names. Categories are navigation labels; all other details await confirmation.
-export const events = [
-  { id: "hackathon", title: "Hackathon", kind: "Hackathon", category: "Build", description: "Event format and participation details will be announced.", day: null, time: "TBA", venue: "TBA", fee: "TBA", poster: "/arkham-gate-cinematic.png", eventPoster: "/posters/web/hackathon.jpg", preview: true, rules: ["Rules will be announced by the organizers."] },
-  { id: "star-of-envi", title: "Star of ENVI", kind: "Festival event", category: "Explore", description: "Event format and participation details will be announced.", day: null, time: "TBA", venue: "TBA", fee: "TBA", poster: "/arkham-gate-cinematic.png", eventPoster: "/posters/web/star-of-envi.jpg", preview: true, rules: ["Rules will be announced by the organizers."] },
-  { id: "escape-room", title: "Escape Room", kind: "Escape room", category: "Explore", description: "Event format and participation details will be announced.", day: null, time: "TBA", venue: "TBA", fee: "TBA", poster: "/arkham-gate-cinematic.png", eventPoster: "/posters/web/escape-room.jpg", preview: true, rules: ["Rules will be announced by the organizers."] },
-  { id: "vibe-coding", title: "Vibe Coding", kind: "Vibe coding", category: "Build", description: "Event format and participation details will be announced.", day: null, time: "TBA", venue: "TBA", fee: "TBA", poster: "/arkham-gate-cinematic.png", eventPoster: "/posters/web/vibe-coding.jpg", preview: true, rules: ["Rules will be announced by the organizers."] },
-  { id: "ad-poster-making", title: "Ad / Poster Making", kind: "Creative", category: "Create", description: "Event format and participation details will be announced.", day: null, time: "TBA", venue: "TBA", fee: "TBA", poster: "/arkham-gate-cinematic.png", eventPoster: "/posters/web/ad-poster-making.jpg", preview: true, rules: ["Rules will be announced by the organizers."] },
-  { id: "debate", title: "Debate", kind: "Debate", category: "Battle", description: "Event format and participation details will be announced.", day: null, time: "TBA", venue: "TBA", fee: "TBA", poster: "/arkham-gate-cinematic.png", eventPoster: "/posters/web/debate.jpg", preview: true, rules: ["Rules will be announced by the organizers."] },
-  { id: "ui-ux", title: "UI/UX", kind: "UI/UX", category: "Create", description: "Event format and participation details will be announced.", day: null, time: "TBA", venue: "TBA", fee: "TBA", poster: "/arkham-gate-cinematic.png", eventPoster: "/posters/web/ui-ux-design.jpg", preview: true, rules: ["Rules will be announced by the organizers."] },
-  { id: "quiz", title: "Quiz", kind: "Quiz", category: "Battle", description: "Event format and participation details will be announced.", day: null, time: "TBA", venue: "TBA", fee: "TBA", poster: "/arkham-gate-cinematic.png", eventPoster: "/posters/web/quiz.jpg", preview: true, rules: ["Rules will be announced by the organizers."] },
-];
+export const events = data.events.map(clean);
+
+if (import.meta.env.DEV) {
+  const ids = events.map(event => event.id);
+  const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
+  if (duplicate) console.warn(`events.json: duplicate event id "${duplicate}".`);
+}

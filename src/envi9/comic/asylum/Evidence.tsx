@@ -1,15 +1,35 @@
 import { useState, type CSSProperties } from "react";
+import { ZoomIn } from "lucide-react";
 import { Lightbox, type LightboxItem } from "./Lightbox";
+import { archivePhotos } from "./data/people";
 import { Backdrop, Caption, ComicPage, Panel, Sfx } from "./Panels";
 import { evidenceBanner, evidenceCctv, evidenceNewspaper, evidencePins, evidenceSkyline } from "./art";
 
 const pinColors = ["#e3102b", "#1ddd33", "#be80ff", "#f6e94a"];
 const tilts = [-4, 3, -2, 5, -3, 2, -5, 4];
 
-/** Page 4: the detective's evidence wall, built from the images in public/envi9/arkhamPin. */
+/** The real ENVI photograph on the back of pin `i` (archive photos repeat once the wall outgrows them). */
+const realBehind = (i: number) => (archivePhotos.length ? archivePhotos[i % archivePhotos.length] : null);
+
+/**
+ * Page 4: the detective's evidence wall, built from the images in public/envi9/arkhamPin.
+ * Each pin is a two-sided card: clicking it flips (CSS 3D, transform only) between the comic art and a real
+ * photograph from a previous ENVI. The lens button opens whichever side is showing in the viewer.
+ */
 export function PageEvidence() {
   const [open, setOpen] = useState<number | null>(null);
-  const items: LightboxItem[] = evidencePins.map(pin => ({ src: pin.src, alt: pin.alt, caption: pin.note, year: `Exhibit ${pin.code}`, category: "Evidence wall" }));
+  const [flipped, setFlipped] = useState<ReadonlySet<number>>(() => new Set());
+  const flip = (i: number) => setFlipped(current => {
+    const next = new Set(current);
+    if (!next.delete(i)) next.add(i);
+    return next;
+  });
+  const items: LightboxItem[] = evidencePins.map((pin, i) => {
+    const real = flipped.has(i) ? realBehind(i) : null;
+    return real
+      ? { src: real.src, alt: real.alt, caption: real.caption, year: `Behind exhibit ${pin.code}`, category: "ENVI archive" }
+      : { src: pin.src, alt: pin.alt, caption: pin.note, year: `Exhibit ${pin.code}`, category: "Evidence wall" };
+  });
 
   return <ComicPage id="asy-evidence" number={4} title="The evidence wall" labelledBy="asy-evidence-title" next="Further down the corridor, the cells are waiting…" tabIndex={-1}>
     <Panel span={{ c: 5, r: 2, cs: 1, rs: 1, tc: 12, mc: 6, mr: 3 }} shape="wedge-b" tone="red" num="D" tilt={-.8} className="cb-ev-title">
@@ -43,7 +63,8 @@ export function PageEvidence() {
       <ol className="cb-ev-notes-list">
         <li>Everyone on the wall got out.</li>
         <li>Follow the red string.</li>
-        <li>Click a photo to examine it.</li>
+        <li>Click a photo to flip it: the real ENVI is on the back.</li>
+        <li>Use the lens to examine it.</li>
       </ol>
     </Panel>
 
@@ -57,13 +78,29 @@ export function PageEvidence() {
         <polyline pathLength="1" points="78,40 86,52 90,76" />
       </svg>
       <ul className="cb-pins">
-        {evidencePins.map((pin, i) => <li key={pin.src} className="cb-pin" style={{ "--pin-tilt": `${tilts[i % tilts.length]}deg`, "--pin": pinColors[i % pinColors.length] } as CSSProperties}>
-          <button type="button" className="cb-pin-btn" onClick={() => setOpen(i)}>
-            <img src={pin.src} alt="" loading="lazy" decoding="async" style={{ aspectRatio: pin.ratio }} />
-            <span className="cb-pin-note"><b>#{pin.code}</b> {pin.note}</span>
-            <span className="asy-sr">Examine exhibit {pin.code}: {pin.alt}</span>
-          </button>
-        </li>)}
+        {evidencePins.map((pin, i) => {
+          const real = realBehind(i);
+          const showingReal = Boolean(real) && flipped.has(i);
+          return <li key={pin.src} className="cb-pin" style={{ "--pin-tilt": `${tilts[i % tilts.length]}deg`, "--pin": pinColors[i % pinColors.length] } as CSSProperties}>
+            {real
+              ? <button type="button" className="cb-pin-btn cb-pin-flippable" onClick={() => flip(i)}>
+                  <span className={`cb-pin-flip${showingReal ? " is-flipped" : ""}`}>
+                    <img className="cb-pin-face" src={pin.src} alt="" loading="lazy" decoding="async" style={{ aspectRatio: pin.ratio }} />
+                    <img className="cb-pin-face cb-pin-back" src={real.src} alt="" loading="lazy" decoding="async" />
+                  </span>
+                  <span className="cb-pin-note" aria-hidden="true">{showingReal ? <><b>ENVI</b> {real.caption}</> : <><b>#{pin.code}</b> {pin.note}</>}</span>
+                  <span className="asy-sr">Exhibit {pin.code}, {showingReal ? `real photo: ${real.alt}. Flip back to the comic art.` : `${pin.alt}. Flip to see a real ENVI photo.`}</span>
+                </button>
+              : <button type="button" className="cb-pin-btn" onClick={() => setOpen(i)}>
+                  <img src={pin.src} alt="" loading="lazy" decoding="async" style={{ aspectRatio: pin.ratio }} />
+                  <span className="cb-pin-note"><b>#{pin.code}</b> {pin.note}</span>
+                  <span className="asy-sr">Examine exhibit {pin.code}: {pin.alt}</span>
+                </button>}
+            {real && <button type="button" className="cb-pin-zoom" onClick={() => setOpen(i)}>
+              <ZoomIn aria-hidden="true" size={17} /><span className="asy-sr">Examine exhibit {pin.code} {showingReal ? "real photo" : "comic art"} in the viewer</span>
+            </button>}
+          </li>;
+        })}
       </ul>
     </Panel>
     <Lightbox items={items} index={open} onChange={setOpen} onClose={() => setOpen(null)} />

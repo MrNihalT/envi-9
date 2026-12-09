@@ -12,6 +12,8 @@ export interface Envi9Event {
   /** Organizer event poster (portrait 3:4 JPEG copy in public/envi9/posters/web; original SVG beside it in posters/). */
   eventPoster?: string;
   preview?: boolean;
+  /** Playing-card art for the festival info cards; focus is a CSS object-position. */
+  card?: { src: string; focus: string };
   rules: string[];
   payment?: {
     qrSrc: string;

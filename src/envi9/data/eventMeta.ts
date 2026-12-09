@@ -1,20 +1,14 @@
-import { events } from "./events";
+import { events, postersConfirmed } from "./events";
 import type { Envi9Event } from "./types";
 import jokerArtwork from "../assets/joker-playing-card.jpg";
 
 /** Playing-card suit for each event category, shared by the event cards and the event dialog. */
 export const categorySuits: Record<Envi9Event["category"], string> = { Build: "♠", Battle: "♥", Create: "♦", Explore: "♣" };
 
-/** Card art from public/envi9/cardImages (served at /cardImages). Focus keeps each face in frame. */
-export const cardArt: Record<string, { src: string; focus: string }> = {
-  "star-of-envi": { src: "/cardImages/harley.webp", focus: "50% 38%" },
-  "escape-room": { src: "/cardImages/riddler.jpg", focus: "50% 22%" },
-  "vibe-coding": { src: "/cardImages/bane.webp", focus: "48% 30%" },
-  "ad-poster-making": { src: "/cardImages/penguin.jpg", focus: "48% 28%" },
-  "debate": { src: "/cardImages/twoface.avif", focus: "80% 30%" },
-  "ui-ux": { src: "/cardImages/scarecrow.webp", focus: "50% 42%" },
-  "quiz": { src: "/cardImages/constantine-web.webp", focus: "50% 34%" },
-};
+/** Card art per event id, from each record's `card` field in events.json. Focus keeps each face in frame. */
+export const cardArt: Record<string, { src: string; focus: string }> = Object.fromEntries(
+  (events as Envi9Event[]).filter(event => event.card).map(event => [event.id, event.card!]),
+);
 
 /** Art shown in the event dialog: the card image, or the main event's Joker card artwork. */
 export const dialogArt = (id: string) => cardArt[id] ?? (id === "hackathon" ? { src: jokerArtwork, focus: "57% 25%" } : null);
@@ -30,9 +24,9 @@ export const posterOriginal = (web: string) => web.replace("/posters/web/", "/po
  * numbers and a "scan to register & pay" QR code) still carries sample values, e.g. +91 98765 43210 on every
  * poster. Until the organizers verify that band, the site shows only the title section
  * (posters/web/<name>-top.webp, 900×690) and offers no full-size view. Set to true once every printed detail
- * and QR code has been checked.
+ * and QR code has been checked: set `postersConfirmed` in events.json.
  */
-export const posterDetailsConfirmed = false;
+export const posterDetailsConfirmed = postersConfirmed;
 /** The poster image the site may show: the full poster once confirmed, otherwise its title section. */
 export const displayPoster = (web: string) => (posterDetailsConfirmed ? web : web.replace(/\.jpg$/, "-top.webp"));
 export const displayPosterSize = posterDetailsConfirmed ? { width: 900, height: 1200 } : { width: 900, height: 690 };

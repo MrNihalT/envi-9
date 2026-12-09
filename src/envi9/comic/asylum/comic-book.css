@@ -338,6 +338,9 @@
 .cb-book .cb-mug-id { position:absolute; bottom:.3rem; left:.3rem; padding:.05rem .3rem; background:var(--ink); color:var(--white); font:700 .58rem/1.4 var(--mono); }
 .cb-book .cb-mug-name { margin-top:.45rem; font:400 1.15rem/1 var(--display); letter-spacing:.04em; text-transform:uppercase; }
 .cb-book .cb-mug-role { font:400 .82rem/1.25 var(--marker); color:#4a4452; }
+.cb-book .cb-mug-link { display:flex; align-items:center; gap:.3rem; min-height:44px; margin-top:.15rem; color:var(--purple-deep); font:700 .72rem/1.25 var(--mono); text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; }
+.cb-book .cb-mug-link svg { flex:none; }
+.cb-book .cb-mug-link:focus-visible { outline:3px solid var(--green-neon); outline-offset:2px; }
 .cb-book .cb-casting { display:flex; flex-wrap:wrap; align-items:center; gap:1.2rem 2rem; }
 .cb-book .cb-casting-faces { display:flex; gap:.7rem; }
 .cb-book .cb-casting-faces span { position:relative; display:grid; place-items:center; width:4.6rem; aspect-ratio:4/5; background:#29143b; border:3px solid var(--white); }
@@ -577,6 +580,22 @@
 .cb-book .cb-pin:hover, .cb-book .cb-pin:focus-within { z-index:4; rotate:0deg; translate:0 -6px; scale:1.04; }
 .cb-book .cb-pin:hover img, .cb-book .cb-pin:focus-within img { filter:none; }
 .cb-book .cb-pin-btn:focus-visible { outline:4px solid var(--green-neon); outline-offset:3px; }
+/* Two-sided pins: comic art on the front, a real ENVI photo on the back. The button keeps the GSAP drop-in
+   transform; only the inner .cb-pin-flip turns (CSS transform), so the two never animate the same element. */
+.cb-book .cb-pin-flippable { cursor:pointer; perspective:900px; }
+.cb-book .cb-pin-flip { position:relative; display:block; transform-style:preserve-3d; transition:transform .7s cubic-bezier(.3,1.35,.45,1); }
+.cb-book .cb-pin-flip.is-flipped { transform:rotateY(180deg); }
+.cb-book .cb-pin-face { display:block; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+.cb-book .cb-pin-btn .cb-pin-back { position:absolute; inset:0; height:100%; max-height:none; transform:rotateY(180deg); object-fit:cover; filter:none; outline:3px solid var(--ink); outline-offset:-3px; }
+.cb-book .cb-pin-zoom { position:absolute; z-index:4; top:1.3rem; right:.35rem; display:grid; place-items:center; width:2.2rem; height:2.2rem; border:2px solid var(--ink); border-radius:50%; background:#f6e94a; color:var(--ink); box-shadow:2px 2px 0 var(--ink); cursor:zoom-in; opacity:.88; transition:opacity .2s, scale .2s; }
+.cb-book .cb-pin-zoom:hover, .cb-book .cb-pin-zoom:focus-visible { opacity:1; scale:1.08; }
+.cb-book .cb-pin-zoom:focus-visible { outline:4px solid var(--green-neon); outline-offset:2px; }
+/* Mouse and trackpad: the lens appears with the pin it belongs to. Touch screens keep it visible. */
+@media (hover:hover) and (pointer:fine) {
+  .cb-book .cb-pin-zoom { opacity:0; scale:.8; }
+  .cb-book .cb-pin:hover .cb-pin-zoom, .cb-book .cb-pin:focus-within .cb-pin-zoom { opacity:1; scale:1; }
+}
+@media (prefers-reduced-motion:reduce) { .cb-book .cb-pin-flip, .cb-book .cb-pin-zoom { transition:none; } }
 
 @media (min-width:768px) {
   .cb-book .cb-pins { columns:3; }

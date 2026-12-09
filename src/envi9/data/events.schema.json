@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ENVI 9 events",
+  "description": "Every ENVI 9 event, read by the hall posters, event directory, detail dialog, schedule and the /comic pages. Empty strings and \"TBA\" are shown as pending.",
+  "type": "object",
+  "required": ["postersConfirmed", "events"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "postersConfirmed": {
+      "type": "boolean",
+      "description": "The posters' lower band (prize, fee, date, venue, phones, QR) holds sample values. Keep false to show only the title crop; set true once every printed detail and QR is verified."
+    },
+    "events": { "type": "array", "items": { "$ref": "#/definitions/event" } }
+  },
+  "definitions": {
+    "event": {
+      "type": "object",
+      "required": ["id", "title", "kind", "category", "description", "day", "time", "venue", "fee", "poster", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "Stable, unique; used in URLs (/comic/events/<id>). Do not change once published." },
+        "title": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "description": "Format label, e.g. \"Hackathon\"." },
+        "category": { "enum": ["Build", "Battle", "Create", "Explore"] },
+        "description": { "type": "string", "description": "Shown only once preview is false." },
+        "preview": { "type": "boolean", "description": "true = details unconfirmed: pending wording, no payment or registration actions." },
+        "completed": { "type": "boolean", "description": "Set true after the event has taken place." },
+        "day": { "enum": [1, 2, null], "description": "Festival day, or null while unscheduled." },
+        "time": { "type": "string", "description": "e.g. \"10:00 AM – 1:00 PM\", or \"TBA\"." },
+        "venue": { "type": "string" },
+        "fee": { "type": "string", "description": "e.g. \"₹200 per team\", or \"TBA\"." },
+        "poster": { "type": "string", "description": "Background art path (served from public/envi9)." },
+        "eventPoster": { "type": "string", "pattern": "\\.jpg$", "description": "Poster JPEG in public/envi9/posters/web. A <name>-top.webp crop must sit beside it while postersConfirmed is false." },
+        "card": {
+          "type": "object", "required": ["src", "focus"], "additionalProperties": false,
+          "description": "Playing-card art on the festival info cards.",
+          "properties": { "src": { "type": "string" }, "focus": { "type": "string", "description": "CSS object-position, e.g. \"50% 30%\"." } }
+        },
+        "rules": { "type": "array", "items": { "type": "string" } },
+        "objectives": { "type": "array", "items": { "type": "string" } },
+        "eligibility": { "type": "string" },
+        "participation": { "type": "string", "description": "\"Individual\", \"Team\", or both." },
+        "teamSize": { "type": "string" },
+        "registrationDeadline": { "type": "string" },
+        "registrationUrl": { "type": "string", "description": "Only set once registrations are open. Registration actions stay hidden while preview is true." },
+        "organizer": { "type": "string" },
+        "contact": { "type": "string" },
+        "payment": {
+          "description": "UPI details. Leave null until verified; payment is shown only when preview is false and fee, QR, UPI ID and payee are all set.",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "required": ["qrSrc", "upiId", "payeeName"], "additionalProperties": false,
+              "properties": { "qrSrc": { "type": "string" }, "upiId": { "type": "string" }, "payeeName": { "type": "string" } }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

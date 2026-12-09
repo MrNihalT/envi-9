@@ -391,3 +391,17 @@
   .coordinator-contact { padding: .7rem 1.1rem; }
   .coordinator-colophon { margin-top: 2rem; font-size: .9rem; text-align: center; }
 }
+
+/* Real portraits from contactAndSupport.json sit inside the printed frame; the engraving is the fallback. */
+.coordinator-photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; object-position: 50% 22%; }
+.coordinator-print:has(.coordinator-photo)::after { content: ""; position: absolute; inset: 55% 0 0; border-radius: 0 0 4px 4px; background: linear-gradient(transparent, color-mix(in srgb, var(--team-ink) 92%, transparent)); pointer-events: none; }
+.coordinator-print:has(.coordinator-photo) .coordinator-corner { color: #f4efdf; text-shadow: 0 1px 3px #000c; }
+.coordinator-links { display: grid; gap: .45rem; margin: .9rem 0 0; padding: 0; list-style: none; }
+.coordinator-links a { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; max-width: 100%; color: inherit; font: 600 .9rem/1.3 "Barlow", sans-serif; letter-spacing: 0; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.coordinator-links a:hover { text-decoration-color: currentColor; }
+.coordinator-links a:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 3px; }
+.coordinator-links svg { flex: none; }
+
+/* Four people: two by two on mid screens, four in a row on wide ones. */
+@media (min-width: 921px) { .coordinator-grid-four { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 62rem; margin-inline: auto; } }
+@media (min-width: 1280px) { .coordinator-grid-four { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; } }

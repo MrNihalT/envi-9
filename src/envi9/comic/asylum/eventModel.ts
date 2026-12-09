@@ -3,7 +3,7 @@ import type { Envi9Event as BaseEvent } from "../../data/types";
 
 /**
  * Optional case-file details the /comic pages can show. They live here so the shared event type stays
- * unchanged; add them to records in events.js only once the organizers confirm them.
+ * unchanged; add them to records in events.json only once the organizers confirm them.
  */
 export type Envi9Event = BaseEvent & Partial<{
   objectives: string[];
@@ -23,7 +23,7 @@ export type Envi9Event = BaseEvent & Partial<{
 /** Empty and "TBA" values read as pending rather than as real facts. */
 const isPending = (value: string | null | undefined) => !value || !value.trim() || value.trim().toUpperCase() === "TBA";
 
-/** The /comic edition reads the same records as the rest of the site: src/envi9/data/events.js. */
+/** The /comic edition reads the same records as the rest of the site: src/envi9/data/events.json. */
 export type Status = "pending" | "open" | "closed" | "completed";
 
 export type CaseFile = Envi9Event & { code: string; slug: string; number: number; status: Status };

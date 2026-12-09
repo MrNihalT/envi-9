@@ -39,7 +39,7 @@ Connect the phone and computer to the same Wi-Fi. Open the **Network** URL print
 
 ## Update events
 
-Edit [`src/envi9/data/events.js`](src/envi9/data/events.js). The hall posters, event directory, detail dialogs, and schedule share these records. See [`types.ts`](src/envi9/data/types.ts) for the complete record shape.
+Edit [`src/envi9/data/events.json`](src/envi9/data/events.json). The hall posters, event directory, detail dialogs, schedule and `/comic` pages share these records. Editors that understand JSON Schema (VS Code does) check each field against [`events.schema.json`](src/envi9/data/events.schema.json) and show its description on hover. Leave a text field as `""` or `"TBA"` and the site shows it as pending; keep `payment` as `null` and `preview` as `true` until details are verified. Set `postersConfirmed` to `true` only after every poster's printed fee, date, contacts and QR are checked.
 
 The preview contains **Hackathon**, **Star of ENVI**, **Escape Room**, **Vibe Coding**, **Ad / Poster Making**, **Debate**, **UI/UX**, and **Quiz**. Keep event IDs stable. The first record is the main poster ahead, and the remaining records alternate between the left and right walls.
 

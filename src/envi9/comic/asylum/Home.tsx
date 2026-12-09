@@ -8,7 +8,7 @@ import { PageLink } from "./link";
 import { AsylumGate } from "./AsylumGate";
 import { Lightbox, type LightboxItem } from "./Lightbox";
 import { caseFiles, categories, categoryLine } from "./eventModel";
-import { archivePhotos, archivePlaceholders, personnel, personnelGroupPlaceholders, showPlaceholders, sponsorTierPlaceholders, sponsors } from "./data/people";
+import { archivePhotos, archivePlaceholders, personnel, personnelGroupPlaceholders, showPlaceholders, sponsorTierPlaceholders, sponsors, type Person } from "./data/people";
 import { contactBlocks, directionsUrl, mapEmbedUrl, siteConfig, type ContactBlock } from "./data/siteConfig";
 import { COMIC_EVENTS } from "./routes";
 import { Bubble, BurstLink, GrinMark, JesterCard, Pending } from "./ui";
@@ -301,7 +301,7 @@ function PageFourCellBlock() {
 
 function PageFiveCast() {
   const sponsorList = sponsors.length ? sponsors : showPlaceholders ? sponsorTierPlaceholders.map((tier, i) => ({ name: `Sponsor ${i + 1}`, tier, logo: "", url: undefined as string | undefined })) : [];
-  const people = personnel.length ? personnel : showPlaceholders ? personnelGroupPlaceholders.map(group => ({ name: "Name pending", role: group, group, photo: "" })) : [];
+  const people: Person[] = personnel.length ? personnel : showPlaceholders ? personnelGroupPlaceholders.map(group => ({ name: "Name pending", role: group, group, photo: "" })) : [];
   const plaque = (s: { name: string; tier?: string; logo: string; url?: string }) => <>
     {s.tier && <span className="cb-plaque-tier">{s.tier}</span>}
     {s.logo
@@ -354,6 +354,8 @@ function PageFiveCast() {
             <div className="cb-mug-photo">{p.photo ? <img src={p.photo} alt={`Portrait of ${p.name}`} loading="lazy" /> : <GrinMark />}<span className="cb-mug-id" aria-hidden="true">ID-{String(i + 1).padStart(3, "0")}</span></div>
             <p className="cb-mug-name">{p.name}</p>
             <p className="cb-mug-role">{p.role}</p>
+            {p.email && <a className="cb-mug-link" href={`mailto:${p.email}`}><Mail aria-hidden="true" size={14} /><span className="asy-sr">Email {p.name}: </span>{p.email}</a>}
+            {p.phone && <a className="cb-mug-link" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" size={14} /><span className="asy-sr">Call {p.name}: </span>{p.phone}</a>}
           </li>)}</ul>
         : <div className="cb-casting">
             <div className="cb-casting-faces" aria-hidden="true">{[0, 1, 2].map(i => <span key={i}><GrinMark /><b>?</b></span>)}</div>

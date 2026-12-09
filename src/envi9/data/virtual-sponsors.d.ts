@@ -1,5 +1,10 @@
-/** Provided by the sponsors plugin in vite.config.ts from public/envi9/sponsors/sponsors.json. */
+/** Virtual modules provided by the publicJson plugin in vite.config.ts from JSON files in public/envi9. */
 declare module "virtual:sponsors" {
   const sponsors: { name: string; logo: string; tier?: string; url?: string }[];
   export default sponsors;
+}
+
+declare module "virtual:contacts" {
+  const contacts: { name: string; role?: string; email?: string; phone?: string; image?: string }[];
+  export default contacts;
 }

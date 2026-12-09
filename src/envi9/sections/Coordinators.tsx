@@ -1,25 +1,12 @@
-import { Spade } from "lucide-react";
+import { Mail, Phone, Spade } from "lucide-react";
+import { contacts, firstNameOf, initialsOf, telOf } from "../data/contacts";
 
-// Illustrative profiles. Replace with organizer-approved names and responsibilities.
-const coordinators = [
-  {
-    name: "Arjun Menon", initials: "AM", role: "Festival coordinator",
-    brief: "Bringing the big picture to life, from the first idea to the final curtain.",
-    focus: ["Festival planning", "Team coordination"],
-    signature: "The big-picture thinker", suit: "♠", accent: "sage", rank: "K",
-  },
-  {
-    name: "Diya Nair", initials: "DN", role: "Programme coordinator",
-    brief: "Turning a collection of ideas into a programme worth showing up for.",
-    focus: ["Event programming", "On-ground experience"],
-    signature: "A little method. A little magic.", suit: "♦", accent: "rose", rank: "Q",
-  },
-  {
-    name: "Rohan Mathew", initials: "RM", role: "Student coordinator",
-    brief: "Connecting the people behind the scenes with the energy out in the crowd.",
-    focus: ["Student community", "Volunteer coordination"],
-    signature: "The one who brings us together", suit: "♣", accent: "gold", rank: "J",
-  },
+/** Card styling cycles through the deck; people come from public/envi9/contactAndSupport/contactAndSupport.json. */
+const deck = [
+  { suit: "♠", accent: "sage", rank: "K" },
+  { suit: "♦", accent: "rose", rank: "Q" },
+  { suit: "♣", accent: "gold", rank: "J" },
+  { suit: "♥", accent: "sage", rank: "A" },
 ];
 
 /** Original vector engravings stay sharp on phones without image downloads. */
@@ -68,6 +55,7 @@ function CrewEngraving({ accent, initials }: { accent: string; initials: string 
 }
 
 export function Coordinators() {
+  if (!contacts.length) return null;
   return (
     <section id="coordinators" className="coordinators" aria-labelledby="coordinators-title">
       <div className="wrap">
@@ -78,41 +66,48 @@ export function Coordinators() {
           </div>
           <div className="coordinator-intro">
             <p>Different hands.{" "}<br />One unforgettable show.</p>
-            <span>Prototype team · Names and roles are illustrative.</span>
+            <span>Contact and support for ENVI 9.</span>
           </div>
         </div>
-        <ul className="coordinator-grid" role="list">
-          {coordinators.map(person => (
-            <li key={person.name}>
-              <article className="coordinator-card" data-accent={person.accent} aria-labelledby={`crew-${person.initials}`}>
-                <div className="coordinator-art" aria-hidden="true">
-                  <div className="coordinator-filehead"><span>ENVI / NINE</span><span>THE CREW COLLECTION</span></div>
-                  <div className="coordinator-print">
-                    <span className="coordinator-corner">{person.rank}<i>{person.suit}</i></span>
-                    <span className="coordinator-corner coordinator-corner-end">{person.rank}<i>{person.suit}</i></span>
-                    <CrewEngraving accent={person.accent} initials={person.initials} />
-                    <span className="coordinator-print-caption">{person.signature}</span>
+        <ul className={`coordinator-grid${contacts.length > 3 ? " coordinator-grid-four" : ""}`} role="list">
+          {contacts.map((person, index) => {
+            const card = deck[index % deck.length];
+            const initials = initialsOf(person.name);
+            const titleId = `crew-${index}`;
+            return (
+              <li key={`${person.name}-${index}`}>
+                <article className="coordinator-card" data-accent={card.accent} aria-labelledby={titleId}>
+                  <div className="coordinator-art">
+                    <div className="coordinator-filehead" aria-hidden="true"><span>ENVI / NINE</span><span>THE CREW COLLECTION</span></div>
+                    <div className="coordinator-print">
+                      <span className="coordinator-corner" aria-hidden="true">{card.rank}<i>{card.suit}</i></span>
+                      <span className="coordinator-corner coordinator-corner-end" aria-hidden="true">{card.rank}<i>{card.suit}</i></span>
+                      {person.image
+                        ? <img className="coordinator-photo" src={person.image} alt={`Portrait of ${person.name}`} loading="lazy" decoding="async" width={500} height={600} />
+                        : <CrewEngraving accent={card.accent} initials={initials} />}
+                    </div>
+                    <span className="coordinator-side-note" aria-hidden="true">A LITTLE CHAOS. A LOT OF CARE.</span>
+                    <span className="coordinator-autograph" aria-hidden="true">{firstNameOf(person.name)}<i>✳</i></span>
                   </div>
-                  <span className="coordinator-side-note">A LITTLE CHAOS. A LOT OF CARE.</span>
-                  <span className="coordinator-autograph">{person.name.split(" ")[0]}<i>✳</i></span>
-                </div>
-                <div className="coordinator-profile">
-                  <p className="coordinator-role"><span aria-hidden="true">{person.suit}</span>{person.role}</p>
-                  <h3 id={`crew-${person.initials}`}>{person.name}</h3>
-                  <p className="coordinator-brief">{person.brief}</p>
-                  <div className="coordinator-focus">
-                    <span className="coordinator-focus-label">Behind the scenes</span>
-                    <ul>{person.focus.map(item => <li key={item}>{item}</li>)}</ul>
+                  <div className="coordinator-profile">
+                    {person.role && <p className="coordinator-role"><span aria-hidden="true">{card.suit}</span>{person.role}</p>}
+                    <h3 id={titleId}>{person.name}</h3>
+                    {(person.email || person.phone) && (
+                      <ul className="coordinator-links">
+                        {person.email && <li><a href={`mailto:${person.email}`}><Mail size={15} aria-hidden="true" /><span className="sr-only">Email {person.name}: </span>{person.email}</a></li>}
+                        {person.phone && <li><a href={`tel:${telOf(person.phone)}`}><Phone size={15} aria-hidden="true" /><span className="sr-only">Call {person.name}: </span>{person.phone}</a></li>}
+                      </ul>
+                    )}
+                    <span className="coordinator-paper-suit" aria-hidden="true">{card.suit}</span>
                   </div>
-                  <span className="coordinator-paper-suit" aria-hidden="true">{person.suit}</span>
-                </div>
-                <div className="coordinator-contact">
-                  <span>Contact details coming soon</span>
-                  <span className="coordinator-seal" aria-hidden="true">E<span>9</span></span>
-                </div>
-              </article>
-            </li>
-          ))}
+                  <div className="coordinator-contact">
+                    <span>{person.email || person.phone ? "Reach out for help with ENVI 9" : "Contact details coming soon"}</span>
+                    <span className="coordinator-seal" aria-hidden="true">E<span>9</span></span>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
         </ul>
         <p className="coordinator-colophon"><span aria-hidden="true">♠ &nbsp; ♦</span> The people make the magic. <span aria-hidden="true">♣ &nbsp; ♥</span></p>
       </div>

@@ -1,0 +1,250 @@
+{
+  "$schema": "./events.schema.json",
+  "postersConfirmed": false,
+  "events": [
+    {
+      "id": "hackathon",
+      "title": "Hackathon",
+      "kind": "Hackathon",
+      "category": "Build",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/hackathon.jpg",
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    },
+    {
+      "id": "star-of-envi",
+      "title": "Star of ENVI",
+      "kind": "Festival event",
+      "category": "Explore",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/star-of-envi.jpg",
+      "card": {
+        "src": "/cardImages/harley.webp",
+        "focus": "50% 38%"
+      },
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    },
+    {
+      "id": "escape-room",
+      "title": "Escape Room",
+      "kind": "Escape room",
+      "category": "Explore",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/escape-room.jpg",
+      "card": {
+        "src": "/cardImages/riddler.jpg",
+        "focus": "50% 22%"
+      },
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    },
+    {
+      "id": "vibe-coding",
+      "title": "Vibe Coding",
+      "kind": "Vibe coding",
+      "category": "Build",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/vibe-coding.jpg",
+      "card": {
+        "src": "/cardImages/bane.webp",
+        "focus": "48% 30%"
+      },
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    },
+    {
+      "id": "ad-poster-making",
+      "title": "Ad / Poster Making",
+      "kind": "Creative",
+      "category": "Create",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/ad-poster-making.jpg",
+      "card": {
+        "src": "/cardImages/penguin.jpg",
+        "focus": "48% 28%"
+      },
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    },
+    {
+      "id": "debate",
+      "title": "Debate",
+      "kind": "Debate",
+      "category": "Battle",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/debate.jpg",
+      "card": {
+        "src": "/cardImages/twoface.avif",
+        "focus": "80% 30%"
+      },
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    },
+    {
+      "id": "ui-ux",
+      "title": "UI/UX",
+      "kind": "UI/UX",
+      "category": "Create",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/ui-ux-design.jpg",
+      "card": {
+        "src": "/cardImages/scarecrow.webp",
+        "focus": "50% 42%"
+      },
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    },
+    {
+      "id": "quiz",
+      "title": "Quiz",
+      "kind": "Quiz",
+      "category": "Battle",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/quiz.jpg",
+      "card": {
+        "src": "/cardImages/constantine-web.webp",
+        "focus": "50% 34%"
+      },
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    }
+  ]
+}

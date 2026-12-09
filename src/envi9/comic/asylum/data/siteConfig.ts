@@ -2,6 +2,11 @@
  * Editable facts for the /comic Arkham edition. Only organizer-confirmed values belong here.
  * `null` means pending: the page shows a labeled placeholder and never invents a value.
  */
+import { contacts } from "../../../data/contacts";
+
+/** Name of the first contact whose role matches, from public/envi9/contactAndSupport/contactAndSupport.json. */
+const contactFor = (role: RegExp) => contacts.find(person => role.test(person.role))?.name ?? null;
+
 export const siteConfig = {
   festivalName: "ENVI 9",
   edition: "9",
@@ -46,7 +51,7 @@ export const contactBlocks: ContactBlock[] = [
   { label: "Registration support", value: null, kind: "phone", placeholder: "[CONTACT NUMBER]" },
   { label: "Technical support", value: null, kind: "email", placeholder: "[TECH SUPPORT EMAIL]" },
   { label: "Faculty coordinator", value: null, kind: "text", placeholder: "[FACULTY COORDINATOR]" },
-  { label: "Student coordinator", value: null, kind: "text", placeholder: "[STUDENT COORDINATOR]" },
+  { label: "Student coordinator", value: contactFor(/student\s+co-?ordinator/i), kind: "text", placeholder: "[STUDENT COORDINATOR]" },
 ];
 
 /** Social profiles. Empty until real links are supplied; the footer shows none rather than dead links. */
