@@ -6,6 +6,7 @@ import {
   wetTileSurface, type SurfaceSet,
 } from "./asylumTextures";
 import { sponsors } from "../data/sponsors";
+import { buildArchiveExhibit } from "./archiveExhibit";
 
 /** Helpers and shared materials handed over by the scene that owns the exterior and the event hall. */
 export type WingKit = {
@@ -67,6 +68,7 @@ export function buildWings(kit: WingKit) {
   const random = seeded(4049);
   /** Sponsor logo cards in the rotunda, for pointer picking. */
   const sponsorMeshes: THREE.Mesh[] = [];
+  let archiveExhibit: ReturnType<typeof buildArchiveExhibit> | undefined;
 
   /* ---------------------------------------------------------------- materials */
   const plasterSet = plasterSurface(11, "#7f8a7c", mobile);
@@ -335,7 +337,7 @@ export function buildWings(kit: WingKit) {
       box(x, 5.92, lampZ, .18, .18, .18, warmGlow);
       lightShaft(v(x, 5.9, lampZ), v(x, 1.6, lampZ), .45, 1.3, cellShaft);
     }
-    kit.mountMural("drip", room.x0 + .06, 5, zc, 3.6, 4.4, Math.PI / 2);
+    // The memory exhibition is assembled only on first entry to this room.
     stains([[-19, -82.5, 2.4, .2], [-31, -88, 3, 1.1]]);
     rubbleAlong(-35.4, -79, -35.4, -99, 12);
   }
@@ -507,6 +509,7 @@ export function buildWings(kit: WingKit) {
   /** Moves the pooled lights into a wing (or switches them off for the hall). */
   const setActive = (id: WingId) => {
     if (id === "hall" || id === active) return;
+    if (id === "archive" && !archiveExhibit) archiveExhibit = buildArchiveExhibit(scene, mobile);
     active = id;
     presets = WING_LIGHTS[id].slice(0, pool.length);
     pool.forEach((light, index) => {
@@ -538,6 +541,7 @@ export function buildWings(kit: WingKit) {
     animate,
     sponsorMeshes,
     dispose: () => {
+      archiveExhibit?.dispose();
       textures.forEach(texture => texture.dispose());
       instanced.forEach(mesh => mesh.dispose());
       pool.forEach(light => light.dispose());
