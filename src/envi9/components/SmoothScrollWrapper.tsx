@@ -44,7 +44,8 @@ function LenisTickerBridge({ children, reducedMotion }: SmoothScrollWrapperProps
       const header = document.querySelector<HTMLElement>(".site-header-inner, .asy-nav");
       const destination = target.parentElement?.classList.contains("pin-spacer") ? target.parentElement : target;
       const directMobileSection = matchMedia("(max-width: 760px)").matches && ["hall", "event-files", "schedule", "location"].includes(id);
-      lenis.scrollTo(destination, { immediate: reducedMotion || directMobileSection, offset: -(header?.offsetHeight ?? 0) });
+      const scrollOffset = id === "hall" ? 0 : -(header?.offsetHeight ?? 0);
+      lenis.scrollTo(destination, { immediate: reducedMotion || directMobileSection, offset: scrollOffset });
     };
 
     document.addEventListener("click", handleAnchorClick);

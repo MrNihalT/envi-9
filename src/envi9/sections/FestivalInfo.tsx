@@ -63,7 +63,7 @@ function useFocusGrid() {
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
-    if (!grid) return;
+    if (!grid || matchMedia("(max-width: 760px), (hover: none)").matches) return;
     let lastWidth = -1;
 
     // Read the natural layout once per width: column/row count, total height and every card's cell.

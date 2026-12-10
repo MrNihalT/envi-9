@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, CalendarDays, LayoutGrid, Volume2, VolumeX } from "lucide-react";
+import { ArrowUpRight, CalendarDays, LayoutGrid, Volume2, VolumeX } from "lucide-react";
 import { useStorySound } from "../components/StorySound";
 import { events } from "../data/events";
 import { EventQRModal } from "../components/EventQRModal";
@@ -14,10 +14,25 @@ const AsylumScene = lazy(() => import("../components/AsylumScene").then(module =
 const galleryEvents = events as Envi9Event[];
 type HallView = "left" | "ahead" | "right";
 const hallViews = [
-  { view: "left", label: "Left wall", Icon: ArrowLeft, key: "ArrowLeft" },
-  { view: "ahead", label: "Ahead", Icon: ArrowUp, key: "ArrowUp" },
-  { view: "right", label: "Right wall", Icon: ArrowRight, key: "ArrowRight" },
+  { view: "left", label: "Left wall", key: "ArrowLeft" },
+  { view: "ahead", label: "Ahead", key: "ArrowUp" },
+  { view: "right", label: "Right wall", key: "ArrowRight" },
 ] as const;
+
+/** Custom sculpted directional pointer arrow for the hall navigation bar. */
+function HallDirectionArrow({ direction }: { direction: HallView }) {
+  const rotation = direction === "left" ? -90 : direction === "right" ? 90 : 0;
+  return (
+    <span className="hall-arrow-badge" aria-hidden="true">
+      <svg className="hall-arrow-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" style={rotation ? { transform: `rotate(${rotation}deg)` } : undefined}>
+        <path
+          d="M12 3.25 4.85 10.9a.85.85 0 0 0 .62 1.43h3.98l.42 7.35a.85.85 0 0 0 .85.8l1.28-.8 1.28.8a.85.85 0 0 0 .85-.8l.42-7.35h3.98a.85.85 0 0 0 .62-1.43L12 3.25Z"
+          fill="currentColor"
+        />
+      </svg>
+    </span>
+  );
+}
 
 export function StoryExperience() {
   const root = useRef<HTMLDivElement>(null);
@@ -99,14 +114,15 @@ export function StoryExperience() {
                   click.currentTarget.focus({ preventScroll: true });
                   selectEvent(currentEvent);
                 }} aria-label={`View ${currentEvent.title} event details`}>
-                  <strong aria-live="polite">{currentEvent.title}</strong><ArrowUpRight aria-hidden="true" size={17}/>
+                  <strong aria-live="polite">{currentEvent.title}</strong>
+                  <span className="hall-event-arrow" aria-hidden="true"><ArrowUpRight size={16} strokeWidth={2.3}/></span>
                 </button>
                 <a className="hall-directory-link" href="#event-files"><LayoutGrid aria-hidden="true" size={17}/>All events</a>
               </div>}
               <div className="hall-view-controls" role="group" aria-label="Choose a view of the event wing" onKeyDown={navigateHall}>
-                {hallViews.map(({ view, label, Icon }) => (
+                {hallViews.map(({ view, label }) => (
                   <button type="button" key={view} value={view} aria-pressed={wing === "hall" && hallView === view} onClick={() => { setHallView(view); setWing("hall"); }}>
-                    <Icon aria-hidden="true" size={25} strokeWidth={2.25}/><span>{label}</span>
+                    <HallDirectionArrow direction={view}/><span>{label}</span>
                   </button>
                 ))}
               </div>

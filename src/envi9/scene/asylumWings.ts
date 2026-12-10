@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { DOOR_NORTH_Z, DOOR_SOUTH_Z, HALL_DOOR, type WingId } from "./wings";
 import {
   bookSpineTexture, drawerTexture, gothicWindowTexture, labelTexture, mahoganyTexture, plasterSurface,
-  flameTexture, rotundaFloorTexture, rugTexture, rustIronSurface, seeded, shaftTexture, sponsorCardTexture, tallyTexture, wetTileSurface,
+  flameTexture, rotundaFloorTexture, rugTexture, rustIronSurface, seeded, shaftTexture, sponsorCardTexture,
+  tallyTexture, wetTileSurface, type SurfaceSet,
 } from "./asylumTextures";
 import { sponsors } from "../data/sponsors";
 
@@ -80,28 +81,43 @@ export function buildWings(kit: WingKit) {
   const sponsorMeshes: THREE.Mesh[] = [];
 
   /* ---------------------------------------------------------------- materials */
-  const plasterSet = plasterSurface(11);
-  const plasterGreenSet = plasterSurface(23, "#5f6e62");
-  const tileSet = wetTileSurface(5);
-  const darkTileSet = wetTileSurface(9, "#5f665a", "#151a17");
-  const rustSet = rustIronSurface(3);
-  [plasterSet, plasterGreenSet, tileSet, darkTileSet, rustSet].forEach(set => { track(set.map); track(set.bump); track(set.rough); });
-  const surface = (set: { map: THREE.Texture; bump: THREE.Texture; rough: THREE.Texture }, extra: THREE.MeshStandardMaterialParameters = {}) =>
-    own(new THREE.MeshStandardMaterial({ map: set.map, bumpMap: set.bump, bumpScale: .06, roughnessMap: set.rough, roughness: 1, metalness: .02, ...extra }));
+  const plasterSet = plasterSurface(11, "#7f8a7c", mobile);
+  const plasterGreenSet = plasterSurface(23, "#5f6e62", mobile);
+  const tileSet = wetTileSurface(5, "#8d9384", "#1d2420", mobile);
+  const darkTileSet = wetTileSurface(9, "#5f665a", "#151a17", mobile);
+  const rustSet = rustIronSurface(3, mobile);
+  [plasterSet, plasterGreenSet, tileSet, darkTileSet, rustSet].forEach(set => {
+    track(set.map);
+    if (set.bump) track(set.bump);
+    if (set.rough) track(set.rough);
+  });
+  const surface = (set: SurfaceSet, extra: THREE.MeshStandardMaterialParameters = {}) =>
+    own(new THREE.MeshStandardMaterial({
+      map: set.map,
+      ...(set.bump ? { bumpMap: set.bump, bumpScale: .06 } : {}),
+      ...(set.rough ? { roughnessMap: set.rough, roughness: 1 } : { roughness: .88 }),
+      metalness: .02,
+      ...extra,
+    }));
   const plaster = surface(plasterSet);
   const plasterGreen = surface(plasterGreenSet);
-  const wetFloor = surface(tileSet, { metalness: .12, bumpScale: .04 });
-  const darkFloor = surface(darkTileSet, { metalness: .12, bumpScale: .04 });
-  const rustIron = surface(rustSet, { metalness: .7, bumpScale: .02 });
-  const mahoganyMap = track(mahoganyTexture(8));
+  const wetFloor = surface(tileSet, { metalness: .12, ...(tileSet.bump ? { bumpScale: .04 } : {}) });
+  const darkFloor = surface(darkTileSet, { metalness: .12, ...(darkTileSet.bump ? { bumpScale: .04 } : {}) });
+  const rustIron = surface(rustSet, { metalness: .7, ...(rustSet.bump ? { bumpScale: .02 } : {}) });
+  const mahoganyMap = track(mahoganyTexture(8, mobile));
   const mahogany = own(new THREE.MeshStandardMaterial({ map: mahoganyMap, roughness: .48, metalness: .05 }));
-  const spineMap = track(bookSpineTexture(13));
+  const spineMap = track(bookSpineTexture(13, mobile));
   const spines = own(new THREE.MeshStandardMaterial({ map: spineMap, roughness: .82 }));
-  const drawerMap = track(drawerTexture(21));
+  const drawerMap = track(drawerTexture(21, mobile));
   const drawers = own(new THREE.MeshStandardMaterial({ map: drawerMap, roughness: .55, metalness: .45 }));
   const cabinetSide = own(new THREE.MeshStandardMaterial({ color: 0x27302b, roughness: .6, metalness: .5 }));
   const ceilingDark = own(new THREE.MeshStandardMaterial({ color: 0x181d1a, roughness: .95 }));
-  const concrete = own(new THREE.MeshStandardMaterial({ map: plasterSet.map, color: 0x8b8f86, bumpMap: plasterSet.bump, bumpScale: .05, roughness: .95 }));
+  const concrete = own(new THREE.MeshStandardMaterial({
+    map: plasterSet.map,
+    color: 0x8b8f86,
+    ...(plasterSet.bump ? { bumpMap: plasterSet.bump, bumpScale: .05 } : {}),
+    roughness: .95,
+  }));
   const mattress = own(new THREE.MeshStandardMaterial({ color: 0x6f6a58, roughness: .98 }));
   const paper = own(new THREE.MeshStandardMaterial({ color: 0xc6b58c, roughness: .9, side: THREE.DoubleSide }));
   const hazard = own(new THREE.MeshStandardMaterial({ color: 0xb59a2a, roughness: .7, emissive: 0x2a2205, emissiveIntensity: .4 }));
@@ -110,7 +126,7 @@ export function buildWings(kit: WingKit) {
   const warmGlow = own(new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa94d, emissiveIntensity: 1.4, roughness: .4 }));
   const flameMap = track(flameTexture());
   const fireGlow = own(new THREE.MeshBasicMaterial({ map: flameMap, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-  const windowMap = track(gothicWindowTexture());
+  const windowMap = track(gothicWindowTexture(mobile));
   const windowGlass = own(new THREE.MeshBasicMaterial({ map: windowMap, toneMapped: false }));
   const shaftMap = track(shaftTexture());
   const shaftMaterial = (color: number, opacity: number) => own(new THREE.MeshBasicMaterial({
@@ -128,7 +144,7 @@ export function buildWings(kit: WingKit) {
     const uv = geometry.attributes.uv as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * width / tile, uv.getY(i) * height / tile);
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = !mobile;
     scene.add(mesh);
     return mesh;
   };
@@ -205,7 +221,7 @@ export function buildWings(kit: WingKit) {
   };
   /** Brass room plaque. */
   const plaque = (text: string, position: THREE.Vector3, rotationY: number, width = 2.6) => {
-    const map = track(labelTexture(text, "plaque"));
+    const map = track(labelTexture(text, "plaque", mobile));
     const material = own(new THREE.MeshStandardMaterial({ map, roughness: .4, metalness: .6, emissive: 0x2a1c08, emissiveIntensity: .5 }));
     const mesh = new THREE.Mesh(addGeometry(new THREE.PlaneGeometry(width, width / 4)), material);
     mesh.position.copy(position);
@@ -214,7 +230,7 @@ export function buildWings(kit: WingKit) {
   };
   /** Stencilled wall or floor text. */
   const stencil = (text: string, position: THREE.Vector3, rotation: THREE.Euler, width: number) => {
-    const map = track(labelTexture(text, "stencil"));
+    const map = track(labelTexture(text, "stencil", mobile));
     const material = own(new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: .8, side: THREE.DoubleSide }));
     const mesh = new THREE.Mesh(addGeometry(new THREE.PlaneGeometry(width, width / 4)), material);
     mesh.position.copy(position);
@@ -335,7 +351,7 @@ export function buildWings(kit: WingKit) {
         for (const dx of [-1.2, 1.2]) box(mid + dx, .42, cotZ + toCorridor * .4, .08, .7, .08, rustIron);
         for (const dx of [-1.2, 0, 1.2]) box(mid + dx, .78, back + toCorridor * .04, .16, .16, .06, mats.iron);
         if ((cell + rowIndex) % 2 === 0) {
-          const tally = new THREE.Mesh(addGeometry(new THREE.PlaneGeometry(2, 1)), own(new THREE.MeshBasicMaterial({ map: track(tallyTexture(cell * 7 + rowIndex)), transparent: true, depthWrite: false })));
+          const tally = new THREE.Mesh(addGeometry(new THREE.PlaneGeometry(2, 1)), own(new THREE.MeshBasicMaterial({ map: track(tallyTexture(cell * 7 + rowIndex, mobile)), transparent: true, depthWrite: false })));
           tally.position.set(x1 + .17, 2.6, zMid);
           tally.rotation.y = Math.PI / 2;
           scene.add(tally);
@@ -516,7 +532,7 @@ export function buildWings(kit: WingKit) {
       sheet.position.set(23 + random() * .7, 1.63 + i * .003, zc - 1.2 + random() * 1.8);
       scene.add(sheet);
     }
-    const rugMap = track(rugTexture(31));
+    const rugMap = track(rugTexture(31, mobile));
     const rug = plane(6.5, 4.8, own(new THREE.MeshStandardMaterial({ map: rugMap, roughness: 1 })), 6.5);
     rug.rotation.x = -Math.PI / 2; rug.rotation.z = Math.PI / 2;
     rug.position.set(22.6, .14, zc);
@@ -556,14 +572,19 @@ export function buildWings(kit: WingKit) {
     stains([[12, zc + .9, 2.2, .3], [15.5, zc - .7, 1.8, 1.2]]);
 
     // Floor, drum wall with three openings (west door, north annex, east alcove) and a ribbed dome.
-    const floorMap = track(rotundaFloorTexture());
-    const roundFloor = new THREE.Mesh(addGeometry(new THREE.CircleGeometry(radius, 64)), own(new THREE.MeshStandardMaterial({ map: floorMap, roughness: .45, metalness: .08 })));
-    roundFloor.rotation.x = -Math.PI / 2; roundFloor.position.set(cx, .125, zc); roundFloor.receiveShadow = true; scene.add(roundFloor);
+    const floorMap = track(rotundaFloorTexture(mobile));
+    const roundFloor = new THREE.Mesh(addGeometry(new THREE.CircleGeometry(radius, mobile ? 40 : 64)), own(new THREE.MeshStandardMaterial({ map: floorMap, roughness: .45, metalness: .08 })));
+    roundFloor.rotation.x = -Math.PI / 2; roundFloor.position.set(cx, .125, zc); roundFloor.receiveShadow = !mobile; scene.add(roundFloor);
     // three.js cylinders measure theta from +z toward +x, so west (-x) is 3π/2, north (-z) is π and east (+x) is π/2.
     const gaps = [{ theta: Math.PI * 1.5, width: HALL_DOOR.width, height: lowDoor }, { theta: Math.PI, width: 3.6, height: lowDoor }, { theta: Math.PI / 2, width: 3, height: lowDoor }]
       .map(gap => ({ ...gap, half: Math.asin(gap.width / 2 / radius) }))
       .sort((a, b) => a.theta - b.theta);
-    const drumMaterial = own(new THREE.MeshStandardMaterial({ map: plasterSet.map, bumpMap: plasterSet.bump, bumpScale: .05, roughnessMap: plasterSet.rough, side: THREE.BackSide }));
+    const drumMaterial = own(new THREE.MeshStandardMaterial({
+      map: plasterSet.map,
+      ...(plasterSet.bump ? { bumpMap: plasterSet.bump, bumpScale: .05 } : {}),
+      ...(plasterSet.rough ? { roughnessMap: plasterSet.rough } : { roughness: .9 }),
+      side: THREE.BackSide,
+    }));
     const drum = (thetaStart: number, thetaLength: number, y0: number, y1: number) => {
       const mesh = new THREE.Mesh(addGeometry(new THREE.CylinderGeometry(radius, radius, y1 - y0, Math.max(4, Math.round(48 * thetaLength / (Math.PI * 2))), 1, true, thetaStart, thetaLength)), drumMaterial);
       mesh.position.set(cx, (y0 + y1) / 2, zc);
@@ -594,7 +615,7 @@ export function buildWings(kit: WingKit) {
     lightShaft(v(cx, height + radius - .4, zc), v(cx, .3, zc), 1.2, 3, moonShaft);
 
     // One paper card per sponsor for the wall frames.
-    const sponsorCards = sponsors.map(sponsor => track(sponsorCardTexture(sponsor.name, sponsor.logo)));
+    const sponsorCards = sponsors.map(sponsor => track(sponsorCardTexture(sponsor.name, sponsor.logo, mobile)));
     const wallCards = sponsorCards.map(map => own(new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .42, roughness: .7 })));
     const cardPlane = (w: number, h: number) => addGeometry(new THREE.PlaneGeometry(w, h));
 
@@ -672,7 +693,7 @@ export function buildWings(kit: WingKit) {
     matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.castShadow = castShadow;
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = !mobile;
     mesh.computeBoundingSphere();
     scene.add(mesh);
     instanced.push(mesh);

@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 async function openFestival(page: Page, path = "/") {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#event-files")).toBeAttached();
-  await expect(page.getByRole("button", { name: "Skip intro" })).toBeHidden({ timeout: 15_000 });
+  await expect(page.locator(".intro-overlay")).toBeHidden({ timeout: 15_000 });
   await expect(page.locator(".envi9")).not.toHaveAttribute("inert", "");
 }
 

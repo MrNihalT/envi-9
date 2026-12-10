@@ -37,10 +37,10 @@ const mobileStops: Stop[] = [
   ...stops.slice(3),
 ];
 
-function jokerMuralTexture(manager: THREE.LoadingManager) {
+function jokerMuralTexture(manager: THREE.LoadingManager, mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 480;
+  canvas.width = mobile ? 320 : 640;
+  canvas.height = mobile ? 240 : 480;
   const context = canvas.getContext("2d")!;
   const texture = new THREE.CanvasTexture(canvas);
   new THREE.ImageLoader(manager).load(jokerArtwork, image => {
@@ -68,10 +68,12 @@ function jokerMuralTexture(manager: THREE.LoadingManager) {
   return texture;
 }
 
-function stoneTexture() {
+function stoneTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
+  const scale = mobile ? .5 : 1;
+  canvas.width = canvas.height = 256 * scale;
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   ctx.fillStyle = "#53665b";
   ctx.fillRect(0, 0, 256, 256);
   let seed = 9127;
@@ -115,14 +117,16 @@ function stoneTexture() {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(3, 2);
-  texture.anisotropy = 4;
+  texture.anisotropy = mobile ? 1 : 4;
   return texture;
 }
 
-function roofTexture() {
+function roofTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
+  const scale = mobile ? .5 : 1;
+  canvas.width = canvas.height = 256 * scale;
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   ctx.fillStyle = "#364b42";
   ctx.fillRect(0, 0, 256, 256);
   for (let row = 0; row < 16; row++) {
@@ -138,7 +142,7 @@ function roofTexture() {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(3, 3);
-  texture.anisotropy = 4;
+  texture.anisotropy = mobile ? 1 : 4;
   return texture;
 }
 
@@ -150,12 +154,16 @@ const GATE_SIGN = { width: 14, height: 5.8, top: 12.1 };
  * that build the tubes, so every letter sits on the band's real centerline, turns with the rail's local
  * slope, and is spaced by arc length (not x), so letters near the steep ends do not crowd together.
  */
-function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Curve<THREE.Vector3>, manager: THREE.LoadingManager) {
+function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Curve<THREE.Vector3>, manager: THREE.LoadingManager, mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = 2048;
-  canvas.height = 848;
+  const scale = mobile ? .5 : 1;
+  const logicalW = 2048;
+  const logicalH = 848;
+  canvas.width = logicalW * scale;
+  canvas.height = logicalH * scale;
   const ctx = canvas.getContext("2d")!;
-  const unit = canvas.width / GATE_SIGN.width;
+  if (scale !== 1) ctx.scale(scale, scale);
+  const unit = logicalW / GATE_SIGN.width;
   const toCanvas = (x: number, y: number) => [(x + GATE_SIGN.width / 2) * unit, (GATE_SIGN.top - y) * unit] as const;
 
   // y(x) for a rail, linearly interpolated from dense samples (each rail is monotonic in x on either side).
@@ -195,7 +203,7 @@ function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Cu
   const fontFamily = `Cinzel, Georgia, serif`;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = mobile ? 1 : 4;
 
   /** Seeded PRNG (mulberry32), so the decay pattern is identical on every visit. */
   const seeded = (seed: number) => () => {
@@ -207,9 +215,9 @@ function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Cu
   /** Letters that have worked loose from their rivets: index in the title -> extra turn (rad) and drop (x cap height). */
   const loose: Record<number, { turn: number; drop: number }> = { 2: { turn: -.09, drop: .05 }, 9: { turn: .27, drop: .16 } };
 
-  const draw = () => {
+  const draw = (fullDetail = true) => {
     const random = seeded(1913);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, logicalW, logicalH);
 
     // Size from the band: capitals fill about 62% of the gap between the rails, then shrink if the line is too long.
     ctx.font = `700 100px ${fontFamily}`;
@@ -309,18 +317,20 @@ function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Cu
 
     // 4. Grime and verdigris blotches, painted only where metal already exists.
     ctx.globalCompositeOperation = "source-atop";
-    for (let blotch = 0; blotch < 140; blotch++) {
+    const blotches = fullDetail ? (mobile ? 60 : 140) : 0;
+    for (let blotch = 0; blotch < blotches; blotch++) {
       ctx.fillStyle = random() < .35 ? `rgba(62, 104, 82, ${.18 + random() * .22})` : `rgba(28, 20, 10, ${.15 + random() * .3})`;
       ctx.beginPath();
-      ctx.arc(random() * canvas.width, random() * canvas.height, size * (.03 + random() * .12), 0, Math.PI * 2);
+      ctx.arc(random() * logicalW, random() * logicalH, size * (.03 + random() * .12), 0, Math.PI * 2);
       ctx.fill();
     }
     // 5. Corrosion: pits eaten through the metal.
     ctx.globalCompositeOperation = "destination-out";
-    for (let pit = 0; pit < 2600; pit++) {
+    const pits = fullDetail ? (mobile ? 700 : 2600) : 0;
+    for (let pit = 0; pit < pits; pit++) {
       ctx.globalAlpha = .45 + random() * .55;
       ctx.beginPath();
-      ctx.arc(random() * canvas.width, random() * canvas.height, .6 + random() * random() * size * .03, 0, Math.PI * 2);
+      ctx.arc(random() * logicalW, random() * logicalH, .6 + random() * random() * size * .03, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -328,23 +338,29 @@ function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Cu
     texture.needsUpdate = true;
   };
 
-  draw();
-  // Cinzel is a page font, so it may still be loading. Register with the scene's loading manager so
-  // the first reveal waits for it, then redraw with the real letterforms.
-  const fontKey = "gate-lettering-font";
-  manager.itemStart(fontKey);
-  document.fonts.load(`700 100px Cinzel`).catch(() => undefined).finally(() => {
-    draw();
-    manager.itemEnd(fontKey);
-  });
+  if (document.fonts.check("700 100px Cinzel")) {
+    draw(true);
+  } else {
+    draw(false);
+    // Cinzel is a page font, so it may still be loading. Register with the scene's loading manager so
+    // the first reveal waits for it, then redraw with the real letterforms.
+    const fontKey = "gate-lettering-font";
+    manager.itemStart(fontKey);
+    document.fonts.load(`700 100px Cinzel`).catch(() => undefined).finally(() => {
+      draw(true);
+      manager.itemEnd(fontKey);
+    });
+  }
   return texture;
 }
 
 /** Aged, backlit tower-clock dial: Roman numerals, minute track and an ivory face. */
-function clockDialTexture() {
+function clockDialTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1024;
+  const scale = mobile ? .5 : 1;
+  canvas.width = canvas.height = 1024 * scale;
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   const c = 512;
   const glow = ctx.createRadialGradient(c, c, 60, c, c, 500);
   glow.addColorStop(0, "#efe2bd");
@@ -391,15 +407,19 @@ function clockDialTexture() {
   ctx.fillText("ARKHAM", c, c - 170);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = mobile ? 1 : 4;
   return texture;
 }
 
-function posterTexture(event: Envi9Event, index: number, planeAspect: number) {
+function posterTexture(event: Envi9Event, index: number, planeAspect: number, mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 840;
+  const scale = mobile ? .7 : 1;
+  const logicalW = 640;
+  const logicalH = 840;
+  canvas.width = Math.round(logicalW * scale);
+  canvas.height = Math.round(logicalH * scale);
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   const accent = ["#bed18c", "#cf936f", "#a8c6ba", "#e0c486"][index % 4];
   ctx.fillStyle = "#111b18";
   ctx.fillRect(0, 0, 640, 840);
@@ -444,7 +464,7 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number) {
   ctx.fillText("DATE TO BE ANNOUNCED", 78, 752);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = mobile ? 1 : 4;
   // The drawn card stays as the fallback; the organizer poster replaces it once loaded.
   if (event.eventPoster) {
     const image = new Image();
@@ -452,21 +472,21 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number) {
     image.onload = () => {
       // The canvas is stretched onto a plane of `planeAspect`, so draw in "plane units": one canvas pixel
       // across is `stretch` pixels tall on the wall. This keeps the poster at its own ratio.
-      const stretch = (canvas.width / canvas.height) / planeAspect;
+      const stretch = (logicalW / logicalH) / planeAspect;
       const imageAspect = image.naturalWidth / image.naturalHeight;
       ctx.fillStyle = "#111b18";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, logicalW, logicalH);
       if (posterDetailsConfirmed) {
         const fit = imageAspect / planeAspect;
-        const w = fit < 1 ? canvas.width * fit : canvas.width;
-        const h = fit < 1 ? canvas.height : canvas.height / fit;
-        ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+        const w = fit < 1 ? logicalW * fit : logicalW;
+        const h = fit < 1 ? logicalH : logicalH / fit;
+        ctx.drawImage(image, (logicalW - w) / 2, (logicalH - h) / 2, w, h);
       } else {
         // Title section across the top; the unconfirmed fee/date/contact band is replaced by a pending notice.
-        const h = Math.min(canvas.height * .7, canvas.width / imageAspect / stretch);
+        const h = Math.min(logicalH * .7, logicalW / imageAspect / stretch);
         const w = h * imageAspect * stretch;
-        ctx.drawImage(image, (canvas.width - w) / 2, 0, w, h);
-        const textTop = h + (canvas.height - h) * .3;
+        ctx.drawImage(image, (logicalW - w) / 2, 0, w, h);
+        const textTop = h + (logicalH - h) * .3;
         ctx.textAlign = "center";
         ctx.fillStyle = accent;
         ctx.font = "700 26px Barlow, sans-serif";
@@ -506,10 +526,13 @@ function mainEventPlaqueTexture() {
 }
 
 /** Deterministic worn plaster: fine grain, limewash stains and hairline cracks. */
-function interiorTexture(floor = false) {
+function interiorTexture(floor = false, mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
+  const size = mobile ? 256 : 512;
+  const scale = mobile ? .5 : 1;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   let seed = floor ? 4251 : 8713;
   const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   ctx.fillStyle = floor ? "#3b4039" : "#878679";
@@ -521,7 +544,7 @@ function interiorTexture(floor = false) {
       ctx.strokeStyle = "#b9ad8128";
       ctx.strokeRect(x * 64 + 6, y * 64 + 6, 52, 52);
     }
-    for (let i = 0; i < 170; i++) {
+    for (let i = 0; i < (mobile ? 80 : 170); i++) {
       const x = random() * 512, y = random() * 512, radius = 4 + random() * 28;
       const grime = ctx.createRadialGradient(x, y, 0, x, y, radius);
       grime.addColorStop(0, i % 3 ? "#191d13a0" : "#574d3270");
@@ -529,20 +552,20 @@ function interiorTexture(floor = false) {
       ctx.fillStyle = grime;
       ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     }
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < (mobile ? 45 : 90); i++) {
       const x = random() * 512, y = random() * 512;
       ctx.fillStyle = i % 3 ? "#151d1880" : "#ddd2a34f";
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + random() * 13, y - random() * 5);
       ctx.lineTo(x + random() * 9, y + random() * 12); ctx.fill();
     }
   }
-  const pixels = ctx.getImageData(0, 0, 512, 512);
+  const pixels = ctx.getImageData(0, 0, size, size);
   for (let i = 0; i < pixels.data.length; i += 4) {
     const grain = (random() - .5) * 28;
     for (let c = 0; c < 3; c++) pixels.data[i + c] += grain;
   }
   ctx.putImageData(pixels, 0, 0);
-  for (let i = 0; i < 65; i++) {
+  for (let i = 0; i < (mobile ? 32 : 65); i++) {
     const x = random() * 512, y = random() * 512, radius = 20 + random() * 110;
     const stain = ctx.createRadialGradient(x, y, 0, x, y, radius);
     stain.addColorStop(0, i % 3 ? "#262e232b" : "#ded8bf26");
@@ -561,16 +584,18 @@ function interiorTexture(floor = false) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
+  texture.anisotropy = mobile ? 1 : 4;
   if (floor) texture.repeat.set(3, 12);
   return texture;
 }
 
-function wantedTexture() {
+function wantedTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = 600;
-  canvas.height = 900;
+  const scale = mobile ? .67 : 1;
+  canvas.width = Math.round(600 * scale);
+  canvas.height = Math.round(900 * scale);
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   const photo = new Image();
   const render = () => {
     ctx.fillStyle = "#d1c3a0";
@@ -614,11 +639,13 @@ function wantedTexture() {
   return texture;
 }
 
-function graffitiTexture(kind: "laugh" | "harley") {
+function graffitiTexture(kind: "laugh" | "harley", mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 450;
+  const scale = mobile ? .5 : 1;
+  canvas.width = 1024 * scale;
+  canvas.height = 450 * scale;
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.globalAlpha = .68;
@@ -646,10 +673,12 @@ function graffitiTexture(kind: "laugh" | "harley") {
   return texture;
 }
 
-function crackDecalTexture() {
+function crackDecalTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
+  const scale = mobile ? .5 : 1;
+  canvas.width = canvas.height = 512 * scale;
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   let seed = 5583;
   const random = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
   for (let branch = 0; branch < 14; branch++) {
@@ -674,10 +703,13 @@ function crackDecalTexture() {
   return texture;
 }
 
-function scheduleBoardTexture() {
+function scheduleBoardTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = 720; canvas.height = 900;
+  const scale = mobile ? .67 : 1;
+  canvas.width = Math.round(720 * scale);
+  canvas.height = Math.round(900 * scale);
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   ctx.fillStyle = "#171c18"; ctx.fillRect(0, 0, 720, 900);
   ctx.strokeStyle = "#b99c69"; ctx.lineWidth = 7; ctx.strokeRect(28, 28, 664, 844);
   ctx.strokeStyle = "#97a980"; ctx.lineWidth = 2; ctx.strokeRect(43, 43, 634, 814);
@@ -702,14 +734,16 @@ function scheduleBoardTexture() {
   ctx.fillText("DAY & TIME TO BE ANNOUNCED", 360, 835);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = mobile ? 1 : 4;
   return texture;
 }
 
-function floorStainTexture() {
+function floorStainTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
+  const scale = mobile ? .5 : 1;
+  canvas.width = canvas.height = 512 * scale;
   const ctx = canvas.getContext("2d")!;
+  if (scale !== 1) ctx.scale(scale, scale);
   let seed = 4621;
   const random = () => ((seed = seed * 16807 % 2147483647) / 2147483647);
   for (let i = 0; i < 18; i++) {
@@ -736,25 +770,25 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   stoneMap.colorSpace = THREE.SRGBColorSpace;
   stoneMap.wrapS = stoneMap.wrapT = THREE.RepeatWrapping;
   stoneMap.repeat.set(2, 1.5);
-  stoneMap.anisotropy = mobile ? 2 : 4;
+  stoneMap.anisotropy = mobile ? 1 : 4;
   const hallStoneMap = textureLoader.load("/asylum-aged-stone.webp");
   hallStoneMap.colorSpace = THREE.SRGBColorSpace;
   hallStoneMap.wrapS = hallStoneMap.wrapT = THREE.RepeatWrapping;
   hallStoneMap.repeat.set(7, 1);
-  hallStoneMap.anisotropy = mobile ? 2 : 4;
-  const roofMap = roofTexture();
-  const groundMap = stoneTexture();
+  hallStoneMap.anisotropy = mobile ? 1 : 4;
+  const roofMap = roofTexture(mobile);
+  const groundMap = stoneTexture(mobile);
   groundMap.repeat.set(24, 24);
-  const stone = new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xb6beb5, bumpMap: stoneMap, bumpScale: .14, roughness: .99, metalness: .02 });
-  const wallMap = interiorTexture();
-  const tileMap = interiorTexture(true);
-  const corridorStone = new THREE.MeshStandardMaterial({ map: wallMap, color: 0xaaa496, bumpMap: wallMap, bumpScale: .12, roughness: .97 });
+  const stone = new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xb6beb5, ...(mobile ? {} : { bumpMap: stoneMap, bumpScale: .14 }), roughness: .99, metalness: .02 });
+  const wallMap = interiorTexture(false, mobile);
+  const tileMap = interiorTexture(true, mobile);
+  const corridorStone = new THREE.MeshStandardMaterial({ map: wallMap, color: 0xaaa496, ...(mobile ? {} : { bumpMap: wallMap, bumpScale: .12 }), roughness: .97 });
   const hallStone = new THREE.MeshBasicMaterial({ map: hallStoneMap, color: 0xc5c9bc, toneMapped: false, side: THREE.DoubleSide });
   const corridorTrim = new THREE.MeshStandardMaterial({ color: 0x605a49, roughness: .86 });
   const panelling = new THREE.MeshStandardMaterial({ map: wallMap, color: 0x29382f, roughness: .65 });
   const brass = new THREE.MeshStandardMaterial({ color: 0x9d7847, roughness: .5, metalness: .65 });
   const tiles = new THREE.MeshStandardMaterial({ map: tileMap, roughness: .63, metalness: .05 });
-  const facade = new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xafb9b3, bumpMap: stoneMap, bumpScale: .16, roughness: .99 });
+  const facade = new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xafb9b3, ...(mobile ? {} : { bumpMap: stoneMap, bumpScale: .16 }), roughness: .99 });
   const facadeTrim = new THREE.MeshStandardMaterial({ color: 0x586e60, roughness: .88 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x34433d, roughness: .84, metalness: .08 });
   const iron = new THREE.MeshStandardMaterial({ color: 0x111b1a, roughness: .46, metalness: .58 });
@@ -771,35 +805,35 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const geometries: THREE.BufferGeometry[] = [];
   const posterTextures: THREE.Texture[] = [];
   const muralMaps = {
-    joker: jokerMuralTexture(manager),
+    joker: jokerMuralTexture(manager, mobile),
     harley: textureLoader.load("/harley-wall-mural.webp"),
     drip: textureLoader.load("/seriousGraffiti.webp"),
   };
-  Object.values(muralMaps).forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 2 : 4; });
+  Object.values(muralMaps).forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
   const floorMaskMaps = [
     textureLoader.load("/floor-mask-clown.webp"),
     textureLoader.load("/floor-mask-joker.webp"),
   ];
-  floorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 2 : 4; });
+  floorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
   const doorMaskMaps = [1, 2, 3].map(index => textureLoader.load(`/door-clown-mask-${index}.webp`));
-  doorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 2 : 4; });
+  doorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
   const doorMaskMaterials = doorMaskMaps.map(map => new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: .08, side: THREE.DoubleSide, roughness: .8, metalness: .03, emissive: 0x29231e, emissiveIntensity: .12 }));
   const doorMaskBacking = new THREE.MeshStandardMaterial({ color: 0x292b27, roughness: .96 });
   materials.push(...doorMaskMaterials, doorMaskBacking);
-  const wantedMap = wantedTexture();
+  const wantedMap = wantedTexture(mobile);
   const harleyGateMap = textureLoader.load("/harley-gate-portrait.webp");
   harleyGateMap.colorSpace = THREE.SRGBColorSpace;
-  harleyGateMap.anisotropy = mobile ? 2 : 4;
+  harleyGateMap.anisotropy = mobile ? 1 : 4;
   const archiveWidth = 3.5;
   const archiveHeight = 4.5;
   const archiveMap = textureLoader.load(archiveArtwork);
   archiveMap.colorSpace = THREE.SRGBColorSpace;
-  archiveMap.anisotropy = mobile ? 2 : 4;
+  archiveMap.anisotropy = mobile ? 1 : 4;
   // Crop toward the upper part of the portrait to keep both faces in view.
   archiveMap.repeat.y = (1080 / 1920) / ((archiveWidth - .11) / (archiveHeight - .11));
   archiveMap.offset.y = 1 - archiveMap.repeat.y;
-  const stainMap = floorStainTexture();
-  const paintMaps = { laugh: graffitiTexture("laugh"), harley: graffitiTexture("harley") };
+  const stainMap = floorStainTexture(mobile);
+  const paintMaps = { laugh: graffitiTexture("laugh", mobile), harley: graffitiTexture("harley", mobile) };
   const wantedMaterial = new THREE.MeshBasicMaterial({ map: wantedMap, toneMapped: false, side: THREE.DoubleSide });
   const harleyGateMaterial = new THREE.MeshBasicMaterial({ map: harleyGateMap, toneMapped: false, side: THREE.DoubleSide });
   const paintMaterials = {
@@ -813,8 +847,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     const mesh = new THREE.Mesh(geometry, material);
     geometries.push(geometry);
     mesh.position.set(x, y, z);
-    mesh.receiveShadow = true;
-    mesh.castShadow = true;
+    mesh.receiveShadow = !mobile;
+    mesh.castShadow = !mobile;
     parent.add(mesh);
     return mesh;
   };
@@ -905,9 +939,9 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   };
   const ivyMap = textureLoader.load("/asylum-ivy-original.webp");
   ivyMap.colorSpace = THREE.SRGBColorSpace;
-  ivyMap.anisotropy = mobile ? 2 : 4;
-  const crackMap = crackDecalTexture();
-  const windowCrackMap = crackDecalTexture();
+  ivyMap.anisotropy = mobile ? 1 : 4;
+  const crackMap = crackDecalTexture(mobile);
+  const windowCrackMap = crackDecalTexture(mobile);
   const ivyMaterial = new THREE.MeshBasicMaterial({ map: ivyMap, transparent: true, alphaTest: .06, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const crackMaterial = new THREE.MeshBasicMaterial({ map: crackMap, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const windowCrackMaterial = new THREE.MeshBasicMaterial({ map: windowCrackMap, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
@@ -1073,7 +1107,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   rim.position.set(0, 20.8, -27.34);
   scene.add(rim);
   // Backlit dial on the front of the drum. Basic material so it reads as lit glass at night.
-  const dialMap = clockDialTexture();
+  const dialMap = clockDialTexture(mobile);
   const dialGeometry = new THREE.CircleGeometry(1.66, 64);
   const dialMaterial = new THREE.MeshBasicMaterial({ map: dialMap, color: 0xd8cdb4, toneMapped: false });
   geometries.push(dialGeometry);
@@ -1133,7 +1167,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     const mask = new THREE.Mesh(maskGeometry, doorMaskMaterials[index]);
     mask.position.set(x, y, -20.68);
     mask.rotation.y = (index - 1) * .09;
-    mask.castShadow = true;
+    mask.castShadow = !mobile;
     scene.add(mask);
   }
 
@@ -1206,7 +1240,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const signBacking = new THREE.Mesh(signBackingGeometry, signBackingMaterial);
   signBacking.position.z = 11.90;
   scene.add(signBacking);
-  const gateLetters = gateLetteringTexture(curve, lowerCurve, manager);
+  const gateLetters = gateLetteringTexture(curve, lowerCurve, manager, mobile);
   const signGeometry = new THREE.PlaneGeometry(GATE_SIGN.width, GATE_SIGN.height);
   const signMaterial = new THREE.MeshBasicMaterial({ map: gateLetters, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   geometries.push(signGeometry);
@@ -1356,7 +1390,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     box(0, 0, -.15, ahead ? 8.4 : 3.9, ahead ? 8.1 : 5.15, .2, iron, frame);
     box(0, 0, -.025, ahead ? 7.75 : 3.6, ahead ? 7.55 : 4.85, .06, clockRim, frame);
     const [planeWidth, planeHeight] = ahead ? [6.8, 7.08] : [3.42, 4.67];
-    const texture = posterTexture(event, index, planeWidth / planeHeight);
+    const texture = posterTexture(event, index, planeWidth / planeHeight, mobile);
     posterTextures.push(texture);
     const geometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
     const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false });
@@ -1386,7 +1420,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     }
   });
   // A physical wall frame previews the programme; the accessible full schedule stays below.
-  const scheduleTexture = scheduleBoardTexture();
+  const scheduleTexture = scheduleBoardTexture(mobile);
   posterTextures.push(scheduleTexture);
   const scheduleFrame = new THREE.Group();
   scheduleFrame.position.set(-8.35, 4.35, -81);
@@ -1452,7 +1486,8 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       element.classList.add("asylum-world-no-webgl");
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.7));
+    // Phones render at native 1x CSS pixels with shadows and antialiasing off to keep scrolling smooth.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = mobile ? 1.72 : 1.42;
@@ -1487,7 +1522,12 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
     const end = new THREE.Vector3();
     const lookStart = new THREE.Vector3();
     const lookEnd = new THREE.Vector3();
+    const hallCamPos = new THREE.Vector3();
+    const hallLookDir = new THREE.Vector3();
+    const hallLookTarget = new THREE.Vector3();
+    const yAxis = new THREE.Vector3(0, 1, 0);
     let disposed = false;
+    let sceneVisible = true;
     const posterPose = (index: number) => {
       const side = index % 2 === 1 ? -1 : 1;
       const depth = Math.floor((index - 1) / 2);
@@ -1531,7 +1571,6 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
     /* Sponsors rotunda: page scrolling turns the standing camera around the drum. `origin` is the scroll
        position on arrival, `keys` adds arrow-key turns, and `yaw` eases toward the combined target. */
     const spin = { origin: 0, keys: 0, yaw: 0 };
-    const yAxis = new THREE.Vector3(0, 1, 0);
     const spinning = () => tour.at === "rotunda" && !tour.active;
     const spinTarget = () => spin.keys - (state.hallScroll - spin.origin) / (window.innerHeight * ROTUNDA_SPIN.viewportsPerTurn) * Math.PI * 2;
     const resetSpin = () => { spin.origin = state.hallScroll; spin.keys = 0; spin.yaw = 0; };
@@ -1622,10 +1661,14 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       current.lerpVectors(start, end, t);
       target.lerpVectors(lookStart, lookEnd, t);
       const galleryWeight = THREE.MathUtils.smoothstep(progress, .72, .99);
-      current.lerp(new THREE.Vector3(viewMotion.x, 4, viewMotion.z), galleryWeight);
-      const direction = new THREE.Vector3(0, 0, -24).applyAxisAngle(new THREE.Vector3(0, 1, 0), viewMotion.yaw);
-      if (narrowLayout.matches && gallery.current.hallView === "ahead") direction.y = 1.35;
-      target.lerp(current.clone().add(direction), galleryWeight);
+      if (galleryWeight > 0) {
+        hallCamPos.set(viewMotion.x, 4, viewMotion.z);
+        current.lerp(hallCamPos, galleryWeight);
+        hallLookDir.set(0, 0, -24).applyAxisAngle(yAxis, viewMotion.yaw);
+        if (narrowLayout.matches && gallery.current.hallView === "ahead") hallLookDir.y = 1.35;
+        hallLookTarget.copy(current).add(hallLookDir);
+        target.lerp(hallLookTarget, galleryWeight);
+      }
       if (progress < .97 && inWing()) resetToHall();
       if (tour.active && tour.curve) tourPose(current, target);
       else if (tour.at !== "hall") {
@@ -1659,18 +1702,25 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       camera.fov = narrow ? 49 : 39;
       camera.aspect = element.clientWidth / Math.max(1, element.clientHeight);
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, narrow ? 1.25 : 1.7));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, narrow ? 1 : 1.5));
       renderer.setSize(element.clientWidth, element.clientHeight, false);
       setCamera(state.progress);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
+    const visibilityObserver = new IntersectionObserver(entries => {
+      sceneVisible = entries[0]?.isIntersecting ?? false;
+    }, { rootMargin: "120px" });
+    visibilityObserver.observe(element);
     document.addEventListener("visibilitychange", render);
     resize();
     // The tower clock follows real time. The scene renders on demand, so redraw once per second,
     // only while the exterior is on screen and the clock face can still be in view.
     let clockSecond = -1;
-    const tickClock = () => {
+    let nextClockCheck = 0;
+    const tickClock = (time: number) => {
+      if (time < nextClockCheck) return;
+      nextClockCheck = time + 1;
       const now = new Date();
       if (now.getSeconds() === clockSecond) return;
       clockSecond = now.getSeconds();
@@ -1680,7 +1730,8 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
     };
     let lastWingFrame = 0;
     const tick = (time: number, deltaMs: number) => {
-      tickClock();
+      if (!sceneVisible || document.hidden) return;
+      tickClock(time);
       // Flickering wing lights need continuous frames, but only while a wing is on screen (about 30 fps).
       if (inWing() && time - lastWingFrame > .033) {
         lastWingFrame = time;
@@ -1688,15 +1739,18 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
         const bounds = element.getBoundingClientRect();
         if (!tour.active && bounds.bottom > 0 && bounds.top < innerHeight) render();
       }
-      const pose = galleryPose();
-      const yaw = THREE.MathUtils.damp(viewMotion.yaw, pose.yaw, 6, deltaMs / 1000);
-      const x = THREE.MathUtils.damp(viewMotion.x, pose.x, 5, deltaMs / 1000);
-      const z = THREE.MathUtils.damp(viewMotion.z, pose.z, 5, deltaMs / 1000);
-      if (Math.abs(yaw - viewMotion.yaw) + Math.abs(x - viewMotion.x) + Math.abs(z - viewMotion.z) > .0001) {
-        viewMotion.yaw = yaw;
-        viewMotion.x = x;
-        viewMotion.z = z;
-        setCamera(state.progress, performance.now() - lastScrollAt < 300);
+      if (state.progress >= .65 && !inWing()) {
+        const pose = galleryPose();
+        const yaw = THREE.MathUtils.damp(viewMotion.yaw, pose.yaw, 6, deltaMs / 1000);
+        const x = THREE.MathUtils.damp(viewMotion.x, pose.x, 5, deltaMs / 1000);
+        const z = THREE.MathUtils.damp(viewMotion.z, pose.z, 5, deltaMs / 1000);
+        if (Math.abs(yaw - viewMotion.yaw) + Math.abs(x - viewMotion.x) + Math.abs(z - viewMotion.z) > .0001) {
+          viewMotion.yaw = yaw;
+          viewMotion.x = x;
+          viewMotion.z = z;
+          setCamera(state.progress, performance.now() - lastScrollAt < 300);
+        }
+        reportPoster();
       }
       if (spinning()) {
         const yawTarget = spinTarget();
@@ -1709,7 +1763,6 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
           else if (sponsorHover.pointerType === "touch") hideSponsorCard();
         }
       } else if (sponsorHover.index >= 0) hideSponsorCard();
-      reportPoster();
     };
     gsap.ticker.add(tick);
     let swipeStart: { x: number; y: number } | null = null;
@@ -1857,6 +1910,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       tour.tween?.kill();
       disposed = true;
       observer.disconnect();
+      visibilityObserver.disconnect();
       gsap.ticker.remove(tick);
       surface.removeEventListener("click", selectPoster);
       surface.removeEventListener("pointerdown", trackSponsorPointer);

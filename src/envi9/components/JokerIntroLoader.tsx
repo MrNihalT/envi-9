@@ -12,7 +12,6 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
   const [visible, setVisible] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [blocking, setBlocking] = useState(visible);
   const finished = useRef(false);
-  const skipped = useRef(false);
   const lenis = useLenis();
 
   const finish = useCallback(() => {
@@ -46,8 +45,8 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
     });
     let minimumTimer: ReturnType<typeof setTimeout> | undefined;
     let limitTimer: ReturnType<typeof setTimeout> | undefined;
-    const minimum = new Promise<void>(resolve => { minimumTimer = setTimeout(resolve, 1400); });
-    const limit = new Promise<void>(resolve => { limitTimer = setTimeout(resolve, 2600); });
+    const minimum = new Promise<void>(resolve => { minimumTimer = setTimeout(resolve, 1050); });
+    const limit = new Promise<void>(resolve => { limitTimer = setTimeout(resolve, 2200); });
     let cancelled = false;
 
     Promise.all([minimum, Promise.race([Promise.allSettled([imageReady, fontsReady, sceneReady]), limit])])
@@ -78,18 +77,12 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
     };
   }, [blocking, lenis]);
 
-  useEffect(() => {
-    if (!blocking && skipped.current) document.getElementById("main")?.focus({ preventScroll: true });
-  }, [blocking]);
-
   return <AnimatePresence onExitComplete={() => setBlocking(false)}>
-    {visible && <motion.div className="intro-overlay" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
+    {visible && <motion.div className="intro-overlay" role="status" aria-label="Loading ENVI 9" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
       transition={{ duration: .42, ease: [.76, 0, .24, 1] }}>
-      {/* The logo also skips on click; the labelled button below is the visible, keyboard-first control. */}
-      <button className="intro-logo-skip" type="button" tabIndex={-1} aria-hidden="true" onClick={() => { skipped.current = true; finish(); }}>
+      <div className="intro-logo">
         <img className="intro-envi-logo" src="/logo/Logo-fast.webp" alt="" width="900" height="900" />
-      </button>
-      <button className="intro-skip-button" type="button" autoFocus onClick={() => { skipped.current = true; finish(); }}>Skip intro</button>
+      </div>
     </motion.div>}
   </AnimatePresence>;
 }
