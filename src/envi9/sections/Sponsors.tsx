@@ -1,13 +1,13 @@
 import { useState, type CSSProperties } from "react";
 import { Diamond, Pause, Play } from "lucide-react";
-import { sponsors, type Sponsor } from "../data/sponsors";
+import { sponsors, sponsorLogosVisible, type Sponsor } from "../data/sponsors";
 
 const suits = ["♠", "♥", "♦", "♣"];
 
 function SponsorCard({ sponsor, index, copy }: { sponsor: Sponsor; index: number; copy?: boolean }) {
   const card = <>
     <span className="sponsor-card-suit" aria-hidden="true">{suits[index % suits.length]}</span>
-    <span className="sponsor-card-logo"><img src={sponsor.logo} alt={copy ? "" : sponsor.name} loading="lazy" decoding="async" /></span>
+    <span className="sponsor-card-logo">{sponsorLogosVisible ? <img src={sponsor.logo} alt={copy ? "" : sponsor.name} loading="lazy" decoding="async" /> : <span className="sponsor-card-name">{sponsor.name}</span>}</span>
     {sponsor.tier && <span className="sponsor-card-tier">{sponsor.tier}</span>}
     {sponsor.url && <span className="sponsor-card-visit" aria-hidden="true"><span>This will redirect to the sponsor site:</span><b>{sponsor.url}</b></span>}
   </>;

@@ -1502,8 +1502,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     };
     const galleryPose = () => {
       const { from, to, fraction } = tourSample();
-      const a = from.approach ? { x: 0, z: -55.5, yaw: 0 } : posterPose(from.index);
-      const b = to.approach ? { x: 0, z: -55.5, yaw: 0 } : posterPose(to.index);
+      const a = from.approach ? { x: 0, z: from.approachZ ?? -55.5, yaw: 0 } : posterPose(from.index);
+      const b = to.approach ? { x: 0, z: to.approachZ ?? -55.5, yaw: 0 } : posterPose(to.index);
       const t = THREE.MathUtils.smootherstep(fraction, .08, .92);
       if (a.yaw * b.yaw < 0) {
         const turnOut = THREE.MathUtils.smootherstep(t, 0, .28);
@@ -1521,7 +1521,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         gallery.current.onViewChange(current.view);
       }
       if (current.index !== reportedPoster) { reportedPoster = current.index; gallery.current.onPosterChange(current.index); }
-    };    const raycaster = new THREE.Raycaster();
+    };
+    const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
     /* Wing tours. The camera follows a centripetal Catmull-Rom path through the doorways: out of the

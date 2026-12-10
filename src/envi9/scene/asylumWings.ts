@@ -5,7 +5,7 @@ import {
   flameTexture, rotundaFloorTexture, rustIronSurface, seeded, shaftTexture, sponsorCardTexture,
   wetTileSurface, type SurfaceSet,
 } from "./asylumTextures";
-import { sponsors } from "../data/sponsors";
+import { sponsors, sponsorLogosVisible } from "../data/sponsors";
 import { buildArchiveExhibit } from "./archiveExhibit";
 
 /** Helpers and shared materials handed over by the scene that owns the exterior and the event hall. */
@@ -407,7 +407,7 @@ export function buildWings(kit: WingKit) {
     lightShaft(v(cx, height + radius - .4, zc), v(cx, .3, zc), 1.2, 3, moonShaft);
 
     // One paper card per sponsor for the wall frames.
-    const sponsorCards = sponsors.map(sponsor => track(sponsorCardTexture(sponsor.name, sponsor.logo, mobile)));
+    const sponsorCards = sponsors.map(sponsor => track(sponsorCardTexture(sponsor.name, sponsorLogosVisible ? sponsor.logo : "", mobile)));
     const wallCards = sponsorCards.map(map => own(new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .42, roughness: .7 })));
     const cardPlane = (w: number, h: number) => addGeometry(new THREE.PlaneGeometry(w, h));
 

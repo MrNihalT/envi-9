@@ -7,5 +7,7 @@
 import data from "virtual:sponsors";
 
 export type Sponsor = { name: string; logo: string; tier?: string; url?: string };
+// Keep the partner names and sections, without requesting the current logo images.
+export const sponsorLogosVisible = false;
 
 export const sponsors: Sponsor[] = (data as Sponsor[]).filter(sponsor => sponsor.name && sponsor.logo);

@@ -316,6 +316,7 @@ export function sponsorCardTexture(name: string, logo: string, mobile = false, w
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = mobile ? 1 : 4;
+  if (!logo) return texture;
   const image = new Image();
   image.decoding = "async";
   image.onload = () => {

@@ -84,3 +84,10 @@ a.sponsor-card:focus-visible { outline: 2px solid #f0dcaa; outline-offset: 3px; 
   .sponsor-card-suit { top: .6rem; left: .65rem; font-size: .8rem; }
   .sponsor-marquee { --sponsor-width: 10.5rem; }
 }
+
+.sponsor-card-name {
+  color: #293a2d;
+  font: 750 clamp(1rem, 1.9vw, 1.5rem)/1.15 "Fraunces", Georgia, serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

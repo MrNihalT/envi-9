@@ -7,13 +7,14 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   group.name = "ENVI midnight picture house";
   scene.add(group);
   const screening = createArchiveScreening(mobile);
+  const screenScale = mobile ? .62 : 1;
   const material = new THREE.MeshBasicMaterial({ map: screening.texture, toneMapped: false });
-  const geometry = new THREE.PlaneGeometry(13.8, 7.59);
+  const geometry = new THREE.PlaneGeometry(10.764 * screenScale, 5.9202 * screenScale);
   const display = new THREE.Mesh(geometry, material);
   display.position.set(-33.8, 5.2, -89);
   display.rotation.y = Math.PI / 2;
   group.add(display);
-  const beamGeometry = new THREE.CylinderGeometry(4.9, .06, 8.65, 4, 1, true);
+  const beamGeometry = new THREE.CylinderGeometry(3.8 * screenScale, .06, 8.65, 4, 1, true);
   const beamMaterial = new THREE.MeshBasicMaterial({ color: 0xbbd5a1, transparent: true, opacity: .025, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const beam = new THREE.Mesh(beamGeometry, beamMaterial);
   const beamStart = new THREE.Vector3(-25.7, 2.12, -89);
@@ -61,9 +62,9 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   // Pleated green velvet, proscenium and brass footlights frame the old screen.
   for (const side of [-1, 1]) {
     for (let fold = 0; fold < 9; fold++) {
-      part(props, [-33.5 + (fold % 2) * .12, 5.1, -89 + side * (7.2 + fold * .24)], [.35, 8.1 - Math.sin(fold * .5) * .15, .3], fold % 2 ? 0x09251b : 0x143b2c);
+      part(props, [-33.5 + (fold % 2) * .12, 5.1, -89 + side * (5.7 * screenScale + fold * .24)], [.35, 8.1 - Math.sin(fold * .5) * .15, .3], fold % 2 ? 0x09251b : 0x143b2c);
     }
-    part(props, [-33.3, 9.2, -89 + side * 5], [.6, .5, 10], 0x0a2319);
+    part(props, [-33.3, 8.4, -89 + side * 5], [.6, .5, 10], 0x0a2319);
     part(props, [-32.9, 1.08, -89 + side * 5], [.35, .12, 3.5], 0x84794d);
   }
   // A classic vented metal body, switch, leather handle, and a stepped lens barrel.
@@ -74,8 +75,8 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   for (const [x, size] of [[-25.75, .36], [-25.98, .29], [-26.14, .24]]) {
     part(reels, [x, 2.12, -89], [size, .22, size], 0xa69764, new THREE.Euler(0, 0, Math.PI / 2));
   }
-  for (const dz of [-7.02, 7.02]) part(props, [-33.9, 5.2, -89 + dz], [.25, 7.9, .18], 0x382b20);
-  for (const y of [1.3, 9.1]) part(props, [-33.9, y, -89], [.25, .18, 14.2], 0x382b20);
+  for (const dz of [-5.48, 5.48]) part(props, [-33.9, 5.2, -89 + dz * screenScale], [.25, 6.1 * screenScale, .18], 0x382b20);
+  for (const y of [-3.04, 3.04]) part(props, [-33.9, 5.2 + y * screenScale, -89], [.25, .18, 11.14 * screenScale], 0x382b20);
   part(props, [-33.3, 1.12, -89], [1.1, .18, 14.6], 0x443526);
   // An inlaid aisle leads the eye toward the photographs, leaving the room open.
   part(props, [-25.6, .135, -89], [15.2, .018, 3.5], 0x263b31);
@@ -84,6 +85,22 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
     part(props, [x, .16, -89], [.18, .015, .18], 0xb4a071, new THREE.Euler(0, Math.PI / 4, 0));
   }
   // Small projector with two metal reels and a brass lens, facing the memory wall.
+  // Rear access plate, edge mouldings, rubber feet, and an engraved maker's badge.
+  part(props, [-24.405, 2.08, -89], [.025, .63, .61], 0x475348);
+  part(props, [-24.38, 2.27, -89], [.025, .12, .28], 0xb19c69);
+  for (const y of [1.81, 2.34]) for (const z of [-89.25, -88.75]) {
+    part(reels, [-24.36, y, z], [.025, .025, .025], 0xbab091, new THREE.Euler(0, 0, Math.PI / 2));
+  }
+  for (const x of [-25.55, -24.45]) for (const z of [-89.34, -88.66]) {
+    part(props, [x, 1.63, z], [.22, .12, .18], 0x111c16);
+  }
+  // Film guides and a rewind handle, kept behind the beam and below the screen.
+  for (const z of [-89.36, -88.64]) {
+    part(props, [-24.94, 2.47, z], [.06, .3, .035], 0x17241c, new THREE.Euler(.18, 0, 0));
+  }
+  part(props, [-24.32, 1.98, -88.85], [.07, .22, .055], 0xa48f5c);
+  part(props, [-24.26, 1.89, -88.85], [.18, .055, .055], 0xa48f5c);
+  part(reels, [-24.15, 1.89, -88.85], [.065, .1, .065], 0x18251d, new THREE.Euler(0, 0, Math.PI / 2));
   part(props, [-25, 2.07, -89], [1.15, .8, .7], 0x25332d);
   part(props, [-25, 1.7, -89], [1.5, .1, .95], 0x161c18);
   part(props, [-25.7, 2.12, -89], [.3, .34, .34], 0xb5a171);
