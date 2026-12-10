@@ -8,9 +8,9 @@ import jokerArtwork from "../assets/joker-playing-card.jpg";
 import { events } from "../data/events";
 import { sponsors } from "../data/sponsors";
 import type { Envi9Event } from "../data/types";
-import { displayPoster, known, posterDetailsConfirmed, type EventDetails } from "../data/eventMeta";
+import { displayPoster, known, posterDetailsConfirmed } from "../data/eventMeta";
 import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
-import { DOOR_NORTH_Z, DOOR_SOUTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
+import { DOOR_NORTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -241,7 +241,6 @@ function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Cu
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.lineJoin = "round";
-    const drips: { x: number; y: number; length: number; width: number }[] = [];
     let cursor = (length - total) / 2;
     for (let index = 0; index < title.length; index++) {
       const advance = advances[index] / unit;
@@ -286,36 +285,10 @@ function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Cu
       ctx.fillStyle = metal;
       ctx.fillText(letter, 0, baseline);
 
-      // Rust drips start at the letter's foot but fall straight down, so their origin is kept in canvas space.
-      const matrix = ctx.getTransform();
-      const count = 1 + Math.floor(random() * 3);
-      for (let drip = 0; drip < count; drip++) {
-        const foot = matrix.transformPoint(new DOMPoint((random() - .5) * width * .75, baseline - size * .02));
-        drips.push({ x: foot.x, y: foot.y, length: size * (.12 + random() * random() * .75), width: size * (.018 + random() * .03) });
-      }
       ctx.restore();
     }
 
-    // 3. Rust streaks: tapered runs that fade as they fall.
-    for (const drip of drips) {
-      const streak = ctx.createLinearGradient(0, drip.y, 0, drip.y + drip.length);
-      streak.addColorStop(0, "rgba(104, 46, 22, .85)");
-      streak.addColorStop(.7, "rgba(74, 32, 16, .45)");
-      streak.addColorStop(1, "rgba(60, 26, 12, 0)");
-      ctx.fillStyle = streak;
-      ctx.beginPath();
-      ctx.moveTo(drip.x - drip.width, drip.y);
-      ctx.quadraticCurveTo(drip.x - drip.width * .3, drip.y + drip.length * .6, drip.x, drip.y + drip.length);
-      ctx.quadraticCurveTo(drip.x + drip.width * .3, drip.y + drip.length * .6, drip.x + drip.width, drip.y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(drip.x, drip.y + drip.length * .82, drip.width * .55, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(70, 30, 14, .35)";
-      ctx.fill();
-    }
-
-    // 4. Grime and verdigris blotches, painted only where metal already exists.
+    // Grime and verdigris blotches, painted only where metal already exists.
     ctx.globalCompositeOperation = "source-atop";
     const blotches = fullDetail ? (mobile ? 60 : 140) : 0;
     for (let blotch = 0; blotch < blotches; blotch++) {
@@ -324,7 +297,7 @@ function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Cu
       ctx.arc(random() * logicalW, random() * logicalH, size * (.03 + random() * .12), 0, Math.PI * 2);
       ctx.fill();
     }
-    // 5. Corrosion: pits eaten through the metal.
+    // Corrosion: pits eaten through the metal.
     ctx.globalCompositeOperation = "destination-out";
     const pits = fullDetail ? (mobile ? 700 : 2600) : 0;
     for (let pit = 0; pit < pits; pit++) {
@@ -411,75 +384,7 @@ function clockDialTexture(mobile = false) {
   return texture;
 }
 
-function drawPosterSummary(
-  ctx: CanvasRenderingContext2D,
-  event: EventDetails,
-  accent: string,
-  topY: number,
-  width: number,
-  height: number,
-  showTitle: boolean,
-) {
-  const center = width / 2;
-  const maxW = width - 72;
-  const bandH = height - topY;
-  const time = known(event.time);
-  const venue = known(event.venue);
-  const fee = known(event.fee);
-  const prize = known(event.prizePool);
-  const team = known(event.teamSize);
-  const maxEntries = known(event.maxParticipants);
-  const deadline = known(event.registrationDeadline);
-
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  let y = topY + Math.min(46, bandH * .2);
-  if (showTitle) {
-    ctx.fillStyle = accent;
-    ctx.font = "700 22px Barlow, sans-serif";
-    ctx.fillText(event.kind.toUpperCase(), center, y, maxW);
-    y += 38;
-    ctx.fillStyle = "#f4f0e4";
-    ctx.font = "40px Anton, Impact, sans-serif";
-    ctx.fillText(event.title.toUpperCase(), center, y, maxW);
-    y += 34;
-  } else {
-    ctx.fillStyle = accent;
-    ctx.font = "700 22px Barlow, sans-serif";
-    ctx.fillText(`${event.title.toUpperCase()}  ·  ${event.kind.toUpperCase()}`, center, y, maxW);
-    y += 34;
-  }
-
-  if (prize) {
-    ctx.fillStyle = "#f2dfa6";
-    ctx.font = "700 25px Barlow, sans-serif";
-    ctx.fillText(`PRIZE POOL: ${prize}`, center, y, maxW);
-    y += 32;
-  }
-
-  const slotLine = [time ? `TIME: ${time}` : null, venue ? `VENUE: ${venue}` : null].filter(Boolean).join("   ·   ");
-  if (slotLine) {
-    ctx.fillStyle = "#dce6d0";
-    ctx.font = "600 21px Barlow, sans-serif";
-    ctx.fillText(slotLine, center, y, maxW);
-    y += 28;
-  }
-
-  const metaLine = [
-    team ? `TEAM: ${team}` : null,
-    maxEntries ? `MAX: ${maxEntries}` : null,
-    fee ? `FEE: ${fee}` : null,
-    deadline ? `REG BY: ${deadline}` : null,
-  ].filter(Boolean).join("  ·  ");
-  if (metaLine) {
-    ctx.fillStyle = "#aebea6";
-    ctx.font = "600 19px Barlow, sans-serif";
-    ctx.fillText(metaLine, center, y, maxW);
-  }
-}
-
 function posterTexture(event: Envi9Event, index: number, planeAspect: number, mobile = false) {
-  const details = event as EventDetails;
   const canvas = document.createElement("canvas");
   const scale = mobile ? .7 : 1;
   const logicalW = 640;
@@ -490,98 +395,44 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
   if (scale !== 1) ctx.scale(scale, scale);
   const accent = ["#bed18c", "#cf936f", "#a8c6ba", "#e0c486"][index % 4];
   ctx.fillStyle = "#111b18";
-  ctx.fillRect(0, 0, 640, 840);
-  ctx.fillStyle = accent;
-  ctx.fillRect(24, 24, 592, 8);
-  ctx.fillRect(24, 808, 592, 8);
-  ctx.strokeStyle = "#a9b99b80";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(40, 48, 560, 744);
-  ctx.strokeRect(52, 60, 536, 720);
-  ctx.fillStyle = "#dfe4d4";
-  ctx.textAlign = "left";
-  ctx.font = "700 26px Barlow, sans-serif";
-  ctx.fillText("ENVI 9   /   ARKHAM FILE", 78, 108);
-  ctx.fillStyle = accent;
-  ctx.font = "700 24px Barlow, sans-serif";
-  ctx.fillText(event.kind.toUpperCase(), 78, 160);
+  ctx.fillRect(0, 0, logicalW, logicalH);
   ctx.strokeStyle = accent;
   ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(320, 294, 96, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.font = "italic 176px Georgia, serif";
+  ctx.strokeRect(27, 27, logicalW - 54, logicalH - 54);
+  ctx.fillStyle = accent;
   ctx.textAlign = "center";
-  ctx.fillText(String(index + 1).padStart(2, "0"), 320, 354);
-  const words = event.title.toUpperCase().split(" ");
-  const lines: string[] = [];
-  let line = "";
-  ctx.font = "58px Anton, Impact, sans-serif";
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > 500 && line) { lines.push(line); line = word; }
-    else line = next;
-  }
-  if (line) lines.push(line);
+  ctx.font = "italic 156px Georgia, serif";
+  ctx.fillText(String(index + 1).padStart(2, "0"), logicalW / 2, 365);
   ctx.fillStyle = "#f2f0e6";
-  ctx.font = "58px Anton, Impact, sans-serif";
-  lines.slice(0, 2).forEach((text, lineIndex) => ctx.fillText(text, 320, 470 + lineIndex * 64));
-  if (!event.preview) {
-    ctx.strokeStyle = "#a9b99b55";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(78, 560); ctx.lineTo(562, 560); ctx.stroke();
-    drawPosterSummary(ctx, details, accent, 566, logicalW, 780, false);
-  } else {
-    ctx.textAlign = "left";
-    ctx.font = "700 25px Barlow, sans-serif";
-    ctx.fillStyle = accent;
-    ctx.fillText("DATE TO BE ANNOUNCED", 78, 752);
-  }
+  ctx.font = "54px Anton, Impact, sans-serif";
+  ctx.fillText(event.title.toUpperCase(), logicalW / 2, 520, logicalW - 90);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = mobile ? 1 : 4;
-  // The drawn card stays as the fallback; the organizer poster replaces it once loaded.
   if (event.eventPoster) {
     const image = new Image();
     image.decoding = "async";
     image.onload = () => {
-      // The canvas is stretched onto a plane of `planeAspect`, so draw in "plane units": one canvas pixel
-      // across is `stretch` pixels tall on the wall. This keeps the poster at its own ratio.
-      const stretch = (logicalW / logicalH) / planeAspect;
       const imageAspect = image.naturalWidth / image.naturalHeight;
+      // Draw in plane units so the image does not stretch when the canvas maps onto a tall wall frame.
+      const canvasAspect = logicalW / logicalH;
+      const stretch = canvasAspect / planeAspect;
+      const fitWidth = Math.min(logicalW, logicalH * imageAspect * stretch);
+      const fitHeight = fitWidth / imageAspect / stretch;
       ctx.fillStyle = "#111b18";
       ctx.fillRect(0, 0, logicalW, logicalH);
-      if (posterDetailsConfirmed) {
-        const fit = imageAspect / planeAspect;
-        const w = fit < 1 ? logicalW * fit : logicalW;
-        const h = fit < 1 ? logicalH : logicalH / fit;
-        ctx.drawImage(image, (logicalW - w) / 2, (logicalH - h) / 2, w, h);
-      } else {
-        // Title section across the top; replace the unconfirmed lower band with confirmed event details or a pending notice.
-        const h = Math.min(logicalH * .66, logicalW / imageAspect / stretch);
-        const w = h * imageAspect * stretch;
-        ctx.drawImage(image, (logicalW - w) / 2, 0, w, h);
-        ctx.fillStyle = "#111b18";
-        ctx.fillRect(0, h, logicalW, logicalH - h);
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(28, h + 2); ctx.lineTo(logicalW - 28, h + 2); ctx.stroke();
-        if (!event.preview) {
-          drawPosterSummary(ctx, details, accent, h + 12, logicalW, logicalH, true);
-        } else {
-          const textTop = h + (logicalH - h) * .32;
-          ctx.textAlign = "center";
-          ctx.fillStyle = accent;
-          ctx.font = "700 26px Barlow, sans-serif";
-          ctx.fillText("EVENT DETAILS", 320, textTop);
-          ctx.fillStyle = "#f2f0e6";
-          ctx.font = "44px Anton, Impact, sans-serif";
-          ctx.fillText("TO BE ANNOUNCED", 320, textTop + 56);
-          ctx.fillStyle = "#a9b99b";
-          ctx.font = "500 22px Barlow, sans-serif";
-          ctx.fillText("Fees, dates and registration pending", 320, textTop + 98);
-        }
+      if (!posterDetailsConfirmed) {
+        // The approved title crop fills the mount; its sample fee and QR remain out of view.
+        // Phones use a dimmed cover draw instead of the costly blurred backdrop.
+        ctx.save();
+        if (mobile) ctx.globalAlpha = .3;
+        else ctx.filter = "blur(30px) brightness(.38)";
+        const coverWidth = Math.max(logicalW, logicalH * imageAspect * stretch);
+        const coverHeight = coverWidth / imageAspect / stretch;
+        ctx.drawImage(image, (logicalW - coverWidth) / 2, (logicalH - coverHeight) / 2, coverWidth, coverHeight);
+        ctx.restore();
       }
+      ctx.drawImage(image, (logicalW - fitWidth) / 2, (logicalH - fitHeight) / 2, fitWidth, fitHeight);
       texture.needsUpdate = true;
     };
     image.src = displayPoster(event.eventPoster);
@@ -1363,7 +1214,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     panel.rotation.y = -side * Math.PI / 2;
     scene.add(panel);
   };
-  const doorEdges = [DOOR_SOUTH_Z, DOOR_NORTH_Z].map(z => [z + HALL_DOOR.width / 2, z - HALL_DOOR.width / 2] as const);
+  const doorEdges = [DOOR_NORTH_Z].map(z => [z + HALL_DOOR.width / 2, z - HALL_DOOR.width / 2] as const);
   for (const side of [-1, 1]) {
     let cursor = -36.5;
     for (const [near, far] of doorEdges) {
@@ -1379,7 +1230,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   sideVinePatch(1, 11.1, -73, .76);
   for (let z = -37; z >= -93; z -= 8) {
     // The bays at the wing doorways stay open: no back wall or wainscot there.
-    const doorBay = z - 4 === DOOR_SOUTH_Z || z - 4 === DOOR_NORTH_Z;
+    const doorBay = z - 4 === DOOR_NORTH_Z;
     for (const side of [-1, 1]) {
       box(side * 8, 3.9, z, .55, 7.8, .65, corridorTrim);
       box(side * 8, .3, z, 1.1, .6, 1.1, corridorTrim);
@@ -1540,7 +1391,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     }
   }
 
-  // Wings beyond the hall doorways (cell block, archive, office, rotunda). See scene/wings.ts for the plan.
+  // The records archive and sponsors rotunda extend from the hall doorways.
   const wings = buildWings({
     scene, mobile, geometries, materials, box, cylinder, oldLantern, mountMural, droppedMask, stainMaterial,
     mats: { iron, brass, corridorTrim, stone, lampMaterial, deadLamp },

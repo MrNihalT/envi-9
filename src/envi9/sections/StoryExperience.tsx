@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ArrowUpRight, CalendarDays, LayoutGrid, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, CalendarDays, LayoutGrid, Volume2, VolumeX } from "lucide-react";
 import { useStorySound } from "../components/StorySound";
 import { events } from "../data/events";
 import { EventQRModal } from "../components/EventQRModal";
@@ -19,17 +19,11 @@ const hallViews = [
   { view: "right", label: "Right wall", key: "ArrowRight" },
 ] as const;
 
-/** Custom sculpted directional pointer arrow for the hall navigation bar. */
 function HallDirectionArrow({ direction }: { direction: HallView }) {
-  const rotation = direction === "left" ? -90 : direction === "right" ? 90 : 0;
+  const Arrow = direction === "left" ? ArrowLeft : direction === "right" ? ArrowRight : ArrowUp;
   return (
     <span className="hall-arrow-badge" aria-hidden="true">
-      <svg className="hall-arrow-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" style={rotation ? { transform: `rotate(${rotation}deg)` } : undefined}>
-        <path
-          d="M12 3.25 4.85 10.9a.85.85 0 0 0 .62 1.43h3.98l.42 7.35a.85.85 0 0 0 .85.8l1.28-.8 1.28.8a.85.85 0 0 0 .85-.8l.42-7.35h3.98a.85.85 0 0 0 .62-1.43L12 3.25Z"
-          fill="currentColor"
-        />
-      </svg>
+      <Arrow className="hall-arrow-svg" size={29} strokeWidth={2.4}/>
     </span>
   );
 }
@@ -87,7 +81,7 @@ export function StoryExperience() {
         <section className="asylum-step asylum-step-arrival" aria-labelledby="arkham-title">
           <div className="wrap asylum-step-frame">
             <div className="arkham-header-spacer" aria-hidden="true"/>
-            <div className="asylum-hero-layout"><div className="asylum-step-copy asylum-hero-copy"><h1 id="arkham-title">Enter<br/><em>Arkham.</em></h1><p className="arkham-hero-lead">A different kind of madness is coming to Devagiri.</p><div className="arkham-hero-actions"><a className="arkham-text-link" href="#event-files">All ten events</a></div></div></div>
+            <div className="asylum-hero-layout"><div className="asylum-step-copy asylum-hero-copy"><h1 id="arkham-title">Enter<br/><em>Arkham.</em></h1><p className="arkham-hero-lead">A different kind of madness is coming to Devagiri.</p></div></div>
             <div className="arkham-hero-bottom"><span>ENVI NINE / THE GATES ARE OPEN</span><button type="button" className="sound-toggle" onClick={sound.toggle} aria-pressed={sound.active} aria-label={!sound.enabled ? "Turn site sound on" : sound.active ? "Turn site sound off" : "Tap to start site sound"}>{sound.active ? <Volume2 size={21}/> : <VolumeX size={21}/>}</button></div>
           </div>
         </section>
@@ -121,8 +115,8 @@ export function StoryExperience() {
               </div>}
               <div className="hall-view-controls" role="group" aria-label="Choose a view of the event wing" onKeyDown={navigateHall}>
                 {hallViews.map(({ view, label }) => (
-                  <button type="button" key={view} value={view} aria-pressed={wing === "hall" && hallView === view} onClick={() => { setHallView(view); setWing("hall"); }}>
-                    <HallDirectionArrow direction={view}/><span>{label}</span>
+                  <button type="button" key={view} value={view} aria-label={label} title={label} aria-pressed={wing === "hall" && hallView === view} onClick={() => { setHallView(view); setWing("hall"); }}>
+                    <HallDirectionArrow direction={view}/>
                   </button>
                 ))}
               </div>

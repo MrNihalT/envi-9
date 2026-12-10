@@ -241,7 +241,7 @@
 .hall-topbar-actions { display:flex; margin-left:auto; padding:3px; border:1px solid rgba(238,247,224,.3); border-radius:999px; background:linear-gradient(155deg,rgba(255,255,255,.16),rgba(16,28,23,.48) 70%); box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 8px 24px rgba(0,0,0,.42); }
 .hall-schedule-link { display:grid; place-items:center; min-width:44px; min-height:44px; border-radius:999px; color:#f4f6ea; transition:background-color .2s,transform .18s; }
 .hall-touch-hint { display:none; pointer-events:none; }
-.hall-navigation { --hall-target-height:56px; align-self:center; display:grid; gap:6px; width:min(436px,100%); padding:7px; border:1px solid rgba(238,247,224,.32); border-radius:24px; background:linear-gradient(160deg,rgba(255,255,255,.15) 0%,rgba(28,42,36,.44) 45%,rgba(11,19,16,.56) 100%); box-shadow:inset 0 1px 0 rgba(255,255,255,.36),inset 0 -1px 0 rgba(255,255,255,.08),0 18px 42px rgba(0,0,0,.55); }
+.hall-navigation { --hall-target-height:56px; align-self:center; display:grid; gap:6px; width:min(390px,100%); padding:8px; border:1px solid rgba(241,250,229,.48); border-radius:25px; background:linear-gradient(145deg,rgba(130,153,133,.43),rgba(18,33,27,.67) 60%,rgba(7,17,14,.78)); box-shadow:inset 0 1px 1px rgba(255,255,255,.52),inset 0 -1px 0 rgba(221,244,209,.09),0 18px 45px rgba(0,0,0,.58); }
 .hall-event-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; min-width:0; }
 .hall-current-event,.hall-directory-link { display:flex; align-items:center; gap:.5rem; min-height:44px; border-radius:14px; border:1px solid rgba(235,245,222,.22); box-shadow:inset 0 1px 0 rgba(255,255,255,.24); transition:background .2s,border-color .2s,transform .18s; }
 .hall-current-event { justify-content:space-between; min-width:0; padding:.38rem .48rem .38rem .8rem; background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(16,28,23,.26)); color:#f6f4ea; text-align:left; }
@@ -250,8 +250,8 @@
 .hall-current-event:hover .hall-event-arrow { transform:translate(2px,-2px); background:rgba(231,243,201,.24); }
 .hall-directory-link { justify-content:center; min-width:44px; padding:.38rem .8rem; background:linear-gradient(160deg,rgba(216,236,174,.24),rgba(134,162,118,.14)); color:#eff7d8; font:700 .88rem/1.15 "Barlow",sans-serif; text-decoration:none; }
 .hall-directory-link svg { flex:none; }
-/* Wing selector: five short labels in one row; the active wing uses frosted ivory glass. */
-.hall-wing-controls { grid-column:1/-1; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; min-width:0; }
+/* Only the two remaining rooms and the event hall are offered here. */
+.hall-wing-controls { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; min-width:0; }
 .hall-wing-controls button { min-height:38px; padding:.25rem .2rem; border:1px solid rgba(235,245,222,.22); border-radius:12px; background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(14,26,21,.28)); box-shadow:inset 0 1px 0 rgba(255,255,255,.22); color:#f2f5eb; font:700 .74rem/1.1 "Barlow",sans-serif; letter-spacing:.02em; text-align:center; transition:background .2s,border-color .2s,transform .18s,color .2s; }
 .hall-wing-controls button[aria-pressed="true"] { border-color:rgba(255,255,255,.78); background:linear-gradient(160deg,rgba(240,248,222,.94),rgba(184,208,160,.86)); color:#101c15; box-shadow:inset 0 1px 0 #fff,0 4px 12px rgba(0,0,0,.28); }
 .hall-wing-controls button:hover:not([aria-pressed="true"]) { background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(32,52,43,.45)); border-color:rgba(238,247,224,.45); }
@@ -259,8 +259,8 @@
 .hall-wing-caption strong { color:#f6f2e5; font:700 clamp(1rem,3.4vw,1.14rem)/1.2 var(--arkham-display); }
 @media (prefers-reduced-motion:reduce) { .hall-wing-controls { display:none; } }
 .hall-view-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; min-width:0; }
-.hall-view-controls button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.24rem; min-height:var(--hall-target-height); padding:.36rem .2rem; border:1px solid rgba(235,245,222,.26); border-radius:15px; background:linear-gradient(165deg,rgba(255,255,255,.14),rgba(13,25,20,.32) 72%); box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 12px rgba(0,0,0,.28); color:#f7f5eb; font:700 .82rem/1.1 "Barlow",sans-serif; text-align:center; transition:background .2s,transform .18s cubic-bezier(.2,.8,.2,1),border-color .2s,color .2s; }
-.hall-arrow-badge { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; border:1px solid rgba(242,250,230,.3); background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.04)); box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 8px rgba(0,0,0,.25); transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s; }
+.hall-view-controls button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; min-height:var(--hall-target-height); padding:.25rem; border:1px solid rgba(235,245,222,.26); border-radius:15px; background:linear-gradient(165deg,rgba(255,255,255,.14),rgba(13,25,20,.32) 72%); box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 12px rgba(0,0,0,.28); color:#f7f5eb; font:700 .82rem/1.1 "Barlow",sans-serif; text-align:center; transition:background .2s,transform .18s cubic-bezier(.2,.8,.2,1),border-color .2s,color .2s; }
+.hall-arrow-badge { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; border:1px solid rgba(242,250,230,.42); background:radial-gradient(circle at 32% 22%,rgba(255,255,255,.38),rgba(255,255,255,.09) 62%,rgba(255,255,255,.03)); box-shadow:inset 0 1px 1px rgba(255,255,255,.54),0 5px 14px rgba(0,0,0,.34); transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s; }
 .hall-arrow-svg { display:block; filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
 .hall-view-controls button[value="left"]:hover .hall-arrow-badge { transform:translateX(-4px); }
 .hall-view-controls button[value="right"]:hover .hall-arrow-badge { transform:translateX(4px); }
@@ -383,7 +383,7 @@
 @media (max-width:359px) { .footer-event-grid { grid-template-columns:1fr; } }
 @media (prefers-reduced-motion:reduce) { .footer-event-card,.footer-event-open::after,.footer-event-photo img { transition:none; } .footer-event-card:hover .footer-event-photo img { transform:scale(1.02); } .footer-event-card:hover,.footer-event-card:focus-visible { transform:none; } }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  .hall-navigation,.hall-topbar-actions { -webkit-backdrop-filter:blur(14px) saturate(140%); backdrop-filter:blur(14px) saturate(140%); }
+  .hall-navigation,.hall-topbar-actions { -webkit-backdrop-filter:blur(18px) saturate(130%); backdrop-filter:blur(18px) saturate(130%); }
   .payment-dialog::backdrop { background:#090c0d9e; -webkit-backdrop-filter:blur(13px); backdrop-filter:blur(13px); }
   .event-dialog-panel { background:radial-gradient(ellipse at 8% 0%,#59455dd1,transparent 48%),linear-gradient(145deg,#2e3931e0,#131d18ed 72%); }
 }
@@ -578,14 +578,8 @@
   .footer-event-grid > li:last-child:nth-child(2n) .footer-event-photo img { object-position:50% 28%; }
 }
 
-/* Focus grid (EventFiles). JS writes fr track lists and a fixed height. Cards keep their cells and order;
-   only track sizes change, so the hovered card grows in place. */
-.footer-event-grid[data-focus-grid] { transition:grid-template-columns .45s cubic-bezier(.22,.8,.24,1),grid-template-rows .45s cubic-bezier(.22,.8,.24,1); }
-.footer-event-grid[data-focus-grid] > li { min-width:0; min-height:0; }
-.footer-event-grid[data-focus-grid] .footer-event-card { min-height:0; }
-.footer-event-more { display:block; max-width:36ch; max-height:0; margin-top:0; overflow:hidden; opacity:0; color:#d6dccb; font:400 .95rem/1.45 "Barlow",Arial,sans-serif; transform:translateY(6px); transition:opacity .25s ease,transform .25s ease; }
-.footer-event-grid > li[data-expanded] .footer-event-more { max-height:none; margin-top:.45rem; opacity:1; transform:none; transition-delay:.15s; }
-@media (prefers-reduced-motion:reduce) { .footer-event-grid[data-focus-grid],.footer-event-more { transition:none; } }
+/* Fixed tracks keep titles legible while a pointer moves between neighboring cards. */
+.footer-event-grid > li { min-width:0; }
 
 /* Sponsors rotunda: side card beside the pointer, naming the site a click opens. Positioned by transform only. */
 .sponsor-hover-card { position:absolute; top:0; left:0; z-index:3; display:grid; gap:.3rem; width:min(17.5rem,calc(100% - 16px)); padding:.8rem .95rem .85rem; border:1px solid #eaf0dd68; border-radius:16px; background:linear-gradient(165deg,#34443ef7,#151c20f7 75%); box-shadow:inset 0 1px 1px #fff4,0 10px 30px #000a; color:#eef1e4; font:500 .82rem/1.35 "Barlow",sans-serif; pointer-events:none; transform:translate3d(-999px,-999px,0); }

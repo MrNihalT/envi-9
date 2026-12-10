@@ -79,6 +79,12 @@
   .event-files-section { scroll-margin-top:60px; }
   .envi9 .footer-event-heading h2 { font-size:clamp(2.25rem,10vw,3.4rem); }
 }
+@media (max-width:760px) {
+  .hall-navigation { width:min(340px,100%); }
+  .hall-view-controls button { min-height:48px; }
+  .hall-arrow-badge { width:36px; height:36px; }
+  .hall-navigation,.hall-topbar-actions { -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+}
 @media (max-width:960px) and (max-height:470px) {
   .hall-touch-hint { display:none; }
   .hall-gallery-frame { padding-block:.4rem max(.4rem,env(safe-area-inset-bottom)); }

@@ -133,8 +133,6 @@ export function PastEvents() {
           tabIndex={0}
           aria-label="Archive cards"
           aria-describedby="archive-gesture-hint archive-feature-title"
-          data-lenis-prevent-wheel
-          data-lenis-prevent-touch
           onDragStart={event => event.preventDefault()}
         >
           <ul className="archive-wheel-track" role="list" aria-label="Archive cards">
