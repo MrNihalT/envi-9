@@ -46,9 +46,9 @@ export const ROTUNDA_SPIN = { viewportsPerTurn: 2.5 };
 /** Lights moved into the wing being visited. One small pool serves every wing, so the shader light count never changes. */
 const WING_LIGHTS: Record<RoomId, LightPreset[]> = {
   archive: [
-    { position: [-25, 5.4, -89], color: 0xd9e7b4, intensity: 22, distance: 18, mode: "steady" },
-    { position: [-25, 7, -97.5], color: 0x9ab8d6, intensity: 14, distance: 16, mode: "steady" },
-    { position: [-32, 6, -82], color: 0xcfdcb0, intensity: 8, distance: 10, mode: "buzz" },
+    { position: [-25, 5.4, -89], color: 0x92bc87, intensity: 6, distance: 15, mode: "steady" },
+    { position: [-25, 7, -97.5], color: 0x527b68, intensity: 4, distance: 14, mode: "steady" },
+    { position: [-32, 6, -82], color: 0x9eac77, intensity: 3, distance: 9, mode: "steady" },
   ],
   rotunda: [
     // Warm light over the dais, reaching the sponsor frames all round the drum.
@@ -508,9 +508,15 @@ export function buildWings(kit: WingKit) {
 
   /** Moves the pooled lights into a wing (or switches them off for the hall). */
   const setActive = (id: WingId) => {
-    if (id === "hall" || id === active) return;
+    if (id === "hall") {
+      active = null; presets = []; pool.forEach(light => { light.intensity = 0; });
+      archiveExhibit?.setActive(false);
+      return;
+    }
+    if (id === active) return;
     if (id === "archive" && !archiveExhibit) archiveExhibit = buildArchiveExhibit(scene, mobile);
     active = id;
+    archiveExhibit?.setActive(id === "archive");
     presets = WING_LIGHTS[id].slice(0, pool.length);
     pool.forEach((light, index) => {
       const preset = presets[index];
@@ -524,6 +530,7 @@ export function buildWings(kit: WingKit) {
 
   /** Flicker: fire breathes, fluorescent tubes buzz with occasional drop-outs. Call each frame while inside a wing. */
   const animate = (time: number) => {
+    if (active === "archive") archiveExhibit?.update(time);
     const t = time / 1000;
     presets.forEach((preset, index) => {
       const light = pool[index];
@@ -538,6 +545,7 @@ export function buildWings(kit: WingKit) {
 
   return {
     setActive,
+    setVisible: (visible: boolean) => archiveExhibit?.setActive(visible && active === "archive"),
     animate,
     sponsorMeshes,
     dispose: () => {

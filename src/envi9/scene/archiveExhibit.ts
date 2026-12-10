@@ -1,108 +1,56 @@
 import * as THREE from "three";
+import { createArchiveScreening } from "./archiveScreening";
 
-/** Built on first room entry. One image atlas and two instanced prop batches. */
+/** A private picture house, assembled only on first entry. */
 export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
-  let disposed = false;
   const group = new THREE.Group();
-  group.name = "ENVI memory collection";
+  group.name = "ENVI midnight picture house";
   scene.add(group);
-  const canvas = document.createElement("canvas");
-  const width = mobile ? 1024 : 1536;
-  canvas.width = width;
-  canvas.height = width * .55;
-  const ctx = canvas.getContext("2d")!;
-  const scale = width / 1536;
-  ctx.scale(scale, scale);
-  ctx.fillStyle = "#202a23";
-  ctx.fillRect(0, 0, 1536, 845);
-  ctx.strokeStyle = "#a99b70";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(14, 14, 1508, 817);
-  ctx.strokeStyle = "#a99b7055";
-  ctx.strokeRect(24, 24, 1488, 797);
-  ctx.fillStyle = "#d9cbab";
-  ctx.font = "20px Georgia";
-  ctx.fillText("THE OLD DECK / COLLECTED MOMENTS", 65, 67);
-  ctx.font = "bold 65px Georgia";
-  ctx.fillText("ENVI. Remembered.", 62, 142);
-  ctx.font = "italic 22px Georgia";
-  ctx.fillStyle = "#c1caa9";
-  ctx.fillText("The stages. The people. The moments that stayed.", 65, 183);
-  ctx.strokeStyle = "#a99b7070";
-  ctx.beginPath(); ctx.moveTo(65, 207); ctx.lineTo(1471, 207); ctx.stroke();
-  ctx.font = "18px Georgia";
-  ctx.fillStyle = "#ccbd9b";
-  ctx.fillText("PHOTOGRAPHS & FILM STILLS FROM PREVIOUS ENVI EVENTS", 65, 797);
-  // A printed film border and collection seal add detail without another texture or mesh.
-  for (const y of [225, 485]) {
-    ctx.fillStyle = "#101a15";
-    ctx.fillRect(48, y, 1440, 252);
-    ctx.fillStyle = "#b4ad88";
-    for (let x = 57; x < 1480; x += 34) {
-      ctx.fillRect(x, y + 3, 15, 5);
-      ctx.fillRect(x, y + 243, 15, 5);
-    }
-  }
-  ctx.save();
-  ctx.translate(1370, 118); ctx.rotate(-.12);
-  ctx.strokeStyle = "#d2c28d"; ctx.lineWidth = 2;
-  for (const radius of [57, 65]) { ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.textAlign = "center"; ctx.fillStyle = "#d2c28d";
-  ctx.font = "bold 23px Georgia"; ctx.fillText("ENVI", 0, -8);
-  ctx.font = "15px Georgia"; ctx.fillText("COLLECTION", 0, 16);
-  ctx.restore();
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = mobile ? 1 : 2;
-  const material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
+  const screening = createArchiveScreening(mobile);
+  const material = new THREE.MeshBasicMaterial({ map: screening.texture, toneMapped: false });
   const geometry = new THREE.PlaneGeometry(13.8, 7.59);
   const display = new THREE.Mesh(geometry, material);
   display.position.set(-33.8, 5.2, -89);
   display.rotation.y = Math.PI / 2;
   group.add(display);
-
-  // Draw all mounts immediately, so unavailable images leave deliberate paper cards.
-  const moments = [
-    ["/card/envipr1.webp", "ON STAGE", -.025],
-    ["/card/envi-abt7.2.webp", "FROM THE FILM REEL", .018],
-    ["/card/envipr3.webp", "BETWEEN EVENTS", -.018],
-    ["/card/envi-abt7.3.webp", "FESTIVAL FRAGMENTS", .02],
-    ["/card/envi-abt7.4.webp", "THE ENVI TAPES", -.018],
-    ["/card/envi-abt7.5.webp", "ONE MORE MEMORY", .022],
-  ] as const;
-  const requests: HTMLImageElement[] = [];
-  moments.forEach(([src, caption, tilt], index) => {
-    const x = 70 + index % 3 * 475, y = 235 + Math.floor(index / 3) * 260;
-    const mount = (image?: HTMLImageElement) => {
-      ctx.save();
-      ctx.translate(x + 220, y + 115);
-      ctx.rotate(tilt);
-      ctx.fillStyle = "#070e0a80"; ctx.fillRect(-212, -103, 445, 240);
-      ctx.fillStyle = "#e8dec7"; ctx.fillRect(-220, -115, 440, 240);
-      ctx.fillStyle = "#26382d"; ctx.fillRect(-208, -103, 416, 190);
-      if (image) {
-        // Preserve the entire photograph inside its mount.
-        const fit = Math.min(416 / image.naturalWidth, 190 / image.naturalHeight);
-        const w = image.naturalWidth * fit, h = image.naturalHeight * fit;
-        ctx.drawImage(image, -w / 2, -103 + (190 - h) / 2, w, h);
-      } else {
-        ctx.fillStyle = "#a9b28d"; ctx.font = "italic 27px Georgia";
-        ctx.fillText("From the ENVI collection", -155, 0);
-      }
-      ctx.fillStyle = "#314435"; ctx.font = "bold 16px Georgia";
-      ctx.fillText(caption, -202, 112);
-      ctx.fillStyle = "#bcae7799"; ctx.fillRect(-43, -124, 86, 22);
-      ctx.restore();
-      map.needsUpdate = true;
-    };
-    mount();
-    const image = new Image();
-    image.decoding = "async";
-    image.onload = () => { if (!disposed) mount(image); };
-    image.src = src;
-    requests.push(image);
-  });
-
+  const beamGeometry = new THREE.CylinderGeometry(4.9, .06, 8.65, 4, 1, true);
+  const beamMaterial = new THREE.MeshBasicMaterial({ color: 0xbbd5a1, transparent: true, opacity: .025, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(beamGeometry, beamMaterial);
+  const beamStart = new THREE.Vector3(-25.7, 2.12, -89);
+  const beamEnd = new THREE.Vector3(-33.8, 5.2, -89);
+  beam.position.copy(beamStart).add(beamEnd).multiplyScalar(.5);
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), beamEnd.clone().sub(beamStart).normalize());
+  group.add(beam);
+  // Original painted grin in the shadows. This tiny procedural backdrop needs no image download.
+  const backdrop = document.createElement("canvas");
+  backdrop.width = 1024; backdrop.height = 512;
+  const ink = backdrop.getContext("2d")!;
+  ink.fillStyle = "#0a2017"; ink.fillRect(0, 0, 1024, 512);
+  for (const x of [72, 952]) {
+    ink.save(); ink.translate(x, 260); ink.rotate(x < 500 ? -.12 : .12);
+    ink.strokeStyle = "#4d665044"; ink.lineWidth = 5;
+    ink.beginPath(); ink.moveTo(-42, -70); ink.lineTo(-12, -48); ink.lineTo(-27, -79);
+    ink.moveTo(42, -70); ink.lineTo(12, -48); ink.lineTo(27, -79); ink.stroke();
+    ink.beginPath(); ink.ellipse(0, -15, 51, 54, 0, .1, Math.PI - .1); ink.stroke();
+    ink.beginPath(); ink.ellipse(0, -7, 44, 33, 0, .1, Math.PI - .1); ink.stroke();
+    for (let tooth = -3; tooth <= 3; tooth++) { ink.beginPath(); ink.moveTo(tooth * 10, 22); ink.lineTo(tooth * 10, 35); ink.stroke(); }
+    ink.fillStyle = "#82937577"; ink.font = "italic 14px Georgia"; ink.textAlign = "center";
+    ink.fillText("THE LAST LAUGH", 0, 82); ink.restore();
+  }
+  const backdropMap = new THREE.CanvasTexture(backdrop); backdropMap.colorSpace = THREE.SRGBColorSpace;
+  const backdropMaterial = new THREE.MeshBasicMaterial({ map: backdropMap, toneMapped: false });
+  const backdropGeometry = new THREE.PlaneGeometry(22, 10);
+  const backWall = new THREE.Mesh(backdropGeometry, backdropMaterial);
+  backWall.rotation.y = Math.PI / 2; backWall.position.set(-35.8, 5, -89); group.add(backWall);
+  const darkMaterial = new THREE.MeshBasicMaterial({ color: 0x0a2017 });
+  const sideGeometry = new THREE.PlaneGeometry(21.8, 9.8);
+  const floorGeometry = new THREE.PlaneGeometry(21.8, 21.8);
+  const floor = new THREE.Mesh(floorGeometry, darkMaterial);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(-25, .132, -89); group.add(floor);
+  for (const [z, angle] of [[-99.9, 0], [-78.1, Math.PI]]) {
+    const side = new THREE.Mesh(sideGeometry, darkMaterial);
+    side.position.set(-25, 5, z); side.rotation.y = angle; group.add(side);
+  }
   // Shared solid geometry keeps the added props to two draw calls.
   const props: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
   const reels: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
@@ -110,6 +58,22 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
     list.push({ matrix: new THREE.Matrix4().compose(new THREE.Vector3(...position), new THREE.Quaternion().setFromEuler(rotation), new THREE.Vector3(...size)), color: new THREE.Color(color) });
   };
   // Walnut surround, brass corners and a long exhibition ledge.
+  // Pleated green velvet, proscenium and brass footlights frame the old screen.
+  for (const side of [-1, 1]) {
+    for (let fold = 0; fold < 9; fold++) {
+      part(props, [-33.5 + (fold % 2) * .12, 5.1, -89 + side * (7.2 + fold * .24)], [.35, 8.1 - Math.sin(fold * .5) * .15, .3], fold % 2 ? 0x09251b : 0x143b2c);
+    }
+    part(props, [-33.3, 9.2, -89 + side * 5], [.6, .5, 10], 0x0a2319);
+    part(props, [-32.9, 1.08, -89 + side * 5], [.35, .12, 3.5], 0x84794d);
+  }
+  // A classic vented metal body, switch, leather handle, and a stepped lens barrel.
+  for (let vent = 0; vent < 7; vent++) part(props, [-24.414, 1.87 + vent * .055, -89], [.016, .02, .5], 0x0a1510);
+  part(props, [-24.4, 2.29, -88.8], [.04, .06, .09], 0xc0a76d);
+  part(props, [-25, 2.52, -89], [.65, .08, .1], 0x352b20);
+  for (const x of [-25.28, -24.72]) part(props, [x, 2.46, -89], [.06, .16, .1], 0x9b8858);
+  for (const [x, size] of [[-25.75, .36], [-25.98, .29], [-26.14, .24]]) {
+    part(reels, [x, 2.12, -89], [size, .22, size], 0xa69764, new THREE.Euler(0, 0, Math.PI / 2));
+  }
   for (const dz of [-7.02, 7.02]) part(props, [-33.9, 5.2, -89 + dz], [.25, 7.9, .18], 0x382b20);
   for (const y of [1.3, 9.1]) part(props, [-33.9, y, -89], [.25, .18, 14.2], 0x382b20);
   part(props, [-33.3, 1.12, -89], [1.1, .18, 14.6], 0x443526);
@@ -123,6 +87,7 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   part(props, [-25, 2.07, -89], [1.15, .8, .7], 0x25332d);
   part(props, [-25, 1.7, -89], [1.5, .1, .95], 0x161c18);
   part(props, [-25.7, 2.12, -89], [.3, .34, .34], 0xb5a171);
+  const reelStart = reels.length;
   for (const dx of [-.42, .42]) {
     part(reels, [-24.9, 2.7, -89 + dx], [.32, .12, .32], 0xa89b7d, new THREE.Euler(0, 0, Math.PI / 2));
     part(reels, [-24.82, 2.7, -89 + dx], [.065, .025, .065], 0x28392f, new THREE.Euler(0, 0, Math.PI / 2));
@@ -161,16 +126,32 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
     group.add(mesh);
     return mesh;
   });
+  let active = false;
   return {
+    setActive(value: boolean) { active = value; screening.setActive(value); },
+    update(time: number) {
+      if (!active) return;
+      // Travel tweens and GSAP's ticker have different clock origins. Media uses one wall clock.
+      screening.update(performance.now());
+      if (!screening.running) return;
+      // Rotate just the two seven-part reel assemblies in their existing instance batch.
+      for (let reel = 0; reel < 2; reel++) {
+        const pivot = new THREE.Vector3(-24.9, 2.7, -89 + (reel ? .42 : -.42));
+        const rotation = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z)
+          .multiply(new THREE.Matrix4().makeRotationX(time * (reel ? -.001 : .001)))
+          .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+        for (let i = reelStart + reel * 7; i < reelStart + reel * 7 + 7; i++) batches[1].setMatrixAt(i, rotation.clone().multiply(reels[i].matrix));
+      }
+      batches[1].instanceMatrix.needsUpdate = true;
+    },
     dispose() {
-      disposed = true;
-      requests.forEach(image => { image.onload = null; });
+
+      screening.dispose();
       scene.remove(group);
       batches.forEach(mesh => mesh.dispose());
       geometry.dispose(); boxGeometry.dispose(); reelGeometry.dispose();
-      map.dispose(); material.dispose(); solid.dispose();
+      material.dispose(); solid.dispose(); beamGeometry.dispose(); beamMaterial.dispose();
+      backdropMap.dispose(); backdropMaterial.dispose(); backdropGeometry.dispose(); darkMaterial.dispose(); sideGeometry.dispose(); floorGeometry.dispose();
     },
   };
 }
-
-

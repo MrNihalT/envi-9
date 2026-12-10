@@ -1593,6 +1593,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPost
       tour.active = false;
       tour.curve = null;
       tour.at = "hall";
+      model.wings.setActive("hall");
       if (gallery.current.wing !== "hall") gallery.current.onWingChange("hall");
     };
     let renderFrame = 0;
@@ -1700,6 +1701,8 @@ export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPost
     };
     let lastWingFrame = 0;
     const tick = (time: number, deltaMs: number) => {
+      const roomBounds = element.getBoundingClientRect();
+      model.wings.setVisible(sceneVisible && !document.hidden && roomBounds.bottom > 0 && roomBounds.top < innerHeight);
       if (!sceneVisible || document.hidden) return;
       tickClock(time);
       // Flickering wing lights need continuous frames, but only while a wing is on screen (about 30 fps).
@@ -1808,6 +1811,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPost
       // Wings open only from the hall view; earlier in the scroll the selector is not reachable anyway.
       if (id !== "hall" && state.progress < .98) { gallery.current.onWingChange("hall"); return; }
       tour.tween?.kill();
+      model.wings.setActive(id);
       const points = [camera.position.clone()];
       if (tour.at !== "hall") points.push(...WING_ROUTES[tour.at].path.slice(0, -1).reverse());
       if (id === "hall") {
