@@ -65,7 +65,7 @@ export function SiteHeader() {
         {links.map(link => <a key={link.href} href={link.href}>{link.label}</a>)}
       </nav>
       <div className="site-header-actions">
-        <a className="site-header-register" href="#event-files" aria-label="Browse all eight event files. Registration opens once details are confirmed" onClick={() => setOpen(false)}>
+        <a className="site-header-register" href="#event-files" aria-label="Browse all ten event files" onClick={() => setOpen(false)}>
           <span className="register-ticket-mark" aria-hidden="true"><Spade size={15}/></span>
           <span>Browse events</span><ArrowUpRight className="register-ticket-arrow" aria-hidden="true" size={15}/>
         </a>

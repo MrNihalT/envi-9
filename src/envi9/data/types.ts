@@ -15,6 +15,16 @@ export interface Envi9Event {
   /** Playing-card art for the festival info cards; focus is a CSS object-position. */
   card?: { src: string; focus: string };
   rules: string[];
+  objectives?: string[];
+  eligibility?: string;
+  participation?: string;
+  teamSize?: string;
+  maxParticipants?: string;
+  prizePool?: string;
+  registrationDeadline?: string;
+  registrationUrl?: string;
+  organizer?: string;
+  contact?: string;
   payment?: {
     qrSrc: string;
     upiId: string;

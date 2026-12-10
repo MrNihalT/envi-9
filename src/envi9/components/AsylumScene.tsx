@@ -8,7 +8,7 @@ import jokerArtwork from "../assets/joker-playing-card.jpg";
 import { events } from "../data/events";
 import { sponsors } from "../data/sponsors";
 import type { Envi9Event } from "../data/types";
-import { displayPoster, posterDetailsConfirmed } from "../data/eventMeta";
+import { displayPoster, known, posterDetailsConfirmed, type EventDetails } from "../data/eventMeta";
 import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
 import { DOOR_NORTH_Z, DOOR_SOUTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
 
@@ -411,7 +411,75 @@ function clockDialTexture(mobile = false) {
   return texture;
 }
 
+function drawPosterSummary(
+  ctx: CanvasRenderingContext2D,
+  event: EventDetails,
+  accent: string,
+  topY: number,
+  width: number,
+  height: number,
+  showTitle: boolean,
+) {
+  const center = width / 2;
+  const maxW = width - 72;
+  const bandH = height - topY;
+  const time = known(event.time);
+  const venue = known(event.venue);
+  const fee = known(event.fee);
+  const prize = known(event.prizePool);
+  const team = known(event.teamSize);
+  const maxEntries = known(event.maxParticipants);
+  const deadline = known(event.registrationDeadline);
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  let y = topY + Math.min(46, bandH * .2);
+  if (showTitle) {
+    ctx.fillStyle = accent;
+    ctx.font = "700 22px Barlow, sans-serif";
+    ctx.fillText(event.kind.toUpperCase(), center, y, maxW);
+    y += 38;
+    ctx.fillStyle = "#f4f0e4";
+    ctx.font = "40px Anton, Impact, sans-serif";
+    ctx.fillText(event.title.toUpperCase(), center, y, maxW);
+    y += 34;
+  } else {
+    ctx.fillStyle = accent;
+    ctx.font = "700 22px Barlow, sans-serif";
+    ctx.fillText(`${event.title.toUpperCase()}  ·  ${event.kind.toUpperCase()}`, center, y, maxW);
+    y += 34;
+  }
+
+  if (prize) {
+    ctx.fillStyle = "#f2dfa6";
+    ctx.font = "700 25px Barlow, sans-serif";
+    ctx.fillText(`PRIZE POOL: ${prize}`, center, y, maxW);
+    y += 32;
+  }
+
+  const slotLine = [time ? `TIME: ${time}` : null, venue ? `VENUE: ${venue}` : null].filter(Boolean).join("   ·   ");
+  if (slotLine) {
+    ctx.fillStyle = "#dce6d0";
+    ctx.font = "600 21px Barlow, sans-serif";
+    ctx.fillText(slotLine, center, y, maxW);
+    y += 28;
+  }
+
+  const metaLine = [
+    team ? `TEAM: ${team}` : null,
+    maxEntries ? `MAX: ${maxEntries}` : null,
+    fee ? `FEE: ${fee}` : null,
+    deadline ? `REG BY: ${deadline}` : null,
+  ].filter(Boolean).join("  ·  ");
+  if (metaLine) {
+    ctx.fillStyle = "#aebea6";
+    ctx.font = "600 19px Barlow, sans-serif";
+    ctx.fillText(metaLine, center, y, maxW);
+  }
+}
+
 function posterTexture(event: Envi9Event, index: number, planeAspect: number, mobile = false) {
+  const details = event as EventDetails;
   const canvas = document.createElement("canvas");
   const scale = mobile ? .7 : 1;
   const logicalW = 640;
@@ -433,22 +501,22 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
   ctx.fillStyle = "#dfe4d4";
   ctx.textAlign = "left";
   ctx.font = "700 26px Barlow, sans-serif";
-  ctx.fillText("ENVI 9   /   ARKHAM FILE", 78, 110);
+  ctx.fillText("ENVI 9   /   ARKHAM FILE", 78, 108);
   ctx.fillStyle = accent;
   ctx.font = "700 24px Barlow, sans-serif";
-  ctx.fillText(event.kind.toUpperCase(), 78, 176);
+  ctx.fillText(event.kind.toUpperCase(), 78, 160);
   ctx.strokeStyle = accent;
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.arc(320, 346, 114, 0, Math.PI * 2);
+  ctx.arc(320, 294, 96, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.font = "italic 220px Georgia, serif";
+  ctx.font = "italic 176px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText(String(index + 1).padStart(2, "0"), 320, 420);
+  ctx.fillText(String(index + 1).padStart(2, "0"), 320, 354);
   const words = event.title.toUpperCase().split(" ");
   const lines: string[] = [];
   let line = "";
-  ctx.font = "64px Anton, Impact, sans-serif";
+  ctx.font = "58px Anton, Impact, sans-serif";
   for (const word of words) {
     const next = line ? `${line} ${word}` : word;
     if (ctx.measureText(next).width > 500 && line) { lines.push(line); line = word; }
@@ -456,12 +524,19 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
   }
   if (line) lines.push(line);
   ctx.fillStyle = "#f2f0e6";
-  ctx.font = "64px Anton, Impact, sans-serif";
-  lines.slice(0, 3).forEach((text, lineIndex) => ctx.fillText(text, 320, 568 + lineIndex * 69));
-  ctx.textAlign = "left";
-  ctx.font = "700 25px Barlow, sans-serif";
-  ctx.fillStyle = accent;
-  ctx.fillText("DATE TO BE ANNOUNCED", 78, 752);
+  ctx.font = "58px Anton, Impact, sans-serif";
+  lines.slice(0, 2).forEach((text, lineIndex) => ctx.fillText(text, 320, 470 + lineIndex * 64));
+  if (!event.preview) {
+    ctx.strokeStyle = "#a9b99b55";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(78, 560); ctx.lineTo(562, 560); ctx.stroke();
+    drawPosterSummary(ctx, details, accent, 566, logicalW, 780, false);
+  } else {
+    ctx.textAlign = "left";
+    ctx.font = "700 25px Barlow, sans-serif";
+    ctx.fillStyle = accent;
+    ctx.fillText("DATE TO BE ANNOUNCED", 78, 752);
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = mobile ? 1 : 4;
@@ -482,21 +557,30 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
         const h = fit < 1 ? logicalH : logicalH / fit;
         ctx.drawImage(image, (logicalW - w) / 2, (logicalH - h) / 2, w, h);
       } else {
-        // Title section across the top; the unconfirmed fee/date/contact band is replaced by a pending notice.
-        const h = Math.min(logicalH * .7, logicalW / imageAspect / stretch);
+        // Title section across the top; replace the unconfirmed lower band with confirmed event details or a pending notice.
+        const h = Math.min(logicalH * .66, logicalW / imageAspect / stretch);
         const w = h * imageAspect * stretch;
         ctx.drawImage(image, (logicalW - w) / 2, 0, w, h);
-        const textTop = h + (logicalH - h) * .3;
-        ctx.textAlign = "center";
-        ctx.fillStyle = accent;
-        ctx.font = "700 26px Barlow, sans-serif";
-        ctx.fillText("EVENT DETAILS", 320, textTop);
-        ctx.fillStyle = "#f2f0e6";
-        ctx.font = "44px Anton, Impact, sans-serif";
-        ctx.fillText("TO BE ANNOUNCED", 320, textTop + 56);
-        ctx.fillStyle = "#a9b99b";
-        ctx.font = "500 22px Barlow, sans-serif";
-        ctx.fillText("Fees, dates and registration pending", 320, textTop + 98);
+        ctx.fillStyle = "#111b18";
+        ctx.fillRect(0, h, logicalW, logicalH - h);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(28, h + 2); ctx.lineTo(logicalW - 28, h + 2); ctx.stroke();
+        if (!event.preview) {
+          drawPosterSummary(ctx, details, accent, h + 12, logicalW, logicalH, true);
+        } else {
+          const textTop = h + (logicalH - h) * .32;
+          ctx.textAlign = "center";
+          ctx.fillStyle = accent;
+          ctx.font = "700 26px Barlow, sans-serif";
+          ctx.fillText("EVENT DETAILS", 320, textTop);
+          ctx.fillStyle = "#f2f0e6";
+          ctx.font = "44px Anton, Impact, sans-serif";
+          ctx.fillText("TO BE ANNOUNCED", 320, textTop + 56);
+          ctx.fillStyle = "#a9b99b";
+          ctx.font = "500 22px Barlow, sans-serif";
+          ctx.fillText("Fees, dates and registration pending", 320, textTop + 98);
+        }
       }
       texture.needsUpdate = true;
     };
@@ -719,19 +803,26 @@ function scheduleBoardTexture(mobile = false) {
   ctx.fillStyle = "#bbd57d"; ctx.font = "600 24px Barlow, Arial, sans-serif";
   ctx.fillText("ENVI 9  /  ARKHAM EVENT WING", 360, 160);
   ctx.textAlign = "left";
+  const rowStep = Math.min(78, Math.floor(580 / Math.max(1, galleryEvents.length)));
   galleryEvents.forEach((event, index) => {
-    const y = 232 + index * 81;
+    const y = 224 + index * rowStep;
     ctx.fillStyle = index === 0 ? "#d9a065" : index % 2 ? "#c8dca0" : "#ece4cb";
-    ctx.font = "27px Anton, Impact, sans-serif";
+    ctx.font = "25px Anton, Impact, sans-serif";
     ctx.fillText(String(index + 1).padStart(2, "0"), 72, y);
-    ctx.font = "600 27px Barlow, Arial, sans-serif";
-    ctx.fillText(event.title.toUpperCase(), 140, y);
+    ctx.font = "600 24px Barlow, Arial, sans-serif";
+    ctx.fillText(event.title.toUpperCase(), 128, y, 310);
+    const meta = known(event.venue) ?? (event.preview ? "TBA" : event.kind);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#aeb8a2";
+    ctx.font = "600 18px Barlow, Arial, sans-serif";
+    ctx.fillText(meta.toUpperCase(), 648, y, 195);
+    ctx.textAlign = "left";
     ctx.strokeStyle = "#78846d78"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(72, y + 21); ctx.lineTo(648, y + 21); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(72, y + Math.round(rowStep * .28)); ctx.lineTo(648, y + Math.round(rowStep * .28)); ctx.stroke();
   });
   ctx.fillStyle = "#c7bda4"; ctx.textAlign = "center";
-  ctx.font = "600 21px Barlow, Arial, sans-serif";
-  ctx.fillText("DAY & TIME TO BE ANNOUNCED", 360, 835);
+  ctx.font = "600 20px Barlow, Arial, sans-serif";
+  ctx.fillText("CLICK ANY WALL POSTER FOR FULL DETAILS", 360, 838);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = mobile ? 1 : 4;
@@ -1250,10 +1341,10 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   scene.add(sign);
 
   // The walk-through hall uses open, pointed stone arches so the far hall stays visible.
-  box(0, .06, -58, 18, .12, 72, tiles);
-  box(0, 11.2, -64, 18.2, .45, 60, corridorStone);
-  box(0, 5.5, -94, 18.2, 11, .6, corridorStone);
-  box(0, 4.45, -93.5, 8.8, 8.9, .22, iron);
+  box(0, .06, -62, 18, .12, 80, tiles);
+  box(0, 11.2, -68, 18.2, .45, 68, corridorStone);
+  box(0, 5.5, -102, 18.2, 11, .6, corridorStone);
+  box(0, 4.45, -101.5, 8.8, 8.9, .22, iron);
   // One aged surface runs behind every file on each side of the hall, opened for the wing doorways.
   // UVs are computed from world z and y, so the stone pattern stays continuous across the cut pieces.
   const hallPanel = (side: number, zA: number, zB: number, y0: number, y1: number) => {
@@ -1264,7 +1355,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     for (let i = 0; i < uv.count; i++) {
       // rotation.y = -side·π/2: local +x points to -z on the west wall (side -1) and +z on the east wall.
       const worldZ = zc + (side === -1 ? -1 : 1) * position.getX(i);
-      uv.setXY(i, side === -1 ? (-36.5 - worldZ) / 56 : (worldZ + 92.5) / 56, (yc + position.getY(i) - .025) / 9.15);
+      uv.setXY(i, side === -1 ? (-36.5 - worldZ) / 64 : (worldZ + 100.5) / 64, (yc + position.getY(i) - .025) / 9.15);
     }
     geometries.push(geometry);
     const panel = new THREE.Mesh(geometry, hallStone);
@@ -1280,13 +1371,13 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
       hallPanel(side, near, far, HALL_DOOR.height, 9.175);
       cursor = far;
     }
-    hallPanel(side, cursor, -92.5, .025, 9.175);
+    hallPanel(side, cursor, -100.5, .025, 9.175);
   }
-  wallDamage(-8.4, 6.25, -93.02, .82);
-  wallDamage(8.4, 4.9, -93.02, .72);
+  wallDamage(-8.4, 6.25, -101.02, .82);
+  wallDamage(8.4, 4.9, -101.02, .72);
   sideVinePatch(-1, 11.1, -49, .82);
   sideVinePatch(1, 11.1, -73, .76);
-  for (let z = -37; z >= -85; z -= 8) {
+  for (let z = -37; z >= -93; z -= 8) {
     // The bays at the wing doorways stay open: no back wall or wainscot there.
     const doorBay = z - 4 === DOOR_SOUTH_Z || z - 4 === DOOR_NORTH_Z;
     for (const side of [-1, 1]) {
@@ -1328,8 +1419,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   // The first open bays are visible from the mobile hall camera and carry the character paintings.
   mountMural("joker", -8.34, 4.35, -49, 5.9, 4.43, Math.PI / 2);
   mountMural("harley", 8.34, 4.35, -49, 5.9, 4.43, -Math.PI / 2);
-  mountMural("drip", -6.15, 5.05, -93.07, 3.3, 4.1, 0);
-  archiveFrame(8.31, 4.55, -81, archiveWidth, archiveHeight, archiveMap, 1);
+  mountMural("drip", -6.15, 5.05, -101.07, 3.3, 4.1, 0);
+  archiveFrame(8.31, 4.55, -97, archiveWidth, archiveHeight, archiveMap, 1);
   droppedMask(0, -3.15, -53, -.45, 2.25, 2.45);
   const stainMaterial = new THREE.MeshBasicMaterial({ map: stainMap, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   materials.push(stainMaterial);
@@ -1373,7 +1464,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     }
   }
   // Brass floor inlays and a pair of old institutional benches.
-  for (const x of [-2.1, 2.1]) box(x, .14, -64, .045, .025, 57, brass);
+  for (const x of [-2.1, 2.1]) box(x, .14, -68, .045, .025, 65, brass);
   for (const side of [-1, 1]) {
     box(side * 6.3, .95, -39, 1.3, .16, 3.4, panelling);
     box(side * 6.8, 1.65, -39, .14, 1.4, 3.4, panelling);
@@ -1382,7 +1473,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   galleryEvents.forEach((event, index) => {
     const ahead = index === 0;
     const side = index % 2 === 1 ? -1 : 1;
-    const z = ahead ? -92.87 : -57 - Math.floor((index - 1) / 2) * 8;
+    const depth = Math.floor((index - 1) / 2);
+    const z = ahead ? -100.87 : -57 - depth * 8 - (depth >= 4 ? 8 : 0);
     const frame = new THREE.Group();
     frame.position.set(ahead ? 0 : side * 8.36, ahead ? 4.65 : 4, z);
     frame.rotation.y = ahead ? 0 : side === -1 ? Math.PI / 2 : -Math.PI / 2;
@@ -1419,16 +1511,15 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
       frame.add(plaque);
     }
   });
-  // A physical wall frame previews the programme; the accessible full schedule stays below.
+  // A physical wall frame previews the programme beside the main event; the accessible full schedule stays below.
   const scheduleTexture = scheduleBoardTexture(mobile);
   posterTextures.push(scheduleTexture);
   const scheduleFrame = new THREE.Group();
-  scheduleFrame.position.set(-8.35, 4.35, -81);
-  scheduleFrame.rotation.y = Math.PI / 2;
+  scheduleFrame.position.set(6.3, 4.5, -100.92);
   scene.add(scheduleFrame);
-  box(0, 0, -.12, 4.7, 5.9, .18, iron, scheduleFrame);
-  box(0, 0, -.015, 4.47, 5.67, .08, clockRim, scheduleFrame);
-  const scheduleGeometry = new THREE.PlaneGeometry(4.24, 5.44);
+  box(0, 0, -.12, 3.85, 4.85, .18, iron, scheduleFrame);
+  box(0, 0, -.015, 3.65, 4.65, .08, clockRim, scheduleFrame);
+  const scheduleGeometry = new THREE.PlaneGeometry(3.46, 4.44);
   const scheduleMaterial = new THREE.MeshBasicMaterial({ map: scheduleTexture, side: THREE.DoubleSide, toneMapped: false });
   geometries.push(scheduleGeometry); materials.push(scheduleMaterial);
   const scheduleBoard = new THREE.Mesh(scheduleGeometry, scheduleMaterial);
@@ -1532,7 +1623,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       const side = index % 2 === 1 ? -1 : 1;
       const depth = Math.floor((index - 1) / 2);
       const x = -side * (narrowLayout.matches ? 3.1 : .7);
-      return { x, z: -55.5 - depth * 8, yaw: -side * Math.atan2(8.36 + Math.abs(x), 1.5) };
+      return { x, z: -55.5 - depth * 8 - (depth >= 4 ? 8 : 0), yaw: -side * Math.atan2(8.36 + Math.abs(x), 1.5) };
     };
     const viewMotion = posterPose(gallery.current.hallPoster || 1);
     const state = { progress: 0, hallProgress: 0, hallScroll: 0 };
@@ -1543,7 +1634,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
     const wallWalkEnd = .84;
     const galleryPose = () => {
       const view = gallery.current.hallView;
-      if (view === "ahead") return { x: 0, z: -43 - state.hallProgress * 40, yaw: 0 };
+      if (view === "ahead") return { x: 0, z: -43 - state.hallProgress * 46, yaw: 0 };
       const route = wallRoute(view);
       return posterPose(route[Math.min(route.length - 1, Math.floor(state.hallProgress / (wallWalkEnd / route.length)))]);
     };

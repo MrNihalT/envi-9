@@ -42,6 +42,8 @@
         "eligibility": { "type": "string" },
         "participation": { "type": "string", "description": "\"Individual\", \"Team\", or both." },
         "teamSize": { "type": "string" },
+        "maxParticipants": { "type": "string" },
+        "prizePool": { "type": "string" },
         "registrationDeadline": { "type": "string" },
         "registrationUrl": { "type": "string", "description": "Only set once registrations are open. Registration actions stay hidden while preview is true." },
         "organizer": { "type": "string" },

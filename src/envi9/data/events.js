@@ -6,7 +6,7 @@
 import data from "./events.json";
 
 const CATEGORIES = ["Build", "Battle", "Create", "Explore"];
-const OPTIONAL_TEXT = ["eligibility", "participation", "teamSize", "registrationDeadline", "registrationUrl", "organizer", "contact"];
+const OPTIONAL_TEXT = ["eligibility", "participation", "teamSize", "maxParticipants", "prizePool", "registrationDeadline", "registrationUrl", "organizer", "contact"];
 
 /** @param {Record<string, unknown>} raw @param {number} index */
 function clean(raw, index) {

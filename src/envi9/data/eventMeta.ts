@@ -40,6 +40,8 @@ export type EventDetails = Envi9Event & Partial<{
   eligibility: string;
   participation: string;
   teamSize: string;
+  maxParticipants: string;
+  prizePool: string;
   registrationDeadline: string;
   organizer: string;
   contact: string;

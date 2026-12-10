@@ -10,12 +10,12 @@ async function openFestival(page: Page, path = "/") {
 
 test("Browse events and the mobile Events link open the event directory", async ({ page }) => {
   await openFestival(page);
-  const eventFiles = page.getByRole("region", { name: "All eight events." });
+  const eventFiles = page.getByRole("region", { name: "All ten events." });
 
-  await page.getByRole("link", { name: /browse all eight event files/i }).tap();
+  await page.getByRole("link", { name: /browse all ten event files/i }).tap();
   await expect(page).toHaveURL(/#event-files$/);
   await expect(eventFiles.getByRole("heading")).toBeInViewport();
-  await expect(eventFiles.getByRole("button", { name: /open the .* event file/i })).toHaveCount(8);
+  await expect(eventFiles.getByRole("button", { name: /open the .* event file/i })).toHaveCount(10);
 
   await eventFiles.getByRole("button", { name: /open the Hackathon event file/i }).tap();
   const dialog = page.getByRole("dialog", { name: "Hackathon" });

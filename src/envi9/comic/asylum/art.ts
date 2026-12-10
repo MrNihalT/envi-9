@@ -10,6 +10,8 @@ export const eventArt: Record<string, Art> = {
   debate: { src: "/cardImages/twoface.avif", pos: "80% 30%" },
   "ui-ux": { src: "/cardImages/scarecrow.webp", pos: "50% 42%" },
   quiz: { src: "/cardImages/constantine-web.webp", pos: "50% 34%" },
+  "efootball-tournament": { src: "/cardImages/quinn.jpg", pos: "50% 24%" },
+  "ctf-last-laugh": { src: "/joker-cinema.webp", pos: "60% 26%" },
 };
 
 /**
