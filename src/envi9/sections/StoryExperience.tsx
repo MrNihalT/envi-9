@@ -9,10 +9,12 @@ import { events } from "../data/events";
 import { EventQRModal } from "../components/EventQRModal";
 import type { Envi9Event } from "../data/types";
 import { WINGS, type WingId } from "../scene/wings";
+import { createHallRoute } from "../scene/hallTour";
 
 gsap.registerPlugin(ScrollTrigger);
 const AsylumScene = lazy(() => import("../components/AsylumScene").then(module => ({ default: module.AsylumScene })));
 const galleryEvents = events as Envi9Event[];
+const hallRoute = createHallRoute(galleryEvents.length);
 type HallView = "left" | "ahead" | "right";
 
 export function StoryExperience() {
@@ -26,7 +28,7 @@ export function StoryExperience() {
   const sound = useStorySound();
   const hallView: HallView = hallPoster === 0 ? "ahead" : hallPoster % 2 ? "left" : "right";
   const currentEvent = galleryEvents[hallPoster];
-  const hallStop = hallPoster === 0 ? galleryEvents.length - 1 : hallPoster - 1;
+  const hallStop = hallRoute.indexOf(hallPoster);
 
   function goToPoster(stop: number) {
     const hall = root.current?.querySelector<HTMLElement>("#hall");
@@ -34,7 +36,7 @@ export function StoryExperience() {
     const next = Math.max(0, Math.min(galleryEvents.length - 1, stop));
     const distance = Math.max(0, hall.offsetHeight - window.innerHeight);
     if (distance === 0 || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setHallPoster(next === galleryEvents.length - 1 ? 0 : next + 1);
+      setHallPoster(hallRoute[next]);
       setWing("hall");
       return;
     }
@@ -101,8 +103,9 @@ export function StoryExperience() {
                 <button type="button" className="hall-tour-arrow" onClick={() => goToPoster(hallStop + 1)} disabled={hallStop === galleryEvents.length - 1 && wing === "hall"} aria-label="Next poster"><ArrowRight size={23} strokeWidth={2.2}/></button>
               </div>
               <div className="hall-nav-secondary">
-                <span>Scroll to walk · Tap poster for details</span>
-                <label className="hall-room-select-label"><span className="sr-only">Choose a room</span><select value={wing} onChange={event => setWing(event.target.value as WingId)} aria-label="Choose a room">{WINGS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+                <div className="hall-room-buttons" role="group" aria-label="Choose a room">
+                  {WINGS.map(item => <button key={item.id} type="button" aria-pressed={wing === item.id} onClick={() => setWing(item.id)}>{item.id === "hall" ? "Event hall" : item.id === "archive" ? "Archive room" : "Sponsors room"}</button>)}
+                </div>
                 <a className="hall-directory-link" href="#event-files" aria-label="Browse all events"><LayoutGrid aria-hidden="true" size={17}/>Events</a>
               </div>
             </nav>

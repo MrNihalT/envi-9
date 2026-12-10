@@ -11,6 +11,7 @@ import type { Envi9Event } from "../data/types";
 import { displayPoster, known, posterDetailsConfirmed } from "../data/eventMeta";
 import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
 import { DOOR_NORTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
+import { createHallRoute } from "../scene/hallTour";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -1483,7 +1484,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPost
       const x = -side * (narrowLayout.matches ? 3.1 : .7);
       return { x, z: -55.5 - depth * 8 - (depth >= 4 ? 8 : 0), yaw: -side * Math.atan2(8.36 + Math.abs(x), 1.5) };
     };
-    const hallRoute = [...galleryEvents.keys()].slice(1).concat(0);
+    const hallRoute = createHallRoute(galleryEvents.length);
     const viewMotion = posterPose(hallRoute[0]);
     const state = { progress: 0, hallProgress: 0, hallScroll: 0 };
     let lastScrollAt = 0;
