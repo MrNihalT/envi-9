@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useLenis } from "lenis/react";
+
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -9,43 +9,36 @@ import { events } from "../data/events";
 import { EventQRModal } from "../components/EventQRModal";
 import type { Envi9Event } from "../data/types";
 import { WINGS, type WingId } from "../scene/wings";
-import { createHallRoute } from "../scene/hallTour";
+import { createHallRoute, turnHallView, type HallView } from "../scene/hallTour";
 
 gsap.registerPlugin(ScrollTrigger);
 const AsylumScene = lazy(() => import("../components/AsylumScene").then(module => ({ default: module.AsylumScene })));
 const galleryEvents = events as Envi9Event[];
-const hallRoute = createHallRoute(galleryEvents.length);
-type HallView = "left" | "ahead" | "right";
+
 
 export function StoryExperience() {
   const root = useRef<HTMLDivElement>(null);
-  const lenis = useLenis();
+  const [hallView, setHallView] = useState<HallView>("left");
   const [hallPoster, setHallPoster] = useState(1);
   const [selectedEvent, selectEvent] = useState<Envi9Event | null>(null);
   const [showHallGuide, setShowHallGuide] = useState(true);
   const [wing, setWing] = useState<WingId>("hall");
   const wingInfo = WINGS.find(item => item.id === wing)!;
   const sound = useStorySound();
-  const hallView: HallView = hallPoster === 0 ? "ahead" : hallPoster % 2 ? "left" : "right";
+  const hallRoute = createHallRoute(galleryEvents.length, hallView);
   const currentEvent = galleryEvents[hallPoster];
   const hallStop = hallRoute.indexOf(hallPoster);
 
-  function goToPoster(stop: number) {
+  function turnView(direction: -1 | 1) {
+    const nextView = turnHallView(hallView, direction);
+    const nextRoute = createHallRoute(galleryEvents.length, nextView);
     const hall = root.current?.querySelector<HTMLElement>("#hall");
-    if (!hall) return;
-    const next = Math.max(0, Math.min(galleryEvents.length - 1, stop));
-    const distance = Math.max(0, hall.offsetHeight - window.innerHeight);
-    if (distance === 0 || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setHallPoster(hallRoute[next]);
-      setWing("hall");
-      return;
-    }
-    const top = hall.getBoundingClientRect().top + window.scrollY + distance * next / (galleryEvents.length - 1);
+    const distance = hall ? Math.max(1, hall.offsetHeight - window.innerHeight) : 1;
+    const progress = hall ? Math.max(0, Math.min(1, -hall.getBoundingClientRect().top / distance)) : 0;
+    setHallView(nextView);
+    setHallPoster(nextRoute[Math.round(progress * (nextRoute.length - 1))] ?? 0);
     setWing("hall");
-    if (lenis) lenis.scrollTo(top, { duration: .7 });
-    else window.scrollTo({ top, behavior: "smooth" });
   }
-
   useEffect(() => {
     const hall = root.current?.querySelector<HTMLElement>("#hall");
     if (!hall) return;
@@ -86,7 +79,7 @@ export function StoryExperience() {
           <div className="wrap hall-gallery-frame">
             <div className="hall-topbar">
               <span>03 / THE EVENT WING</span>
-              <p className="hall-touch-hint" hidden={!showHallGuide}>Scroll to tour the posters. Tap one for details.</p>
+              <p className="hall-touch-hint" hidden={!showHallGuide}>Arrows to turn. Scroll to walk.</p>
               <div className="hall-topbar-actions">
                 <a className="hall-schedule-link" href="#schedule" aria-label="Schedule" title="Schedule"><CalendarDays aria-hidden="true" size={18}/></a>
                 <button type="button" className="sound-toggle hall-sound-toggle" onClick={sound.toggle} aria-pressed={sound.active} aria-label={!sound.enabled ? "Turn site sound on" : sound.active ? "Turn site sound off" : "Tap to start site sound"}>{sound.active ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button>
@@ -95,12 +88,12 @@ export function StoryExperience() {
             <div className="hall-poster-fallback" aria-live="polite"><span>ENVI 9 / EVENT FILE</span><strong>{currentEvent.title}</strong><small>{String(hallStop + 1).padStart(2, "0")} of {galleryEvents.length}</small><button type="button" onClick={() => selectEvent(currentEvent)}>Open event details</button></div>
             <nav className="hall-navigation" aria-label="Event wing navigation">
               <div className="hall-tour-controls">
-                <button type="button" className="hall-tour-arrow" onClick={() => goToPoster(hallStop - 1)} disabled={hallStop === 0 && wing === "hall"} aria-label="Previous poster"><ArrowLeft size={23} strokeWidth={2.2}/></button>
+                <button type="button" className="hall-tour-arrow" onClick={() => turnView(-1)} disabled={hallView === "left" && wing === "hall"} aria-label={hallView === "right" ? "Face front" : "Face left wall"}><ArrowLeft size={23} strokeWidth={2.2}/></button>
                 {wing === "hall" ? <button type="button" className="hall-current-event" onClick={() => selectEvent(currentEvent)} aria-label={`View ${currentEvent.title} event details`}>
-                  <span className="hall-stop-count">{String(hallStop + 1).padStart(2, "0")} / {String(galleryEvents.length).padStart(2, "0")}</span>
+                  <span className="hall-stop-count">{hallView === "ahead" ? "FRONT" : `${hallView.toUpperCase()} · ${Math.max(0, hallStop) + 1}/${hallRoute.length}`}</span>
                   <strong aria-live="polite">{currentEvent.title}</strong><ArrowUpRight size={16} strokeWidth={2.2} aria-hidden="true"/>
                 </button> : <button type="button" className="hall-current-event" onClick={() => setWing("hall")}><strong>{wingInfo.label}</strong><span className="hall-room-return">Return to hall</span></button>}
-                <button type="button" className="hall-tour-arrow" onClick={() => goToPoster(hallStop + 1)} disabled={hallStop === galleryEvents.length - 1 && wing === "hall"} aria-label="Next poster"><ArrowRight size={23} strokeWidth={2.2}/></button>
+                <button type="button" className="hall-tour-arrow" onClick={() => turnView(1)} disabled={hallView === "right" && wing === "hall"} aria-label={hallView === "left" ? "Face front" : "Face right wall"}><ArrowRight size={23} strokeWidth={2.2}/></button>
               </div>
               <div className="hall-nav-secondary">
                 <div className="hall-room-buttons" role="group" aria-label="Choose a room">

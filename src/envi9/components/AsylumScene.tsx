@@ -1484,37 +1484,29 @@ export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPost
       const x = -side * (narrowLayout.matches ? 3.1 : .7);
       return { x, z: -55.5 - depth * 8 - (depth >= 4 ? 8 : 0), yaw: -side * Math.atan2(8.36 + Math.abs(x), 1.5) };
     };
-    const hallRoute = createHallRoute(galleryEvents.length);
-    const viewMotion = posterPose(hallRoute[0]);
+    const routes = { left: createHallRoute(galleryEvents.length, "left"), right: createHallRoute(galleryEvents.length, "right"), ahead: [0] };
+    const viewMotion = posterPose(routes[gallery.current.hallView][0]);
     const state = { progress: 0, hallProgress: 0, hallScroll: 0 };
     let lastScrollAt = 0;
     let hasCameraPose = false;
     const previousCamera = new THREE.Vector3();
     const galleryPose = () => {
-      const position = state.hallProgress * (hallRoute.length - 1);
-      const before = Math.min(hallRoute.length - 1, Math.floor(position));
-      const after = Math.min(hallRoute.length - 1, before + 1);
-      const from = posterPose(hallRoute[before]);
-      const to = posterPose(hallRoute[after]);
-      // Briefly settle on each frame, then accelerate and brake without a hard stop.
+      const view = gallery.current.hallView;
+      // Facing front walks straight toward Hackathon; it never turns to a side automatically.
+      if (view === "ahead") return { x: 0, z: THREE.MathUtils.lerp(-55.5, -89.5, state.hallProgress), yaw: 0 };
+      const route = routes[view];
+      const position = state.hallProgress * (route.length - 1);
+      const before = Math.min(route.length - 1, Math.floor(position));
+      const after = Math.min(route.length - 1, before + 1);
+      const from = posterPose(route[before]);
+      const to = posterPose(route[after]);
       const t = THREE.MathUtils.smootherstep(position - before, .08, .92);
-      if (from.yaw * to.yaw < 0) {
-        // Cross walls in three calm phases: face the aisle, travel, then face the next frame.
-        // Turning and travelling simultaneously used to produce a diagonal camera sweep.
-        const turnOut = THREE.MathUtils.smootherstep(t, 0, .28);
-        const travel = THREE.MathUtils.smootherstep(t, .2, .8);
-        const turnIn = THREE.MathUtils.smootherstep(t, .72, 1);
-        return {
-          x: THREE.MathUtils.lerp(from.x, to.x, travel),
-          z: THREE.MathUtils.lerp(from.z, to.z, travel),
-          yaw: from.yaw * (1 - turnOut) + to.yaw * turnIn,
-        };
-      }
       return { x: THREE.MathUtils.lerp(from.x, to.x, t), z: THREE.MathUtils.lerp(from.z, to.z, t), yaw: THREE.MathUtils.lerp(from.yaw, to.yaw, t) };
     };
     let reportedPoster = gallery.current.hallPoster;
     const reportPoster = () => {
-      const index = hallRoute[Math.min(hallRoute.length - 1, Math.round(state.hallProgress * (hallRoute.length - 1)))];
+      const route = routes[gallery.current.hallView];
+      const index = route[Math.min(route.length - 1, Math.round(state.hallProgress * (route.length - 1)))];
       if (index !== reportedPoster) { reportedPoster = index; gallery.current.onPosterChange(index); }
     };
     const raycaster = new THREE.Raycaster();
