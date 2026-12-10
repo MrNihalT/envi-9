@@ -37,10 +37,17 @@ const mobileStops: Stop[] = [
   ...stops.slice(3),
 ];
 
+function scenePixelRatio(mobile: boolean, width: number, height: number) {
+  if (!mobile) return Math.min(window.devicePixelRatio || 1, 1.5);
+  // Keep phone scenes crisp while bounding the GPU buffer on tall phones and small tablets.
+  const pixelBudget = 1_500_000;
+  return Math.max(1.2, Math.min(1.6, Math.sqrt(pixelBudget / Math.max(1, width * height))));
+}
+
 function jokerMuralTexture(manager: THREE.LoadingManager, mobile = false) {
   const canvas = document.createElement("canvas");
-  canvas.width = mobile ? 320 : 640;
-  canvas.height = mobile ? 240 : 480;
+  canvas.width = mobile ? 480 : 640;
+  canvas.height = mobile ? 360 : 480;
   const context = canvas.getContext("2d")!;
   const texture = new THREE.CanvasTexture(canvas);
   new THREE.ImageLoader(manager).load(jokerArtwork, image => {
@@ -70,7 +77,7 @@ function jokerMuralTexture(manager: THREE.LoadingManager, mobile = false) {
 
 function stoneTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  const scale = mobile ? .5 : 1;
+  const scale = 1;
   canvas.width = canvas.height = 256 * scale;
   const ctx = canvas.getContext("2d")!;
   if (scale !== 1) ctx.scale(scale, scale);
@@ -117,13 +124,13 @@ function stoneTexture(mobile = false) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(3, 2);
-  texture.anisotropy = mobile ? 1 : 4;
+  texture.anisotropy = mobile ? 2 : 4;
   return texture;
 }
 
 function roofTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  const scale = mobile ? .5 : 1;
+  const scale = 1;
   canvas.width = canvas.height = 256 * scale;
   const ctx = canvas.getContext("2d")!;
   if (scale !== 1) ctx.scale(scale, scale);
@@ -142,7 +149,7 @@ function roofTexture(mobile = false) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(3, 3);
-  texture.anisotropy = mobile ? 1 : 4;
+  texture.anisotropy = mobile ? 2 : 4;
   return texture;
 }
 
@@ -156,7 +163,7 @@ const GATE_SIGN = { width: 14, height: 5.8, top: 12.1 };
  */
 function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Curve<THREE.Vector3>, manager: THREE.LoadingManager, mobile = false) {
   const canvas = document.createElement("canvas");
-  const scale = mobile ? .5 : 1;
+  const scale = mobile ? .75 : 1;
   const logicalW = 2048;
   const logicalH = 848;
   canvas.width = logicalW * scale;
@@ -203,7 +210,7 @@ function gateLetteringTexture(upper: THREE.Curve<THREE.Vector3>, lower: THREE.Cu
   const fontFamily = `Cinzel, Georgia, serif`;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = mobile ? 1 : 4;
+  texture.anisotropy = mobile ? 2 : 4;
 
   /** Seeded PRNG (mulberry32), so the decay pattern is identical on every visit. */
   const seeded = (seed: number) => () => {
@@ -386,7 +393,7 @@ function clockDialTexture(mobile = false) {
 
 function posterTexture(event: Envi9Event, index: number, planeAspect: number, mobile = false) {
   const canvas = document.createElement("canvas");
-  const scale = mobile ? .7 : 1;
+  const scale = 1;
   const logicalW = 640;
   const logicalH = 840;
   canvas.width = Math.round(logicalW * scale);
@@ -408,7 +415,7 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
   ctx.fillText(event.title.toUpperCase(), logicalW / 2, 520, logicalW - 90);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = mobile ? 1 : 4;
+  texture.anisotropy = mobile ? 2 : 4;
   if (event.eventPoster) {
     const image = new Image();
     image.decoding = "async";
@@ -463,8 +470,8 @@ function mainEventPlaqueTexture() {
 /** Deterministic worn plaster: fine grain, limewash stains and hairline cracks. */
 function interiorTexture(floor = false, mobile = false) {
   const canvas = document.createElement("canvas");
-  const size = mobile ? 256 : 512;
-  const scale = mobile ? .5 : 1;
+  const size = 512;
+  const scale = 1;
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d")!;
   if (scale !== 1) ctx.scale(scale, scale);
@@ -519,7 +526,7 @@ function interiorTexture(floor = false, mobile = false) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = mobile ? 1 : 4;
+  texture.anisotropy = mobile ? 2 : 4;
   if (floor) texture.repeat.set(3, 12);
   return texture;
 }
@@ -640,7 +647,7 @@ function crackDecalTexture(mobile = false) {
 
 function scheduleBoardTexture(mobile = false) {
   const canvas = document.createElement("canvas");
-  const scale = mobile ? .67 : 1;
+  const scale = 1;
   canvas.width = Math.round(720 * scale);
   canvas.height = Math.round(900 * scale);
   const ctx = canvas.getContext("2d")!;
@@ -676,7 +683,7 @@ function scheduleBoardTexture(mobile = false) {
   ctx.fillText("CLICK ANY WALL POSTER FOR FULL DETAILS", 360, 838);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = mobile ? 1 : 4;
+  texture.anisotropy = mobile ? 2 : 4;
   return texture;
 }
 
@@ -1428,8 +1435,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       element.classList.add("asylum-world-no-webgl");
       return;
     }
-    // Phones render at native 1x CSS pixels with shadows and antialiasing off to keep scrolling smooth.
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5));
+    renderer.setPixelRatio(scenePixelRatio(mobile, element.clientWidth, element.clientHeight));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = mobile ? 1.72 : 1.42;
@@ -1644,7 +1650,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       camera.fov = narrow ? 49 : 39;
       camera.aspect = element.clientWidth / Math.max(1, element.clientHeight);
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, narrow ? 1 : 1.5));
+      renderer.setPixelRatio(scenePixelRatio(narrow, element.clientWidth, element.clientHeight));
       renderer.setSize(element.clientWidth, element.clientHeight, false);
       setCamera(state.progress);
     };

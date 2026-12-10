@@ -24,7 +24,7 @@ function toTexture(canvas: HTMLCanvasElement, color: boolean, repeat: [number, n
   if (color) texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(...repeat);
-  texture.anisotropy = mobile ? 1 : 4;
+  texture.anisotropy = mobile ? 2 : 4;
   return texture;
 }
 
@@ -37,7 +37,7 @@ export type SurfaceSet = { map: THREE.Texture; bump?: THREE.Texture; rough?: THR
  */
 export function plasterSurface(seed: number, tint = "#7f8a7c", mobile = false): SurfaceSet {
   const size = 512;
-  const scale = mobile ? .5 : 1;
+  const scale = mobile ? .75 : 1;
   const color = canvas2d(size, size, scale);
   const height = mobile ? null : canvas2d(size);
   const rough = mobile ? null : canvas2d(size);
@@ -109,7 +109,7 @@ export function plasterSurface(seed: number, tint = "#7f8a7c", mobile = false): 
 /** Wet checkered floor tiles: grout sinks in the height map, puddles are near-mirror in roughness. */
 export function wetTileSurface(seed: number, light = "#8d9384", dark = "#1d2420", mobile = false): SurfaceSet {
   const size = 512, cells = 8, cell = size / cells;
-  const scale = mobile ? .5 : 1;
+  const scale = mobile ? .75 : 1;
   const color = canvas2d(size, size, scale);
   const height = mobile ? null : canvas2d(size);
   const rough = mobile ? null : canvas2d(size);
