@@ -11,15 +11,15 @@ import type { Envi9Event } from "../data/types";
 import { displayPoster, known, posterDetailsConfirmed } from "../data/eventMeta";
 import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
 import { DOOR_NORTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
-import { createHallRoute } from "../scene/hallTour";
+import { createHallTour } from "../scene/hallTour";
 
 gsap.registerPlugin(ScrollTrigger);
 
 type Stop = { at: number; position: [number, number, number]; look: [number, number, number] };
 type HallView = "left" | "ahead" | "right";
 type AsylumSceneProps = {
-  hallView: HallView; hallPoster: number; wing: WingId;
-  onPosterChange: (index: number) => void; onPosterSelect: (event: Envi9Event) => void;
+  viewRequest: number; hallView: HallView; hallPoster: number; wing: WingId;
+  onViewChange: (view: HallView) => void; onPosterChange: (index: number) => void; onPosterSelect: (event: Envi9Event) => void;
   onWalk: (distance: number) => void; onWingChange: (wing: WingId) => void;
 };
 const galleryEvents = events as Envi9Event[];
@@ -1408,12 +1408,12 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   return { leaves, posterMeshes, scheduleBoard, setForeground, setClock, wings, dispose: () => { wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
-export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPosterSelect, onWalk, onWingChange }: AsylumSceneProps) {
+export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange }: AsylumSceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hoverCard = useRef<HTMLDivElement>(null);
-  const gallery = useRef({ hallView, hallPoster, wing, onPosterChange, onPosterSelect, onWalk, onWingChange });
-  gallery.current = { hallView, hallPoster, wing, onPosterChange, onPosterSelect, onWalk, onWingChange };
+  const gallery = useRef({ viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange });
+  gallery.current = { viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange };
   // Set inside the GSAP context; called when the wing prop changes.
   const travel = useRef<(id: WingId) => void>();
   useEffect(() => { travel.current?.(wing); }, [wing]);
@@ -1484,32 +1484,44 @@ export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPost
       const x = -side * (narrowLayout.matches ? 3.1 : .7);
       return { x, z: -55.5 - depth * 8 - (depth >= 4 ? 8 : 0), yaw: -side * Math.atan2(8.36 + Math.abs(x), 1.5) };
     };
-    const routes = { left: createHallRoute(galleryEvents.length, "left"), right: createHallRoute(galleryEvents.length, "right"), ahead: [0] };
-    const viewMotion = posterPose(routes[gallery.current.hallView][0]);
+    const hallTour = createHallTour(galleryEvents.length);
+    let reportedView: HallView = gallery.current.hallView;
+    let handledViewRequest = gallery.current.viewRequest;
+    const viewMotion = posterPose(1);
     const state = { progress: 0, hallProgress: 0, hallScroll: 0 };
     let lastScrollAt = 0;
     let hasCameraPose = false;
     const previousCamera = new THREE.Vector3();
+    const tourSample = () => {
+      if (gallery.current.viewRequest !== handledViewRequest) {
+        hallTour.turn(gallery.current.hallView, state.hallProgress);
+        reportedView = gallery.current.hallView;
+        handledViewRequest = gallery.current.viewRequest;
+      }
+      return hallTour.sample(state.hallProgress);
+    };
     const galleryPose = () => {
-      const view = gallery.current.hallView;
-      // Facing front walks straight toward Hackathon; it never turns to a side automatically.
-      if (view === "ahead") return { x: 0, z: THREE.MathUtils.lerp(-55.5, -89.5, state.hallProgress), yaw: 0 };
-      const route = routes[view];
-      const position = state.hallProgress * (route.length - 1);
-      const before = Math.min(route.length - 1, Math.floor(position));
-      const after = Math.min(route.length - 1, before + 1);
-      const from = posterPose(route[before]);
-      const to = posterPose(route[after]);
-      const t = THREE.MathUtils.smootherstep(position - before, .08, .92);
-      return { x: THREE.MathUtils.lerp(from.x, to.x, t), z: THREE.MathUtils.lerp(from.z, to.z, t), yaw: THREE.MathUtils.lerp(from.yaw, to.yaw, t) };
+      const { from, to, fraction } = tourSample();
+      const a = from.approach ? { x: 0, z: -55.5, yaw: 0 } : posterPose(from.index);
+      const b = to.approach ? { x: 0, z: -55.5, yaw: 0 } : posterPose(to.index);
+      const t = THREE.MathUtils.smootherstep(fraction, .08, .92);
+      if (a.yaw * b.yaw < 0) {
+        const turnOut = THREE.MathUtils.smootherstep(t, 0, .28);
+        const travel = THREE.MathUtils.smootherstep(t, .2, .8);
+        const turnIn = THREE.MathUtils.smootherstep(t, .72, 1);
+        return { x: THREE.MathUtils.lerp(a.x, b.x, travel), z: THREE.MathUtils.lerp(a.z, b.z, travel), yaw: a.yaw * (1 - turnOut) + b.yaw * turnIn };
+      }
+      return { x: THREE.MathUtils.lerp(a.x, b.x, t), z: THREE.MathUtils.lerp(a.z, b.z, t), yaw: THREE.MathUtils.lerp(a.yaw, b.yaw, t) };
     };
     let reportedPoster = gallery.current.hallPoster;
     const reportPoster = () => {
-      const route = routes[gallery.current.hallView];
-      const index = route[Math.min(route.length - 1, Math.round(state.hallProgress * (route.length - 1)))];
-      if (index !== reportedPoster) { reportedPoster = index; gallery.current.onPosterChange(index); }
-    };
-    const raycaster = new THREE.Raycaster();
+      const { current } = tourSample();
+      if (current.view !== reportedView) {
+        reportedView = current.view;
+        gallery.current.onViewChange(current.view);
+      }
+      if (current.index !== reportedPoster) { reportedPoster = current.index; gallery.current.onPosterChange(current.index); }
+    };    const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
     /* Wing tours. The camera follows a centripetal Catmull-Rom path through the doorways: out of the

@@ -100,8 +100,8 @@
   .hall-gallery-frame { top:auto; height:auto; min-height:55svh; max-height:none; }
 }
 
-/* All room destinations stay visible beside the event directory. */
-.hall-nav-secondary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; }
+/* Three equally sized room destinations share the full navigation width. */
+.hall-nav-secondary { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
 .hall-room-buttons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; min-width:0; }
 .hall-room-buttons button {
   min-width:0;
@@ -122,9 +122,9 @@
 }
 .hall-room-buttons button:hover { border-color:#d8eaba; }
 .hall-room-buttons button:focus-visible { outline:2px solid #f0dcaa; outline-offset:2px; }
-.hall-nav-secondary .hall-directory-link { min-height:44px; box-sizing:border-box; }
+
 @media (max-width:380px) {
   .hall-room-buttons { gap:4px; }
   .hall-room-buttons button { padding-inline:.2rem; font-size:.69rem; }
-  .hall-nav-secondary .hall-directory-link { padding-inline:.4rem; font-size:.69rem; }
+
 }

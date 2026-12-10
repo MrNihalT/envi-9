@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, LayoutGrid, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Volume2, VolumeX } from "lucide-react";
 import { useStorySound } from "../components/StorySound";
 import { events } from "../data/events";
 import { EventQRModal } from "../components/EventQRModal";
@@ -19,6 +19,7 @@ const galleryEvents = events as Envi9Event[];
 export function StoryExperience() {
   const root = useRef<HTMLDivElement>(null);
   const [hallView, setHallView] = useState<HallView>("left");
+  const [viewRequest, setViewRequest] = useState(0);
   const [hallPoster, setHallPoster] = useState(1);
   const [selectedEvent, selectEvent] = useState<Envi9Event | null>(null);
   const [showHallGuide, setShowHallGuide] = useState(true);
@@ -31,12 +32,9 @@ export function StoryExperience() {
 
   function turnView(direction: -1 | 1) {
     const nextView = turnHallView(hallView, direction);
-    const nextRoute = createHallRoute(galleryEvents.length, nextView);
-    const hall = root.current?.querySelector<HTMLElement>("#hall");
-    const distance = hall ? Math.max(1, hall.offsetHeight - window.innerHeight) : 1;
-    const progress = hall ? Math.max(0, Math.min(1, -hall.getBoundingClientRect().top / distance)) : 0;
     setHallView(nextView);
-    setHallPoster(nextRoute[Math.round(progress * (nextRoute.length - 1))] ?? 0);
+    setViewRequest(value => value + 1);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) setHallPoster(createHallRoute(galleryEvents.length, nextView)[0] ?? 0);
     setWing("hall");
   }
   useEffect(() => {
@@ -64,7 +62,7 @@ export function StoryExperience() {
 
   return <div className="arkham-story" ref={root}>
     <div className="asylum-journey">
-      <div className="asylum-stage"><Suspense fallback={<div className="asylum-world asylum-world-fallback" aria-hidden="true"/>}><AsylumScene hallView={hallView} hallPoster={hallPoster} onPosterChange={setHallPoster} onPosterSelect={selectEvent} onWalk={sound.walk} wing={wing} onWingChange={setWing}/></Suspense></div>
+      <div className="asylum-stage"><Suspense fallback={<div className="asylum-world asylum-world-fallback" aria-hidden="true"/>}><AsylumScene viewRequest={viewRequest} hallView={hallView} hallPoster={hallPoster} onViewChange={setHallView} onPosterChange={setHallPoster} onPosterSelect={selectEvent} onWalk={sound.walk} wing={wing} onWingChange={setWing}/></Suspense></div>
       <div className="asylum-steps">
         <section className="asylum-step asylum-step-arrival" aria-labelledby="arkham-title">
           <div className="wrap asylum-step-frame">
@@ -99,7 +97,6 @@ export function StoryExperience() {
                 <div className="hall-room-buttons" role="group" aria-label="Choose a room">
                   {WINGS.map(item => <button key={item.id} type="button" aria-pressed={wing === item.id} onClick={() => setWing(item.id)}>{item.id === "hall" ? "Event hall" : item.id === "archive" ? "Archive room" : "Sponsors room"}</button>)}
                 </div>
-                <a className="hall-directory-link" href="#event-files" aria-label="Browse all events"><LayoutGrid aria-hidden="true" size={17}/>Events</a>
               </div>
             </nav>
           </div>
