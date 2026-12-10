@@ -1496,7 +1496,20 @@ export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPost
       const after = Math.min(hallRoute.length - 1, before + 1);
       const from = posterPose(hallRoute[before]);
       const to = posterPose(hallRoute[after]);
-      const t = THREE.MathUtils.smoothstep(position - before, 0, 1);
+      // Briefly settle on each frame, then accelerate and brake without a hard stop.
+      const t = THREE.MathUtils.smootherstep(position - before, .08, .92);
+      if (from.yaw * to.yaw < 0) {
+        // Cross walls in three calm phases: face the aisle, travel, then face the next frame.
+        // Turning and travelling simultaneously used to produce a diagonal camera sweep.
+        const turnOut = THREE.MathUtils.smootherstep(t, 0, .28);
+        const travel = THREE.MathUtils.smootherstep(t, .2, .8);
+        const turnIn = THREE.MathUtils.smootherstep(t, .72, 1);
+        return {
+          x: THREE.MathUtils.lerp(from.x, to.x, travel),
+          z: THREE.MathUtils.lerp(from.z, to.z, travel),
+          yaw: from.yaw * (1 - turnOut) + to.yaw * turnIn,
+        };
+      }
       return { x: THREE.MathUtils.lerp(from.x, to.x, t), z: THREE.MathUtils.lerp(from.z, to.z, t), yaw: THREE.MathUtils.lerp(from.yaw, to.yaw, t) };
     };
     let reportedPoster = gallery.current.hallPoster;
@@ -1698,9 +1711,11 @@ export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPost
       }
       if (state.progress >= .65 && !inWing()) {
         const pose = galleryPose();
-        const yaw = THREE.MathUtils.damp(viewMotion.yaw, pose.yaw, 6, deltaMs / 1000);
-        const x = THREE.MathUtils.damp(viewMotion.x, pose.x, 5, deltaMs / 1000);
-        const z = THREE.MathUtils.damp(viewMotion.z, pose.z, 5, deltaMs / 1000);
+        // One response rate keeps the camera's position and gaze in sync on slow frames.
+        const dt = Math.min(deltaMs, 50) / 1000;
+        const yaw = THREE.MathUtils.damp(viewMotion.yaw, pose.yaw, 7, dt);
+        const x = THREE.MathUtils.damp(viewMotion.x, pose.x, 7, dt);
+        const z = THREE.MathUtils.damp(viewMotion.z, pose.z, 7, dt);
         if (Math.abs(yaw - viewMotion.yaw) + Math.abs(x - viewMotion.x) + Math.abs(z - viewMotion.z) > .0001) {
           viewMotion.yaw = yaw;
           viewMotion.x = x;

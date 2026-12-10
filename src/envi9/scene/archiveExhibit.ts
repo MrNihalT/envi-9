@@ -33,6 +33,24 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   ctx.font = "18px Georgia";
   ctx.fillStyle = "#ccbd9b";
   ctx.fillText("PHOTOGRAPHS & FILM STILLS FROM PREVIOUS ENVI EVENTS", 65, 797);
+  // A printed film border and collection seal add detail without another texture or mesh.
+  for (const y of [225, 485]) {
+    ctx.fillStyle = "#101a15";
+    ctx.fillRect(48, y, 1440, 252);
+    ctx.fillStyle = "#b4ad88";
+    for (let x = 57; x < 1480; x += 34) {
+      ctx.fillRect(x, y + 3, 15, 5);
+      ctx.fillRect(x, y + 243, 15, 5);
+    }
+  }
+  ctx.save();
+  ctx.translate(1370, 118); ctx.rotate(-.12);
+  ctx.strokeStyle = "#d2c28d"; ctx.lineWidth = 2;
+  for (const radius of [57, 65]) { ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.textAlign = "center"; ctx.fillStyle = "#d2c28d";
+  ctx.font = "bold 23px Georgia"; ctx.fillText("ENVI", 0, -8);
+  ctx.font = "15px Georgia"; ctx.fillText("COLLECTION", 0, 16);
+  ctx.restore();
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = mobile ? 1 : 2;
@@ -95,13 +113,23 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   for (const dz of [-7.02, 7.02]) part(props, [-33.9, 5.2, -89 + dz], [.25, 7.9, .18], 0x382b20);
   for (const y of [1.3, 9.1]) part(props, [-33.9, y, -89], [.25, .18, 14.2], 0x382b20);
   part(props, [-33.3, 1.12, -89], [1.1, .18, 14.6], 0x443526);
+  // An inlaid aisle leads the eye toward the photographs, leaving the room open.
+  part(props, [-25.6, .135, -89], [15.2, .018, 3.5], 0x263b31);
+  for (const z of [-90.76, -87.24]) part(props, [-25.6, .15, z], [15.2, .012, .045], 0xa39465);
+  for (const x of [-31.5, -29.5, -27.5, -23.5, -21.5, -19.5]) {
+    part(props, [x, .16, -89], [.18, .015, .18], 0xb4a071, new THREE.Euler(0, Math.PI / 4, 0));
+  }
   // Small projector with two metal reels and a brass lens, facing the memory wall.
   part(props, [-25, 2.07, -89], [1.15, .8, .7], 0x25332d);
   part(props, [-25, 1.7, -89], [1.5, .1, .95], 0x161c18);
   part(props, [-25.7, 2.12, -89], [.3, .34, .34], 0xb5a171);
   for (const dx of [-.42, .42]) {
-    part(reels, [-24.9, 2.8, -89 + dx], [.42, .12, .42], 0xa89b7d, new THREE.Euler(0, 0, Math.PI / 2));
-    part(reels, [-24.82, 2.8, -89 + dx], [.12, .025, .12], 0x28392f, new THREE.Euler(0, 0, Math.PI / 2));
+    part(reels, [-24.9, 2.7, -89 + dx], [.32, .12, .32], 0xa89b7d, new THREE.Euler(0, 0, Math.PI / 2));
+    part(reels, [-24.82, 2.7, -89 + dx], [.065, .025, .065], 0x28392f, new THREE.Euler(0, 0, Math.PI / 2));
+    for (let hole = 0; hole < 5; hole++) {
+      const angle = hole / 5 * Math.PI * 2;
+      part(reels, [-24.825, 2.7 + Math.sin(angle) * .19, -89 + dx + Math.cos(angle) * .19], [.065, .012, .065], 0x26332d, new THREE.Euler(0, 0, Math.PI / 2));
+    }
   }
   // Two keepsake plinths with film tins, ticket stacks, and brass display edges.
   for (const z of [-93.6, -84.4]) {
@@ -111,6 +139,17 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
     part(reels, [-30.8, 1.5, z], [.46, .12, .46], 0x8f927e);
     part(reels, [-30.8, 1.57, z], [.12, .02, .12], 0x354439);
     part(props, [-30.3, 1.55, z + .3], [.35, .06, .6], 0xd2bd90, new THREE.Euler(0, .25, 0));
+  }
+  // A small trophy silhouette and a stack of film tins make the ledge a keepsake display.
+  part(props, [-32.9, 1.38, -86.3], [.55, .24, .55], 0x243129);
+  part(props, [-32.9, 1.76, -86.3], [.12, .6, .12], 0xb4a071);
+  part(reels, [-32.9, 2.12, -86.3], [.36, .4, .36], 0xc2ab70);
+  for (const dz of [-.4, .4]) {
+    part(props, [-32.9, 2.15, -86.3 + dz], [.09, .3, .09], 0xc2ab70);
+    part(props, [-32.9, 2.33, -86.3 + dz * .8], [.09, .07, .2], 0xc2ab70);
+  }
+  for (let tin = 0; tin < 3; tin++) {
+    part(reels, [-33, 1.3 + tin * .14, -91.9], [.45, .12, .45], tin % 2 ? 0x9e926e : 0x64776a);
   }
   const solid = new THREE.MeshStandardMaterial({ roughness: .72, metalness: .15 });
   const boxGeometry = new THREE.BoxGeometry(1, 1, 1);

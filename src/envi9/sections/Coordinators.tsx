@@ -89,6 +89,7 @@ export function Coordinators() {
           {contacts.map((person, index) => {
             const card = deck[index % deck.length];
             const initials = initialsOf(person.name);
+            const autograph = person.name === "Muhammed Anas O." ? "Anas" : firstNameOf(person.name);
             const titleId = `crew-${index}`;
             return (
               <li key={`${person.name}-${index}`}>
@@ -103,7 +104,7 @@ export function Coordinators() {
                         : <CrewEngraving accent={card.accent} initials={initials} />}
                     </div>
                     <span className="coordinator-side-note" aria-hidden="true">A LITTLE CHAOS. A LOT OF CARE.</span>
-                    <span className="coordinator-autograph" data-long={firstNameOf(person.name).length > 7 || undefined} aria-hidden="true">{firstNameOf(person.name)}<i>✳</i></span>
+                    <span className="coordinator-autograph" data-long={autograph.length > 7 || undefined} aria-hidden="true">{autograph}<i>✳</i></span>
                   </div>
                   <div className="coordinator-profile">
                     {person.role && <p className="coordinator-role"><span aria-hidden="true">{card.suit}</span>{person.role}</p>}

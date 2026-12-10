@@ -316,9 +316,9 @@ export function buildWings(kit: WingKit) {
     // The gap above the window: fill from 9.0 to the ceiling with plaster.
     { const top = plane(3.4, 1, plaster); top.position.set(-25, 9.5, room.z0); }
     lightShaft(v(-25, 6, room.z0 + .2), v(-25, .2, -90.5), 1.9, 3.2, moonShaft, 4);
-    // Filing banks: rows along x with a central aisle (z -91..-87) and a cross aisle at x -25.
+    // Keep storage on the perimeter. The two inner banks obscured the memory wall.
     const cabinet = unitBatch(1.3, 4.6, .9, cabinetSide, drawers);
-    for (const z of [-80.9, -84.2, -93.8, -97.1]) {
+    for (const z of [-80.9, -97.1]) {
       for (const [a, b] of [[-34.4, -27.2], [-22.8, -16]] as const) {
         for (let x = a + .65; x < b; x += 1.32) cabinet(x, 2.42, z, 0);
       }
@@ -329,13 +329,13 @@ export function buildWings(kit: WingKit) {
     for (let i = 0; i < 16; i++) folder(-27.8 + random() * 5.6, 1.64 + (i % 3) * .022, zc + (random() - .5) * 1.3, random() * 3);
     for (let i = 0; i < 14; i++) folder(-30 + random() * 11, .14, zc + (random() - .5) * 3.4, random() * 3);
     // Green-shaded pendant lamps either side of the table, clear of the aisle view.
-    for (const [x, lampZ] of [[-26.6, zc - 1.25], [-23.4, zc + 1.25]] as const) {
-      cylinder(x, 8.1, lampZ, .02, 3.8, mats.iron);
+    for (const [x, lampZ] of [[-26.6, zc - 5.8], [-26.6, zc + 5.8]] as const) {
+      cylinder(x, 8.65, lampZ, .02, 2.5, mats.iron);
       const shade = new THREE.Mesh(addGeometry(new THREE.ConeGeometry(.55, .4, 16, 1, true)), own(new THREE.MeshStandardMaterial({ color: 0x1f4a2c, roughness: .5, metalness: .3, side: THREE.DoubleSide })));
-      shade.position.set(x, 6.1, lampZ);
+      shade.position.set(x, 7.2, lampZ);
       scene.add(shade);
-      box(x, 5.92, lampZ, .18, .18, .18, warmGlow);
-      lightShaft(v(x, 5.9, lampZ), v(x, 1.6, lampZ), .45, 1.3, cellShaft);
+      box(x, 7.02, lampZ, .18, .18, .18, warmGlow);
+      lightShaft(v(x, 7, lampZ), v(x, 1.6, lampZ), .45, 1.3, cellShaft);
     }
     // The memory exhibition is assembled only on first entry to this room.
     stains([[-19, -82.5, 2.4, .2], [-31, -88, 3, 1.1]]);
