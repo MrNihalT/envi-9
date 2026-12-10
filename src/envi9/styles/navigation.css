@@ -51,9 +51,7 @@
 
 @media (min-width:761px) and (max-height:760px) {
   .hall-gallery-frame { padding-block:.45rem .65rem; }
-  .hall-navigation { --hall-target-height:48px; padding:5px; gap:5px; }
-  .hall-wing-controls button { min-height:34px; }
-  .hall-current-event,.hall-directory-link { min-height:40px; }
+  .hall-navigation { padding:5px; }
 }
 
 @media (max-width:760px) {
@@ -72,7 +70,7 @@
   .arkham-hero-actions .arkham-text-link { display:inline-flex; align-items:center; min-height:44px; padding:.25rem 0; font-size:.92rem; }
   .arkham-hero-bottom { margin-top:auto; min-height:44px; padding:.25rem 0 max(.25rem,env(safe-area-inset-bottom)); border-top:0; }
   .arkham-hero-bottom > span { display:none; }
-  .asylum-step-hall { min-height:380svh; } /* about 2.8 screens of hall walk on phones; was 500svh */
+  .asylum-step-hall { min-height:800svh; }
   .hall-gallery-frame { top:60px; height:calc(100svh - 60px); min-height:calc(100svh - 60px); max-height:calc(100svh - 60px); padding-top:.8rem; padding-bottom:max(.85rem,env(safe-area-inset-bottom)); }
   .hall-topbar > span { display:none; }
   .hall-touch-hint { display:block; max-width:22ch; padding:.42rem .65rem; border:1px solid rgba(235,245,222,.24); border-radius:999px; background:rgba(15,24,20,.65); color:#e9efdf; font:600 .81rem/1.25 "Barlow",Arial,sans-serif; letter-spacing:0; }
@@ -80,23 +78,20 @@
   .envi9 .footer-event-heading h2 { font-size:clamp(2.25rem,10vw,3.4rem); }
 }
 @media (max-width:760px) {
-  .hall-navigation { width:min(340px,100%); }
-  .hall-view-controls button { min-height:48px; }
-  .hall-arrow-badge { width:36px; height:36px; }
-  .hall-navigation,.hall-topbar-actions { -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+  .hall-navigation { width:min(365px,100%); }
+  .hall-nav-secondary > span { display:none; }
+  .hall-navigation,.hall-topbar-actions { -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .site-header-register,.site-header-menu-button,.site-header-mobile-menu { -webkit-backdrop-filter:none; backdrop-filter:none; }
 }
 @media (max-width:960px) and (max-height:470px) {
   .hall-touch-hint { display:none; }
   .hall-gallery-frame { padding-block:.4rem max(.4rem,env(safe-area-inset-bottom)); }
-  .hall-navigation { --hall-target-height:48px; }
+  .hall-navigation { padding:4px; }
   .asylum-step-arrival .asylum-step-frame { padding-block:.3rem; }
   .asylum-hero-layout { padding-top:.35rem; transform:none; }
   .asylum-hero-copy h1 { font-size:clamp(2.5rem,10svh,4.4rem); }
   .arkham-hero-actions { margin-top:.2rem; }
   .arkham-hero-bottom { min-height:54px; padding-block:.15rem max(.15rem,env(safe-area-inset-bottom)); }
-}
-@media (min-width:620px) and (max-width:960px) and (max-height:470px) {
-  .hall-navigation { grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:min(620px,100%); }
 }
 @media (prefers-reduced-motion:reduce) {
   .site-header { transition:none; }

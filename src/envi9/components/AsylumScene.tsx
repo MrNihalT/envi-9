@@ -18,7 +18,7 @@ type Stop = { at: number; position: [number, number, number]; look: [number, num
 type HallView = "left" | "ahead" | "right";
 type AsylumSceneProps = {
   hallView: HallView; hallPoster: number; wing: WingId;
-  onViewChange: (view: HallView) => void; onPosterChange: (index: number) => void; onPosterSelect: (event: Envi9Event) => void;
+  onPosterChange: (index: number) => void; onPosterSelect: (event: Envi9Event) => void;
   onWalk: (distance: number) => void; onWingChange: (wing: WingId) => void;
 };
 const galleryEvents = events as Envi9Event[];
@@ -1407,12 +1407,12 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   return { leaves, posterMeshes, scheduleBoard, setForeground, setClock, wings, dispose: () => { wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
-export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange }: AsylumSceneProps) {
+export function AsylumScene({ hallView, hallPoster, wing, onPosterChange, onPosterSelect, onWalk, onWingChange }: AsylumSceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hoverCard = useRef<HTMLDivElement>(null);
-  const gallery = useRef({ hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange });
-  gallery.current = { hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange };
+  const gallery = useRef({ hallView, hallPoster, wing, onPosterChange, onPosterSelect, onWalk, onWingChange });
+  gallery.current = { hallView, hallPoster, wing, onPosterChange, onPosterSelect, onWalk, onWingChange };
   // Set inside the GSAP context; called when the wing prop changes.
   const travel = useRef<(id: WingId) => void>();
   useEffect(() => { travel.current?.(wing); }, [wing]);
@@ -1477,32 +1477,30 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
     let disposed = false;
     let sceneVisible = true;
     const posterPose = (index: number) => {
+      if (index === 0) return { x: 0, z: -89.5, yaw: 0 };
       const side = index % 2 === 1 ? -1 : 1;
       const depth = Math.floor((index - 1) / 2);
       const x = -side * (narrowLayout.matches ? 3.1 : .7);
       return { x, z: -55.5 - depth * 8 - (depth >= 4 ? 8 : 0), yaw: -side * Math.atan2(8.36 + Math.abs(x), 1.5) };
     };
-    const viewMotion = posterPose(gallery.current.hallPoster || 1);
+    const hallRoute = [...galleryEvents.keys()].slice(1).concat(0);
+    const viewMotion = posterPose(hallRoute[0]);
     const state = { progress: 0, hallProgress: 0, hallScroll: 0 };
     let lastScrollAt = 0;
     let hasCameraPose = false;
     const previousCamera = new THREE.Vector3();
-    const wallRoute = (view: HallView) => galleryEvents.map((_, index) => index).filter(index => index > 0 && index % 2 === (view === "right" ? 0 : 1));
-    const wallWalkEnd = .84;
     const galleryPose = () => {
-      const view = gallery.current.hallView;
-      if (view === "ahead") return { x: 0, z: -43 - state.hallProgress * 46, yaw: 0 };
-      const route = wallRoute(view);
-      return posterPose(route[Math.min(route.length - 1, Math.floor(state.hallProgress / (wallWalkEnd / route.length)))]);
+      const position = state.hallProgress * (hallRoute.length - 1);
+      const before = Math.min(hallRoute.length - 1, Math.floor(position));
+      const after = Math.min(hallRoute.length - 1, before + 1);
+      const from = posterPose(hallRoute[before]);
+      const to = posterPose(hallRoute[after]);
+      const t = THREE.MathUtils.smoothstep(position - before, 0, 1);
+      return { x: THREE.MathUtils.lerp(from.x, to.x, t), z: THREE.MathUtils.lerp(from.z, to.z, t), yaw: THREE.MathUtils.lerp(from.yaw, to.yaw, t) };
     };
     let reportedPoster = gallery.current.hallPoster;
     const reportPoster = () => {
-      if (gallery.current.hallView === "ahead") return;
-      const route = wallRoute(gallery.current.hallView);
-      // The label follows the damped camera, not the faster raw scroll progress.
-      const index = route.reduce((nearest, candidate) =>
-        Math.abs(posterPose(candidate).z - viewMotion.z) < Math.abs(posterPose(nearest).z - viewMotion.z) ? candidate : nearest,
-      route[0]);
+      const index = hallRoute[Math.min(hallRoute.length - 1, Math.round(state.hallProgress * (hallRoute.length - 1)))];
       if (index !== reportedPoster) { reportedPoster = index; gallery.current.onPosterChange(index); }
     };
     const raycaster = new THREE.Raycaster();
@@ -1583,7 +1581,9 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       tour.at = "hall";
       if (gallery.current.wing !== "hall") gallery.current.onWingChange("hall");
     };
-    const render = () => {
+    let renderFrame = 0;
+    const draw = () => {
+      renderFrame = 0;
       if (disposed || document.hidden) return;
       renderer.render(scene, camera);
       if (texturesLoaded && !sceneReadySent) {
@@ -1591,6 +1591,12 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
         document.documentElement.dataset.envi9SceneReady = "true";
         window.dispatchEvent(new Event("envi9-scene-ready"));
       }
+    };
+    // ScrollTrigger, the damped camera, and texture loading can all update in one frame.
+    // Queue one WebGL draw instead of rendering the same pose several times.
+    const render = () => {
+      if (disposed || document.hidden || renderFrame) return;
+      renderFrame = requestAnimationFrame(draw);
     };
     loadingManager.onLoad = () => { texturesLoaded = true; render(); };
     const setCamera = (progress: number, walking = false) => {
@@ -1637,10 +1643,12 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       hasCameraPose = true;
       camera.lookAt(target);
       const posterActive = progress > .98 && !inWing();
-      surface.tabIndex = posterActive ? 0 : -1;
-      element.setAttribute("aria-hidden", posterActive ? "false" : "true");
-      surface.setAttribute("role", "button");
-      surface.setAttribute("aria-label", `Open ${galleryEvents[gallery.current.hallView === "ahead" ? 0 : gallery.current.hallPoster].title} event details`);
+      const tabIndex = posterActive ? 0 : -1;
+      if (surface.tabIndex !== tabIndex) surface.tabIndex = tabIndex;
+      const hidden = posterActive ? "false" : "true";
+      if (element.getAttribute("aria-hidden") !== hidden) element.setAttribute("aria-hidden", hidden);
+      const label = `Open ${galleryEvents[gallery.current.hallPoster].title} event details`;
+      if (surface.getAttribute("aria-label") !== label) surface.setAttribute("aria-label", label);
       render();
     };
     const resize = () => {
@@ -1713,45 +1721,6 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       } else if (sponsorHover.index >= 0) hideSponsorCard();
     };
     gsap.ticker.add(tick);
-    let swipeStart: { x: number; y: number } | null = null;
-    let ignoreClickUntil = 0;
-    const startSwipe = (event: TouchEvent) => {
-      swipeStart = state.progress >= .98 && !inWing() && event.touches.length === 1
-        ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
-        : null;
-    };
-    const endSwipe = (event: TouchEvent) => {
-      if (!swipeStart || !event.changedTouches.length) return;
-      const dx = event.changedTouches[0].clientX - swipeStart.x;
-      const dy = event.changedTouches[0].clientY - swipeStart.y;
-      swipeStart = null;
-      // Native vertical touch scrolling continues to move the camera down the hall.
-      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-      const views: HallView[] = ["left", "ahead", "right"];
-      const index = views.indexOf(gallery.current.hallView);
-      const next = views[Math.max(0, Math.min(views.length - 1, index + (dx < 0 ? 1 : -1)))];
-      ignoreClickUntil = performance.now() + 450;
-      if (next !== gallery.current.hallView) gallery.current.onViewChange(next);
-    };
-    const cancelSwipe = () => { swipeStart = null; };
-    const turnWithArrow = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || !["ArrowLeft", "ArrowUp", "ArrowRight"].includes(event.key)) return;
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (document.querySelector('dialog[open], [role="dialog"]')) return;
-      if (spinning() && event.key !== "ArrowUp") {
-        if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-        event.preventDefault();
-        spin.keys += event.key === "ArrowLeft" ? Math.PI / 6 : -Math.PI / 6;
-        return;
-      }
-      if (event.key === "ArrowUp" && event.target !== surface) return;
-      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-      const bounds = hall.getBoundingClientRect();
-      const midpoint = window.innerHeight / 2;
-      if (state.progress < .98 || inWing() || bounds.top > midpoint || bounds.bottom <= midpoint) return;
-      event.preventDefault();
-      gallery.current.onViewChange(event.key === "ArrowLeft" ? "left" : event.key === "ArrowRight" ? "right" : "ahead");
-    };
     const trackSponsorPointer = (event: PointerEvent) => {
       sponsorHover.pointerType = event.pointerType || "mouse";
       sponsorHover.x = event.clientX; sponsorHover.y = event.clientY; sponsorHover.inside = true;
@@ -1771,7 +1740,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
     };
     const selectPoster = (event: MouseEvent) => {
       if (spinning() && state.progress >= .98) { openSponsor(event); return; }
-      if (state.progress < .98 || inWing() || performance.now() < ignoreClickUntil) return;
+      if (state.progress < .98 || inWing()) return;
       const bounds = surface.getBoundingClientRect();
       pointer.set(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
@@ -1785,15 +1754,19 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
         gallery.current.onPosterSelect(galleryEvents[gallery.current.hallView === "ahead" ? 0 : gallery.current.hallPoster]);
       }
     };
+    const turnSponsorWithArrow = (event: KeyboardEvent) => {
+      if (!spinning() || event.defaultPrevented || event.repeat || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || document.querySelector('dialog[open], [role="dialog"]')) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      spin.keys += event.key === "ArrowLeft" ? Math.PI / 6 : -Math.PI / 6;
+    };
     surface.addEventListener("click", selectPoster);
     surface.addEventListener("pointerdown", trackSponsorPointer);
     surface.addEventListener("pointermove", trackSponsorPointer);
     surface.addEventListener("pointerleave", leaveSponsorPointer);
     surface.addEventListener("keydown", openFocusedPoster);
-    surface.addEventListener("touchstart", startSwipe, { passive: true });
-    surface.addEventListener("touchend", endSwipe, { passive: true });
-    surface.addEventListener("touchcancel", cancelSwipe, { passive: true });
-    window.addEventListener("keydown", turnWithArrow);
+    window.addEventListener("keydown", turnSponsorWithArrow);
     const timeline = gsap.timeline({
       scrollTrigger: { trigger: journey, start: "top top", endTrigger: hall, end: "top top", scrub: 1, invalidateOnRefresh: true,
         onUpdate: () => { lastScrollAt = performance.now(); } },
@@ -1857,6 +1830,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       travel.current = undefined;
       tour.tween?.kill();
       disposed = true;
+      cancelAnimationFrame(renderFrame);
       observer.disconnect();
       visibilityObserver.disconnect();
       gsap.ticker.remove(tick);
@@ -1865,10 +1839,7 @@ export function AsylumScene({ hallView, hallPoster, wing, onViewChange, onPoster
       surface.removeEventListener("pointermove", trackSponsorPointer);
       surface.removeEventListener("pointerleave", leaveSponsorPointer);
       surface.removeEventListener("keydown", openFocusedPoster);
-      surface.removeEventListener("touchstart", startSwipe);
-      surface.removeEventListener("touchend", endSwipe);
-      surface.removeEventListener("touchcancel", cancelSwipe);
-      window.removeEventListener("keydown", turnWithArrow);
+      window.removeEventListener("keydown", turnSponsorWithArrow);
       document.removeEventListener("visibilitychange", render);
       model.dispose();
       renderer.dispose();

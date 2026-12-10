@@ -329,8 +329,8 @@
       "fee": "TBA",
       "poster": "/arkham-gate-cinematic.png",
       "card": {
-        "src": "/cardImages/quinn.jpg",
-        "focus": "50% 24%"
+        "src": "/cardImages/efootball-jester.jpg",
+        "focus": "50% 40%"
       },
       "rules": [
         "Event Mode: Online.",
