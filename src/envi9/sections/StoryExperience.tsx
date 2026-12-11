@@ -14,6 +14,7 @@ import { createHallRoute, turnHallView, type HallView } from "../scene/hallTour"
 gsap.registerPlugin(ScrollTrigger);
 const AsylumScene = lazy(() => import("../components/AsylumScene").then(module => ({ default: module.AsylumScene })));
 const galleryEvents = events as Envi9Event[];
+const visibleWings = WINGS.filter(item => item.id !== "rotunda");
 
 
 export function StoryExperience() {
@@ -95,7 +96,7 @@ export function StoryExperience() {
               </div>
               <div className="hall-nav-secondary">
                 <div className="hall-room-buttons" role="group" aria-label="Choose a room">
-                  {WINGS.map(item => <button key={item.id} type="button" aria-pressed={wing === item.id} onClick={() => setWing(item.id)}>{item.id === "hall" ? "Event hall" : item.id === "archive" ? "Archive room" : "Sponsors room"}</button>)}
+                  {visibleWings.map(item => <button key={item.id} type="button" aria-pressed={wing === item.id} onClick={() => setWing(item.id)}>{item.id === "hall" ? "Event hall" : "Archive room"}</button>)}
                 </div>
               </div>
             </nav>

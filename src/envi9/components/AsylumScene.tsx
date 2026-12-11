@@ -1565,7 +1565,6 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         card.querySelector("[data-name]")!.textContent = sponsor.name;
         card.querySelector("[data-url]")!.textContent = sponsor.url!;
       }
-      card.querySelector("[data-hint]")!.textContent = sponsorHover.pointerType === "touch" ? "Tap again to visit" : "Click to visit";
       sponsorHover.index = index;
       card.hidden = false;
       // Beside the pointer, flipped to the other side near the right or bottom edge.
@@ -1878,9 +1877,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     <div ref={hoverCard} className="sponsor-hover-card" hidden>
       <span className="sponsor-hover-kicker">ENVI 9 sponsor</span>
       <strong data-name />
-      <span className="sponsor-hover-note">This will redirect to the sponsor site:</span>
       <span className="sponsor-hover-url" data-url />
-      <span className="sponsor-hover-hint" data-hint />
     </div>
   </div>;
 }

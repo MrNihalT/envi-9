@@ -406,8 +406,10 @@ export function buildWings(kit: WingKit) {
     oculus.rotation.x = Math.PI / 2; oculus.position.set(cx, height + radius - .35, zc); scene.add(oculus);
     lightShaft(v(cx, height + radius - .4, zc), v(cx, .3, zc), 1.2, 3, moonShaft);
 
-    // One paper card per sponsor for the wall frames.
-    const sponsorCards = sponsors.map(sponsor => track(sponsorCardTexture(sponsor.name, sponsorLogosVisible ? sponsor.logo : "", mobile)));
+    // Keep the framed paper panels blank until current sponsors are confirmed.
+    const sponsorCards = sponsors.length
+      ? sponsors.map(sponsor => track(sponsorCardTexture(sponsor.name, sponsorLogosVisible ? sponsor.logo : "", mobile)))
+      : [track(sponsorCardTexture("", "", mobile))];
     const wallCards = sponsorCards.map(map => own(new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .42, roughness: .7 })));
     const cardPlane = (w: number, h: number) => addGeometry(new THREE.PlaneGeometry(w, h));
 
@@ -433,9 +435,11 @@ export function buildWings(kit: WingKit) {
       const rail = box(0, 0, 0, 1.72, .08, .2, mats.brass); rail.position.copy(at(.25, 1.66)); rail.rotation.y = turn;
       const card = new THREE.Mesh(wallCard, wallCards[rank % wallCards.length]);
       card.position.copy(at(.3, 2.55)); card.rotation.y = turn; scene.add(card);
-      // Hover and click targets: the scene reads the sponsor (and its url) from this index.
-      card.userData.sponsorIndex = rank % wallCards.length;
-      sponsorMeshes.push(card);
+      if (sponsors.length) {
+        // Hover and click targets exist only for confirmed sponsors.
+        card.userData.sponsorIndex = rank % wallCards.length;
+        sponsorMeshes.push(card);
+      }
     });
     const gallery = new THREE.Mesh(addGeometry(new THREE.RingGeometry(radius - 1.6, radius - .05, 64)), own(new THREE.MeshStandardMaterial({ map: mahoganyMap, roughness: .6, side: THREE.DoubleSide })));
     gallery.rotation.x = -Math.PI / 2; gallery.position.set(cx, galleryY, zc); scene.add(gallery);

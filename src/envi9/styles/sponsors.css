@@ -22,7 +22,6 @@
 .sponsor-heading h2 { margin: 0; color: #f4f0df; font: 850 clamp(2.6rem, 5.7vw, 5.5rem)/1 "Fraunces", Georgia, serif; letter-spacing: -.055em; text-transform: uppercase; }
 .sponsor-heading h2 em { color: #d7c393; }
 .sponsor-prototype { flex: none; margin: 0; color: #e1ddcc; font: 600 .9rem/1.55 "Barlow", sans-serif; }
-.sponsor-prototype span { color: #b4c1ad; font-weight: 400; }
 
 .sponsor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: clamp(.75rem, 1.6vw, 1.15rem); list-style: none; margin: 0; padding: 0; }
 .sponsor-grid > li { min-width: 0; }

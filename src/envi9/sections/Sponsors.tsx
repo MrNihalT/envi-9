@@ -9,7 +9,7 @@ function SponsorCard({ sponsor, index, copy }: { sponsor: Sponsor; index: number
     <span className="sponsor-card-suit" aria-hidden="true">{suits[index % suits.length]}</span>
     <span className="sponsor-card-logo">{sponsorLogosVisible ? <img src={sponsor.logo} alt={copy ? "" : sponsor.name} loading="lazy" decoding="async" /> : <span className="sponsor-card-name">{sponsor.name}</span>}</span>
     {sponsor.tier && <span className="sponsor-card-tier">{sponsor.tier}</span>}
-    {sponsor.url && <span className="sponsor-card-visit" aria-hidden="true"><span>This will redirect to the sponsor site:</span><b>{sponsor.url}</b></span>}
+    {sponsor.url && <span className="sponsor-card-visit" aria-hidden="true"><b>{sponsor.url}</b></span>}
   </>;
   return sponsor.url
     ? <a className="sponsor-card" href={sponsor.url} target="_blank" rel="noopener noreferrer" tabIndex={copy ? -1 : undefined}>{card}{!copy && <span className="sr-only"> (opens {sponsor.name} website in a new tab)</span>}</a>
@@ -32,7 +32,7 @@ export function Sponsors() {
           <p className="kicker"><Diamond size={13} fill="currentColor" aria-hidden="true" /> THE PARTNERS BEHIND THE PLAY</p>
           <h2 id="sponsors-title">The winning <em>hand.</em></h2>
         </div>
-        <p className="sponsor-prototype">With thanks to our sponsors<br/><span>Each card opens the sponsor’s website in a new tab.</span></p>
+        {sponsors.length > 0 && <p className="sponsor-prototype">With thanks to our sponsors</p>}
       </div>
 
       {sponsors.length

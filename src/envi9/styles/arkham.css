@@ -132,7 +132,7 @@
 .envi9 .map-link { color:#d4e7a1; }
 .envi9 .footer-base { border-color:#748571; }
 .envi9 .wordmark > span,.envi9 .wordmark i { color:#c6dc8b; }
-.payment-dialog::backdrop { background:#090c0dd6; }
+.payment-dialog::backdrop { background:transparent; }
 .intro-overlay { background:#08110e !important; }
 .intro-title em,.intro-kicker,.intro-bottomline i,.intro-bottomline button span { color:#c5dc86 !important; }
 .intro-signal svg { color:#c4dc8a; }
@@ -373,7 +373,7 @@
 @media (prefers-reduced-motion:reduce) { .footer-event-card,.footer-event-open::after,.footer-event-photo img { transition:none; } .footer-event-card:hover .footer-event-photo img { transform:scale(1.02); } .footer-event-card:hover,.footer-event-card:focus-visible { transform:none; } }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
   .hall-navigation,.hall-topbar-actions { -webkit-backdrop-filter:blur(18px) saturate(130%); backdrop-filter:blur(18px) saturate(130%); }
-  .payment-dialog::backdrop { background:#090c0d9e; -webkit-backdrop-filter:blur(13px); backdrop-filter:blur(13px); }
+  .payment-dialog::backdrop { background:transparent; }
   .event-dialog-panel { background:radial-gradient(ellipse at 8% 0%,#59455dd1,transparent 48%),linear-gradient(145deg,#2e3931e0,#131d18ed 72%); }
 }
 @media (prefers-reduced-motion:reduce) {
@@ -469,12 +469,13 @@
 .envi9 :is(.section-title,.footer-callout,.asylum-step h2) { text-transform:uppercase; -webkit-mask-image:url('/scratch-type-mask.svg'); mask-image:url('/scratch-type-mask.svg'); -webkit-mask-size:360px 170px; mask-size:360px 170px; }
 
 /* Event file dialog (EventQRModal): card-art hero, quick facts, poster. Main-site palette and type. */
-.evd-overlay { --acc:#d5e8b6; position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left)); }
+.evd-overlay { --acc:#d5e8b6; position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left)); background:rgba(9,12,13,.86); }
 .evd-overlay[data-category="Battle"] { --acc:#e9bcbf; }
 .evd-overlay[data-category="Create"] { --acc:#e3cee9; }
 .evd-overlay[data-category="Explore"] { --acc:#e5d8b3; }
 .evd-panel { position:relative; display:flex; flex-direction:column; width:min(100%,54rem); max-height:min(100%,840px); min-height:0; overflow:hidden; border:1px solid color-mix(in srgb,var(--acc) 35%,transparent); border-radius:20px; background:linear-gradient(160deg,#1f2a24,#0e1613 70%); color:#f4f0df; box-shadow:0 30px 80px #000c,inset 0 1px #f9f6e430; font-family:"Barlow",Arial,sans-serif; }
 .evd-scroll { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#e4e9cf40 transparent; }
+.evd-details-view { min-width:0; }
 .evd-close { position:absolute; top:.75rem; right:.75rem; z-index:3; display:grid; place-items:center; width:40px; height:40px; border:1px solid #f4f0df55; border-radius:999px; background:#0b120fcc; color:#f4f0df; backdrop-filter:blur(6px); }
 .evd-close:hover { background:#0b120f; border-color:var(--acc); }
 .evd-panel :is(button,a):focus-visible { outline:2px solid #f0dcaa; outline-offset:3px; }
@@ -575,9 +576,7 @@
 .sponsor-hover-card[hidden] { display:none; }
 .sponsor-hover-kicker { color:#c4d694; font:700 .64rem/1.2 "Barlow",sans-serif; letter-spacing:.16em; text-transform:uppercase; }
 .sponsor-hover-card strong { font:700 1.05rem/1.2 "Cinzel",Georgia,serif; color:#f6f2e4; }
-.sponsor-hover-note { color:#cbd3c2; }
 .sponsor-hover-url { overflow-wrap:anywhere; padding:.3rem .5rem; border-radius:8px; background:#0b1210cc; color:#f0dcaa; font:600 .78rem/1.3 ui-monospace,SFMono-Regular,Consolas,monospace; }
-.sponsor-hover-hint { margin-top:.1rem; color:#9fb09a; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; }
 @media (prefers-reduced-motion: no-preference) {
   .sponsor-hover-card:not([hidden]) { animation:sponsor-card-in .16s ease-out; }
 }

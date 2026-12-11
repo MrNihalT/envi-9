@@ -35,6 +35,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const posterButton = useRef<HTMLButtonElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const firstRender = useRef(true);
+  const changedView = useRef(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
   const [posterView, setPosterView] = useState(false);
 
@@ -98,11 +99,11 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
     };
   }, [lenis]);
 
-  // Switching between the file and the full poster starts at the top and focuses the control that switches back.
+  // Reset scroll when switching views; focus moves after the new view has finished entering.
   useEffect(() => {
     if (firstRender.current) { firstRender.current = false; return; }
+    changedView.current = true;
     bodyRef.current?.scrollTo({ top: 0 });
-    (posterView ? backButton : posterButton).current?.focus({ preventScroll: true });
   }, [posterView]);
 
   const copyUpiId = async (upiId: string) => {
@@ -128,7 +129,12 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
         <button type="button" onClick={onClose} aria-label="Close event details" className="evd-close"><X aria-hidden="true" size={22} /></button>
 
         <div ref={bodyRef} data-lenis-prevent className="evd-scroll">
-          {posterView && poster && posterDetailsConfirmed ? <div className="evd-poster-view">
+          <AnimatePresence mode="wait" initial={false}>
+          {posterView && poster && posterDetailsConfirmed ? <motion.div key="poster" className="evd-poster-view"
+            initial="hidden" animate="shown" exit="hidden"
+            variants={{ hidden: { opacity: 0, x: reducedMotion ? 0 : 12 }, shown: { opacity: 1, x: 0 } }}
+            transition={{ duration: reducedMotion ? 0 : .18, ease: "easeOut" }}
+            onAnimationComplete={state => { if (state === "shown" && changedView.current) backButton.current?.focus({ preventScroll: true }); }}>
             <div className="evd-poster-bar">
               <button ref={backButton} type="button" className="evd-chip" onClick={() => setPosterView(false)}><ArrowLeft aria-hidden="true" size={16} /> Back to {event.title}</button>
               <a className="evd-chip" href={posterOriginal(poster)} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" size={15} /> Open original<span className="sr-only"> (opens in a new tab)</span></a>
@@ -136,7 +142,11 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
             <h2 id={titleId} className="sr-only">{event.title} poster</h2>
             <p id={descriptionId} className="sr-only">Full event poster.</p>
             <img className="evd-poster-full" src={posterOriginal(poster)} alt={`${event.title} event poster for ENVI 9`} />
-          </div> : <>
+          </motion.div> : <motion.div key="details" className="evd-details-view"
+            initial="hidden" animate="shown" exit="hidden"
+            variants={{ hidden: { opacity: 0, x: reducedMotion ? 0 : -12 }, shown: { opacity: 1, x: 0 } }}
+            transition={{ duration: reducedMotion ? 0 : .18, ease: "easeOut" }}
+            onAnimationComplete={state => { if (state === "shown" && changedView.current) posterButton.current?.focus({ preventScroll: true }); }}>
             {/* Hero: the event's card art, framed like the playing card on the page. */}
             <header className="evd-hero">
               {art && <img className="evd-hero-art" src={art.src} alt="" style={{ objectPosition: art.focus }} />}
@@ -208,7 +218,8 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                     </figure>}
               </aside>}
             </div>
-          </>}
+          </motion.div>}
+          </AnimatePresence>
         </div>
       </motion.article>
     </motion.div>
