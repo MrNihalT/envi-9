@@ -608,9 +608,8 @@
 .evd-hero { min-height:clamp(10rem,23vh,14rem); padding-bottom:1.35rem; }
 .evd-hero-text { gap:.5rem; }
 .evd-title { max-width:16ch; font-size:clamp(2rem,4vw,3.25rem); line-height:1.04; }
-.evd-body { grid-template-columns:minmax(0,1fr) minmax(11rem,25%); gap:clamp(1rem,3vw,2rem); padding:clamp(1.2rem,3vw,2rem); }
+.evd-body { grid-template-columns:minmax(0,1fr); gap:0; padding:clamp(1.2rem,3vw,2rem); }
 .evd-body-full { grid-template-columns:1fr; }
-.evd-body-preview .evd-main { align-self:center; }
 .evd-main { gap:1.25rem; }
 .evd-lead { max-width:64ch; margin:0; color:#e8e9df; font-size:1rem; line-height:1.55; }
 .evd-quick { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1.25rem; border-top:1px solid #d8e1d230; }
@@ -630,10 +629,12 @@
 .evd-facts { grid-template-columns:1fr; border-top:0; }
 .evd-facts div { grid-template-columns:minmax(8rem,28%) 1fr; gap:.75rem; padding:.45rem 0; }
 .evd-facts dt { color:#b9cbb5; }
-.evd-side { top:1rem; }
-.evd-poster { border-radius:7px; }
+.evd-side { position:static; min-width:0; padding-top:1.15rem; border-top:1px solid #d8e1d230; }
+.evd-poster-heading { margin:0 0 .75rem; color:#f6f2e6; font:700 1.05rem/1.25 "Barlow",Arial,sans-serif; }
+.evd-poster { width:100%; border-radius:7px; }
+.evd-poster img { width:100%; height:auto; }
 .evd-poster-top figcaption { padding:.55rem .3rem 0; border:0; background:#121c18; color:#aebdad; font-size:.72rem; letter-spacing:.02em; }
-@media (max-width:820px) { .evd-body { grid-template-columns:1fr; } .evd-side { position:static; justify-content:flex-start; } .evd-poster { width:min(100%,16rem); } }
+@media (max-width:820px) { .evd-body { grid-template-columns:1fr; } .evd-side { display:block; } .evd-poster { width:100%; } }
 @media (max-width:560px) { .evd-panel { border-radius:14px 14px 0 0; } .evd-hero { min-height:10rem; } .evd-body { padding:1.1rem; } .evd-quick { gap:0 .9rem; } .evd-quick dd { font-size:.9rem; } .evd-facts div { grid-template-columns:1fr; gap:.12rem; } }
 
 /* A single column grid aligns every programme entry even when one time wraps. */

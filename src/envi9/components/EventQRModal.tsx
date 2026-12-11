@@ -183,9 +183,9 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                   <h3>More information</h3>
                   <dl className="evd-facts">{extraFacts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
                 </section>}
-              </div>
 
-              {poster && <aside className="evd-side">
+                {poster && <section className="evd-side" aria-label={`${event.title} event poster`}>
+                <h3 className="evd-poster-heading">Event poster</h3>
                 {posterDetailsConfirmed
                   ? <button ref={posterButton} type="button" className="evd-poster" onClick={() => setPosterView(true)}>
                       <img src={poster} alt={`${event.title} event poster for ENVI 9`} width={900} height={1200} />
@@ -196,7 +196,8 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                       <img src={displayPoster(poster)} alt={`${event.title} event poster title for ENVI 9`} {...displayPosterSize} loading="lazy" decoding="async" />
                       <figcaption>Poster artwork preview</figcaption>
                     </figure>}
-              </aside>}
+                </section>}
+              </div>
             </div>
           </motion.div>}
           </AnimatePresence>
