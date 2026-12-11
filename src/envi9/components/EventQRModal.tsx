@@ -21,10 +21,6 @@ export function EventQRModal({ event, onClose }: EventQRModalProps) {
   );
 }
 
-function Pending({ children = "Pending" }: { children?: string }) {
-  return <span className="evd-pending">{children}</span>;
-}
-
 function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => void }) {
   const lenis = useLenis();
   const reducedMotion = useReducedMotion() === true;
@@ -46,9 +42,9 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const file = fileNumber(event.id);
   const canPay = !event.preview && Boolean(event.payment?.qrSrc && event.payment.upiId && event.payment.payeeName && event.fee.trim());
   const rules = event.rules.filter(rule => !/will be announced/i.test(rule));
-  const quick: { icon: typeof CalendarDays; label: string; value: string | null; highlight?: boolean }[] = [
-    ...(details.prizePool ? [{ icon: Trophy, label: "Prize pool", value: details.prizePool, highlight: true }] : []),
-    { icon: CalendarDays, label: "Date", value: event.day ? `Day ${event.day}` : null },
+  const quick: { icon: typeof CalendarDays; label: string; value: string | null }[] = [
+    ...(details.prizePool ? [{ icon: Trophy, label: "Prize pool", value: details.prizePool }] : []),
+    { icon: CalendarDays, label: "Date", value: event.day ? `January ${event.day === 1 ? "11" : "12"}, 2027` : null },
     { icon: Clock, label: "Time", value: known(event.time) },
     { icon: MapPin, label: "Venue", value: known(event.venue) },
     { icon: IndianRupee, label: "Fee", value: known(event.fee) },
@@ -57,24 +53,14 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
       label: "Team / Limit",
       value: [details.teamSize, details.maxParticipants ? `Max ${details.maxParticipants}` : null].filter(Boolean).join(" · "),
     }] : []),
+  ].filter(item => Boolean(item.value));
+  const extraFacts: [string, string][] = event.preview ? [] : [
+    ...(details.eligibility && !rules.some(rule => rule.toLowerCase().includes(details.eligibility!.toLowerCase()))
+      ? [["Eligibility", details.eligibility] as [string, string]] : []),
+    ...(details.registrationDeadline ? [["Last date to register", details.registrationDeadline] as [string, string]] : []),
+    ...(details.organizer ? [["Organizer", details.organizer] as [string, string]] : []),
+    ...(details.contact ? [["Contact", details.contact] as [string, string]] : []),
   ];
-  const extraFacts: [string, string | null][] = event.preview
-    ? [
-        ["Format", event.kind],
-        ["Participation", details.participation ?? null],
-        ["Team size", details.teamSize ?? null],
-        ["Registration deadline", details.registrationDeadline ?? null],
-        ["Organizer", details.organizer ?? null],
-        ["Contact", details.contact ?? null],
-      ]
-    : [
-        ["Format", event.kind],
-        ...(details.participation ? [["Participation", details.participation] as [string, string]] : []),
-        ...(details.eligibility ? [["Eligibility", details.eligibility] as [string, string]] : []),
-        ...(details.registrationDeadline ? [["Last date to register", details.registrationDeadline] as [string, string]] : []),
-        ...(details.organizer ? [["Organizer", details.organizer] as [string, string]] : []),
-        ...(details.contact ? [["Contact", details.contact] as [string, string]] : []),
-      ];
 
   // Native modality keeps the page inert until AnimatePresence finishes the exit.
   useLayoutEffect(() => {
@@ -151,22 +137,20 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
             <header className="evd-hero">
               {art && <img className="evd-hero-art" src={art.src} alt="" style={{ objectPosition: art.focus }} />}
               <span className="evd-corner" aria-hidden="true"><b>{file}</b>{suit}</span>
-              <span className="evd-corner evd-corner-end" aria-hidden="true"><b>{file}</b>{suit}</span>
               <div className="evd-hero-text">
                 <p className="evd-eyebrow">File {file} · {event.category} · {event.kind}</p>
                 <h2 id={titleId} className="evd-title">{event.title}</h2>
-                <p className="evd-status"><span aria-hidden="true" />{event.preview ? "Details pending" : "Details confirmed"}</p>
               </div>
             </header>
 
-            <div className={`evd-body${poster ? "" : " evd-body-full"}`}>
+            <div className={`evd-body${poster ? "" : " evd-body-full"}${event.preview ? " evd-body-preview" : ""}`}>
               <div className="evd-main">
-                <p id={descriptionId} className="evd-lead">{event.preview ? "The organizers will announce the format, objectives, rules and registration for this event soon." : event.description}</p>
+                <p id={descriptionId} className="evd-lead">{event.preview ? "Event details and registration will be announced by the organizers." : event.description}</p>
 
-                <dl className="evd-quick">{quick.map(({ icon: Icon, label, value, highlight }) => <div key={label} className={highlight ? "evd-quick-prize" : undefined}>
+                {quick.length > 0 && <dl className="evd-quick">{quick.map(({ icon: Icon, label, value }) => <div key={label}>
                   <dt><Icon aria-hidden="true" size={14} /> {label}</dt>
-                  <dd>{value ?? <Pending />}</dd>
-                </div>)}</dl>
+                  <dd>{value}</dd>
+                </div>)}</dl>}
 
                 {canPay && event.payment ? <section className="evd-box evd-pay" aria-label="Payment">
                   <img src={event.payment.qrSrc} alt={`UPI payment QR code for ${event.title}`} />
@@ -179,30 +163,26 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                       {copyStatus === "copied" ? "UPI ID copied" : copyStatus === "error" ? "Copy unavailable; select the UPI ID above." : ""}
                     </motion.p>
                   </div>
-                </section> : <section className="evd-box evd-register" aria-label="Registration">
+                </section> : !event.preview && <section className="evd-register" aria-label="Registration">
                   <Ticket aria-hidden="true" size={18} />
-                  <div><h3>Registration</h3><p>{event.preview ? "Registration is not open yet. Dates, fees and registration details are pending." : "Payment instructions will be posted when confirmed."}</p></div>
+                  <p>Registration and payment instructions will be posted when confirmed.</p>
                 </section>}
 
-                <div className={`evd-sections${!event.preview && !details.objectives?.length ? " evd-sections-single" : ""}`}>
-                  {(event.preview || Boolean(details.objectives?.length)) && <section className="evd-box">
-                    <h3>{event.preview ? "Objectives" : "Judging & deliverables"}</h3>
-                    {details.objectives?.length ? <ul className="evd-list">{details.objectives.map(o => <li key={o}>{o}</li>)}</ul> : <Pending>To be published</Pending>}
-                    {event.preview && <>
-                      <h3>Eligibility</h3>
-                      {details.eligibility ? <p>{details.eligibility}</p> : <Pending>To be published</Pending>}
-                    </>}
+                {!event.preview && (rules.length > 0 || Boolean(details.objectives?.length)) && <div className="evd-sections">
+                  {rules.length > 0 && <section className="evd-box">
+                    <h3>Rules</h3>
+                    <ol className="evd-list">{rules.map((rule, index) => <li key={`${event.id}-rule-${index}`}>{rule}</li>)}</ol>
                   </section>}
-                  <section className="evd-box">
-                    <h3>Rules and regulations</h3>
-                    {rules.length ? <ol className="evd-list">{rules.map((rule, index) => <li key={`${event.id}-rule-${index}`}>{rule}</li>)}</ol> : <Pending>Published with the programme</Pending>}
-                  </section>
-                </div>
+                  {Boolean(details.objectives?.length) && <section className="evd-box">
+                    <h3>Judging and deliverables</h3>
+                    <ul className="evd-list">{details.objectives!.map(o => <li key={o}>{o}</li>)}</ul>
+                  </section>}
+                </div>}
 
-                <section className="evd-facts-wrap" aria-label="Facts on file">
-                  <h3>{event.preview ? "Facts on file" : "Additional details"}</h3>
-                  <dl className="evd-facts">{extraFacts.map(([label, value]) => <div key={label} className={label === "Eligibility" ? "evd-fact-wide" : undefined}><dt>{label}</dt><dd>{value ?? <Pending />}</dd></div>)}</dl>
-                </section>
+                {extraFacts.length > 0 && <section className="evd-facts-wrap" aria-label="Additional details">
+                  <h3>More information</h3>
+                  <dl className="evd-facts">{extraFacts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+                </section>}
               </div>
 
               {poster && <aside className="evd-side">
@@ -214,7 +194,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                   // Title section only: printed fee, date, contacts and QR remain hidden until verified.
                   : <figure className="evd-poster evd-poster-top">
                       <img src={displayPoster(poster)} alt={`${event.title} event poster title for ENVI 9`} {...displayPosterSize} loading="lazy" decoding="async" />
-                      <figcaption>Printed fees, dates, contacts and QR codes stay hidden until verified.</figcaption>
+                      <figcaption>Poster artwork preview</figcaption>
                     </figure>}
               </aside>}
             </div>

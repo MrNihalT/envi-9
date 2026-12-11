@@ -56,10 +56,13 @@ export function EventsSection() {
 
 const days = [1, 2] as const;
 export function ScheduleTimeline() {
-  const [day, setDay] = useState<1|2>(1);
+  const [day, setDay] = useState<1|2>(2);
   const tabs = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
-  const entries = programme.filter(event => event.day === day);
+  const entries = programme.filter(event => event.day === day).sort((a, b) => {
+    const order = (event: Envi9Event) => event.time.startsWith("9:00 AM") ? 0 : event.time === "TBA" ? 2 : 1;
+    return order(a) - order(b);
+  });
   function keyboard(e: KeyboardEvent<HTMLButtonElement>) {
     if (!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
     e.preventDefault();
@@ -69,17 +72,17 @@ export function ScheduleTimeline() {
   }
   return <section id="schedule" className="schedule-section wrap" aria-labelledby="schedule-title">
     <div className="schedule-watermark" aria-hidden="true">AFTER DARK.</div>
-    <div className="schedule-head"><div><p className="kicker"><span className="pink-rule"/> TWO DAYS / ONE STORY</p><h2 className="section-title" id="schedule-title">The <em>schedule.</em></h2></div>
+    <div className="schedule-head"><div><p className="kicker"><span className="pink-rule"/> JANUARY 11–12, 2027</p><h2 className="section-title" id="schedule-title">The <em>schedule.</em></h2></div>
       <div className="day-tabs" role="tablist" aria-label="Festival day" ref={tabs}>{days.map(d =>
         <button key={d} id={`day-${d}`} role="tab" aria-selected={day === d} aria-controls={`programme-${d}`} tabIndex={d === day ? 0 : -1}
           onClick={() => setDay(d)} onKeyDown={keyboard}>
           {d === day && <motion.span className="day-pill" layoutId="festival-day" transition={{duration:reduce ? 0 : .18}}/>}
-          <span>Day {d}</span></button>)}</div></div>
-    <p className="schedule-disclaimer">Event days, times and venues will be announced by the organizers.</p>
+          <span>{d === 1 ? "Jan 11 · Schools" : "Jan 12 · ENVI"}</span></button>)}</div></div>
+    <p className="schedule-disclaimer">January 11 is the science fest for school students. ENVI events take place on January 12. Remaining times and venues will be added as confirmed.</p>
     {days.map(d => <div key={d} role="tabpanel" id={`programme-${d}`} aria-labelledby={`day-${d}`} hidden={d !== day} tabIndex={0}>
       <AnimatePresence>{d === day && <motion.div initial={{opacity:reduce ? 1 : .5}} animate={{opacity:1}} transition={{duration:reduce ? 0 : .2}}>
-        {entries.length ? <ol className="schedule-list">{entries.map((e,i) => <motion.li key={e.id} initial={{opacity:reduce ? 1 : .5, y:reduce ? 0 : 5}} animate={{opacity:1,y:0}} transition={{delay:reduce ? 0 : i*.04}}><strong>{e.time}</strong><span>{e.title}</span><small>{e.venue}</small></motion.li>)}</ol>
-        : <div className="schedule-note"><CalendarDays aria-hidden="true"/><p>Day {d} timings and venues are yet to be announced.</p></div>}
+        {entries.length ? <><ol className="schedule-list">{entries.map((e,i) => <motion.li key={e.id} initial={{opacity:reduce ? 1 : .5, y:reduce ? 0 : 5}} animate={{opacity:1,y:0}} transition={{delay:reduce ? 0 : i*.04}}><strong>{e.time.replace(/(\d:\d{2} [AP]M\s*[–-]\s*\d{1,2}:\d{2} [AP]M)\s*\(3 hrs\)/, "$1")}</strong><span>{e.title}</span><small>{e.venue === "TBA" ? "Venue to be announced" : e.venue}</small></motion.li>)}</ol><p className="schedule-disclaimer schedule-pending-note">Hackathon and Quiz times and venues are still pending organizer confirmation.</p></>
+        : <div className="schedule-note"><CalendarDays aria-hidden="true"/><p>Science fest for school students. The January 11 programme and timings will be announced by the organizers.</p></div>}
       </motion.div>}</AnimatePresence>
     </div>)}
   </section>;

@@ -116,6 +116,7 @@
 .envi9 .day-tabs button { border-color:#536a59; }
 .envi9 .day-pill { background:#c4d68e; }
 .envi9 .schedule-disclaimer { color:#aabbab; }
+.envi9 .schedule-pending-note { margin:1rem 0 0; }
 .envi9 .info { background:#101a15; }
 .envi9 .info::before { background:linear-gradient(90deg,#101a15f2,#101a15c2),url('/arkham-asylum-reference.webp') center/cover; opacity:1; }
 /* The 1280x720 asylum plate used to stretch over the whole ~2000px footer (about 2.8x zoom).
@@ -465,6 +466,7 @@
 .envi9 .day-tabs button>.day-pill { background:#bfd477; }
 .envi9 .day-tabs button[aria-selected=true] { color:#101812; }
 .envi9 .schedule-note { background:#1b271f; color:#edeedc; border-left:4px solid #c0d579; }
+.envi9 .schedule-note p { color:#e3e7d9; }
 .envi9 .schedule-note svg { color:#bfd477; }
 .envi9 :is(.section-title,.footer-callout,.asylum-step h2) { text-transform:uppercase; -webkit-mask-image:url('/scratch-type-mask.svg'); mask-image:url('/scratch-type-mask.svg'); -webkit-mask-size:360px 170px; mask-size:360px 170px; }
 
@@ -593,3 +595,59 @@
 @media (max-width:760px) and (prefers-reduced-motion:no-preference) {
   .asylum-step-gate,.asylum-step-threshold { min-height:55svh; }
 }
+
+/* The inauguration curtain stays put until the visitor starts the experience. */
+.intro-logo { display:flex; flex-direction:column; align-items:center; gap:clamp(1rem,3vh,1.7rem); }
+.intro-play { display:inline-flex; align-items:center; justify-content:center; gap:.65rem; min-width:8.5rem; min-height:3.15rem; padding:.7rem 1.5rem; border:1px solid #d3d5ca; border-radius:999px; background:#f5f1e8; color:#111b17; font:700 .9rem/1 "Barlow",Arial,sans-serif; letter-spacing:.12em; text-transform:uppercase; box-shadow:0 12px 30px #0008; cursor:pointer; transition:transform .2s ease,opacity .2s ease; }
+.intro-play:disabled { opacity:.56; cursor:wait; }
+.intro-play:not(:disabled):hover { transform:scale(1.04); }
+.intro-play:focus-visible { outline:3px solid #e4d7bc; outline-offset:4px; }
+
+/* Event details: quiet rules and aligned facts replace a grid of repeated status boxes. */
+.evd-panel { width:min(100%,58rem); border-color:#aebcab55; border-radius:14px; background:#121c18; }
+.evd-hero { min-height:clamp(10rem,23vh,14rem); padding-bottom:1.35rem; }
+.evd-hero-text { gap:.5rem; }
+.evd-title { max-width:16ch; font-size:clamp(2rem,4vw,3.25rem); line-height:1.04; }
+.evd-body { grid-template-columns:minmax(0,1fr) minmax(11rem,25%); gap:clamp(1rem,3vw,2rem); padding:clamp(1.2rem,3vw,2rem); }
+.evd-body-full { grid-template-columns:1fr; }
+.evd-body-preview .evd-main { align-self:center; }
+.evd-main { gap:1.25rem; }
+.evd-lead { max-width:64ch; margin:0; color:#e8e9df; font-size:1rem; line-height:1.55; }
+.evd-quick { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1.25rem; border-top:1px solid #d8e1d230; }
+.evd-quick div,.evd-quick div.evd-quick-prize { gap:.3rem; min-width:0; padding:.8rem 0 .85rem; border:0; border-bottom:1px solid #d8e1d230; border-radius:0; background:none; }
+.evd-quick dt,.evd-quick div.evd-quick-prize dt { color:#b9cbb5; font-size:.68rem; }
+.evd-quick dd { font-size:.98rem; font-weight:600; line-height:1.4; }
+.evd-register { gap:.6rem; padding:.1rem 0; border:0; background:none; color:#becbbd; }
+.evd-register svg { color:#b9cbb5; }
+.evd-register p { margin:0; font-size:.85rem; line-height:1.4; }
+.evd-sections { grid-template-columns:1fr; gap:1.2rem; }
+.evd-box { padding:1.15rem 0 0; border:0; border-top:1px solid #d8e1d230; border-radius:0; background:none; }
+.evd-box h3,.evd-facts-wrap h3 { margin:0 0 .75rem; color:#f6f2e6; font:700 1.05rem/1.25 "Barlow",Arial,sans-serif; }
+.evd-list { gap:.4rem; padding-left:1.15rem; font-size:.91rem; line-height:1.52; list-style:decimal; }
+.evd-list li { padding-left:.2rem; }
+.evd-list li::marker { color:#aebfa9; }
+.evd-facts-wrap { padding-top:1rem; border-top:1px solid #d8e1d230; }
+.evd-facts { grid-template-columns:1fr; border-top:0; }
+.evd-facts div { grid-template-columns:minmax(8rem,28%) 1fr; gap:.75rem; padding:.45rem 0; }
+.evd-facts dt { color:#b9cbb5; }
+.evd-side { top:1rem; }
+.evd-poster { border-radius:7px; }
+.evd-poster-top figcaption { padding:.55rem .3rem 0; border:0; background:#121c18; color:#aebdad; font-size:.72rem; letter-spacing:.02em; }
+@media (max-width:820px) { .evd-body { grid-template-columns:1fr; } .evd-side { position:static; justify-content:flex-start; } .evd-poster { width:min(100%,16rem); } }
+@media (max-width:560px) { .evd-panel { border-radius:14px 14px 0 0; } .evd-hero { min-height:10rem; } .evd-body { padding:1.1rem; } .evd-quick { gap:0 .9rem; } .evd-quick dd { font-size:.9rem; } .evd-facts div { grid-template-columns:1fr; gap:.12rem; } }
+
+/* A single column grid aligns every programme entry even when one time wraps. */
+.envi9 .schedule-list { margin:0; padding:0; border-top:1px solid #748a75; list-style:none; }
+.envi9 .schedule-list li { display:grid; grid-template-columns:minmax(0,13rem) minmax(0,1fr) minmax(8rem,12rem); align-items:center; gap:1.4rem; min-height:0; padding:1.15rem .25rem; border-bottom:1px solid #526554; background:transparent; transition:none; }
+.envi9 .schedule-list li:hover { transform:none; background:transparent; }
+.envi9 .schedule-list strong { min-width:0; color:#cadcaa; font:700 .82rem/1.3 "Barlow",Arial,sans-serif; letter-spacing:.03em; }
+.envi9 .schedule-list li > span { min-width:0; color:#f4f0df; font:700 clamp(1.2rem,1.85vw,1.6rem)/1.18 var(--arkham-display); letter-spacing:-.02em; }
+.envi9 .schedule-list small { margin:0; color:#bac6b7; font:500 .86rem/1.3 "Barlow",Arial,sans-serif; text-align:right; }
+@media (max-width:700px) { .envi9 .schedule-list li { grid-template-columns:minmax(0,1fr) auto; gap:.3rem .8rem; min-height:0; padding:.95rem 0; } .envi9 .schedule-list strong { grid-column:1/-1; } .envi9 .schedule-list li > span { grid-column:1; } .envi9 .schedule-list small { grid-column:2; align-self:end; max-width:7rem; } }
+@media (max-width:460px) { .envi9 .schedule-list li { grid-template-columns:1fr; } .envi9 .schedule-list strong,.envi9 .schedule-list li > span,.envi9 .schedule-list small { grid-column:1; text-align:left; max-width:none; } }
+
+/* Keep event cards visually stable on hover; focus is shown by an outline. */
+.envi9 .footer-event-card:hover::after { opacity:0; }
+.envi9 .footer-event-card:focus-visible::after { opacity:1; }
+.envi9 .footer-event-card:hover .footer-event-watermark { opacity:.07; }
+.envi9 .footer-event-card:hover .footer-event-photo img { transform:scale(1.02); }

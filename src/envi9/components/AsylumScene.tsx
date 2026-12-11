@@ -19,7 +19,7 @@ type Stop = { at: number; position: [number, number, number]; look: [number, num
 type HallView = "left" | "ahead" | "right";
 type AsylumSceneProps = {
   viewRequest: number; hallView: HallView; hallPoster: number; wing: WingId;
-  onViewChange: (view: HallView) => void; onPosterChange: (index: number) => void; onPosterSelect: (event: Envi9Event) => void;
+  onViewChange: (view: HallView) => void; onPosterChange: (index: number) => void; onPosterHoverChange: (index: number) => void; onPosterSelect: (event: Envi9Event) => void;
   onWalk: (distance: number) => void; onWingChange: (wing: WingId) => void;
 };
 const galleryEvents = events as Envi9Event[];
@@ -749,9 +749,10 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const slate = new THREE.MeshStandardMaterial({ map: roofMap, color: 0x84998d, roughness: .78, metalness: .09 });
   const clockFace = new THREE.MeshStandardMaterial({ color: 0x121b18, roughness: .55, metalness: .2 });
   const clockRim = new THREE.MeshStandardMaterial({ color: 0xb08c59, emissive: 0x6b451d, emissiveIntensity: .35, metalness: .65, roughness: .4 });
+  const posterRim = new THREE.MeshStandardMaterial({ color: 0x617568, metalness: .12, roughness: .8 });
   const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xb87b3b, emissive: 0xff8c2e, emissiveIntensity: .8, roughness: .5 });
   const deadLamp = new THREE.MeshStandardMaterial({ color: 0x36362f, roughness: .85, transparent: true, opacity: .84 });
-  const materials: THREE.Material[] = [corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, lampMaterial, deadLamp];
+  const materials: THREE.Material[] = [corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, posterRim, lampMaterial, deadLamp];
   const geometries: THREE.BufferGeometry[] = [];
   const posterTextures: THREE.Texture[] = [];
   const muralMaps = {
@@ -792,6 +793,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   };
   materials.push(wantedMaterial, harleyGateMaterial, paintMaterials.laugh, paintMaterials.harley);
   const posterMeshes: THREE.Mesh[] = [];
+  const posterGlows: THREE.MeshBasicMaterial[] = [];
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material, parent: THREE.Object3D = scene) => {
     const geometry = new THREE.BoxGeometry(w, h, d);
     const mesh = new THREE.Mesh(geometry, material);
@@ -1329,18 +1331,29 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     box(side * 6.8, 1.65, -39, .14, 1.4, 3.4, panelling);
     for (const z of [-40.3, -37.7]) box(side * 6.3, .45, z, .9, .9, .16, iron);
   }
+  // One baked halo texture is shared by every frame; only opacity changes as the visitor walks.
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = glowCanvas.height = 256;
+  const glowContext = glowCanvas.getContext("2d")!;
+  glowContext.strokeStyle = "#c9e4a0";
+  glowContext.lineWidth = 4;
+  glowContext.shadowColor = "#bce994";
+  glowContext.shadowBlur = 12;
+  glowContext.strokeRect(28, 28, 200, 200);
+  const glowTexture = new THREE.CanvasTexture(glowCanvas);
+  posterTextures.push(glowTexture);
   galleryEvents.forEach((event, index) => {
     const ahead = index === 0;
     const side = index % 2 === 1 ? -1 : 1;
     const depth = Math.floor((index - 1) / 2);
     const z = ahead ? -100.87 : -57 - depth * 8 - (depth >= 4 ? 8 : 0);
     const frame = new THREE.Group();
-    frame.position.set(ahead ? 0 : side * 8.36, ahead ? 4.65 : 4, z);
+    frame.position.set(ahead ? 0 : side * 8.36, ahead ? 4.65 : 4.25, z);
     frame.rotation.y = ahead ? 0 : side === -1 ? Math.PI / 2 : -Math.PI / 2;
     scene.add(frame);
-    box(0, 0, -.15, ahead ? 8.4 : 3.9, ahead ? 8.1 : 5.15, .2, iron, frame);
-    box(0, 0, -.025, ahead ? 7.75 : 3.6, ahead ? 7.55 : 4.85, .06, clockRim, frame);
-    const [planeWidth, planeHeight] = ahead ? [6.8, 7.08] : [3.42, 4.67];
+    box(0, 0, -.15, ahead ? 8.4 : 3.9, ahead ? 8.1 : 4.65, .2, iron, frame);
+    box(0, 0, -.025, ahead ? 7.75 : 3.6, ahead ? 7.55 : 4.35, .06, posterRim, frame);
+    const [planeWidth, planeHeight] = ahead ? [6.8, 7.08] : [3.42, 4.17];
     const texture = posterTexture(event, index, planeWidth / planeHeight, mobile);
     posterTextures.push(texture);
     const geometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
@@ -1352,12 +1365,20 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     poster.userData.eventIndex = index;
     frame.add(poster);
     posterMeshes.push(poster);
-    box(0, ahead ? 3.93 : 2.52, .03, ahead ? 8.55 : 4.1, .12, .22, facadeTrim, frame);
-    box(0, ahead ? -3.93 : -2.52, .03, ahead ? 8.55 : 4.1, .12, .22, facadeTrim, frame);
+    const glowMaterial = new THREE.MeshBasicMaterial({ map: glowTexture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const glowGeometry = new THREE.PlaneGeometry(ahead ? 9.2 : 4.5, ahead ? 8.9 : 5.25);
+    const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+    glow.position.z = .16;
+    frame.add(glow);
+    geometries.push(glowGeometry);
+    materials.push(glowMaterial);
+    posterGlows.push(glowMaterial);
+    box(0, ahead ? 3.93 : 2.27, .03, ahead ? 8.55 : 4.1, .12, .22, facadeTrim, frame);
+    box(0, ahead ? -3.93 : -2.27, .03, ahead ? 8.55 : 4.1, .12, .22, facadeTrim, frame);
     if (ahead) {
       for (const side of [-1, 1]) {
-        box(side * 3.87, 0, .07, .16, 7.85, .15, brass, frame);
-        for (const y of [-3.7, 3.7]) box(side * 3.87, y, .16, .36, .36, .12, clockRim, frame);
+        box(side * 3.87, 0, .07, .16, 7.85, .15, posterRim, frame);
+        for (const y of [-3.7, 3.7]) box(side * 3.87, y, .16, .36, .36, .12, posterRim, frame);
       }
       box(0, 4.18, .07, 4.55, .82, .18, iron, frame);
       const plaqueTexture = mainEventPlaqueTexture();
@@ -1405,15 +1426,15 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     mats: { iron, brass, corridorTrim, stone, lampMaterial, deadLamp },
   });
 
-  return { leaves, posterMeshes, scheduleBoard, setForeground, setClock, wings, dispose: () => { wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, setForeground, setClock, wings, dispose: () => { wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
-export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange }: AsylumSceneProps) {
+export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterHoverChange, onPosterSelect, onWalk, onWingChange }: AsylumSceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const hoverCard = useRef<HTMLDivElement>(null);
-  const gallery = useRef({ viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange });
-  gallery.current = { viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterSelect, onWalk, onWingChange };
+  const gallery = useRef({ viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterHoverChange, onPosterSelect, onWalk, onWingChange });
+  gallery.current = { viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterHoverChange, onPosterSelect, onWalk, onWingChange };
   // Set inside the GSAP context; called when the wing prop changes.
   const travel = useRef<(id: WingId) => void>();
   useEffect(() => { travel.current?.(wing); }, [wing]);
@@ -1514,13 +1535,20 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       return { x: THREE.MathUtils.lerp(a.x, b.x, t), z: THREE.MathUtils.lerp(a.z, b.z, t), yaw: THREE.MathUtils.lerp(a.yaw, b.yaw, t) };
     };
     let reportedPoster = gallery.current.hallPoster;
+    let hoveredPoster = -1;
+    const updatePosterGlow = () => {
+      model.posterGlows.forEach((material, index) => {
+        material.opacity = index === hoveredPoster ? .14 : 0;
+      });
+      render();
+    };
     const reportPoster = () => {
       const { current } = tourSample();
       if (current.view !== reportedView) {
         reportedView = current.view;
         gallery.current.onViewChange(current.view);
       }
-      if (current.index !== reportedPoster) { reportedPoster = current.index; gallery.current.onPosterChange(current.index); }
+      if (current.index !== reportedPoster) { reportedPoster = current.index; updatePosterGlow(); gallery.current.onPosterChange(current.index); }
     };
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -1748,8 +1776,21 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       sponsorHover.pointerType = event.pointerType || "mouse";
       sponsorHover.x = event.clientX; sponsorHover.y = event.clientY; sponsorHover.inside = true;
       if (event.type === "pointermove" && sponsorHover.pointerType !== "touch") showSponsorCard(sponsorAt(event.clientX, event.clientY), event.clientX, event.clientY);
+      if (event.type === "pointermove" && sponsorHover.pointerType !== "touch") {
+        let index = -1;
+        if (state.progress >= .98 && !inWing()) {
+          const bounds = surface.getBoundingClientRect();
+          pointer.set(((event.clientX - bounds.left) / bounds.width) * 2 - 1, -((event.clientY - bounds.top) / bounds.height) * 2 + 1);
+          raycaster.setFromCamera(pointer, camera);
+          const hit = raycaster.intersectObjects(model.posterMeshes, false)[0];
+          if (hit) index = hit.object.userData.eventIndex as number;
+        }
+        if (index !== hoveredPoster) { hoveredPoster = index; surface.style.cursor = index >= 0 ? "pointer" : ""; updatePosterGlow(); gallery.current.onPosterHoverChange(index); }
+      }
     };
-    const leaveSponsorPointer = () => { sponsorHover.inside = false; if (sponsorHover.pointerType !== "touch") hideSponsorCard(); };
+    const leaveSponsorPointer = () => { sponsorHover.inside = false; if (sponsorHover.pointerType !== "touch") hideSponsorCard(); if (hoveredPoster >= 0) { hoveredPoster = -1; surface.style.cursor = ""; updatePosterGlow(); gallery.current.onPosterHoverChange(-1); } };
+    const focusPoster = () => { hoveredPoster = gallery.current.hallPoster; updatePosterGlow(); gallery.current.onPosterHoverChange(hoveredPoster); };
+    const blurPoster = () => { hoveredPoster = -1; updatePosterGlow(); gallery.current.onPosterHoverChange(-1); };
     const openSponsor = (event: MouseEvent) => {
       const index = sponsorAt(event.clientX, event.clientY);
       if (index < 0) { hideSponsorCard(); return; }
@@ -1788,6 +1829,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     surface.addEventListener("pointerdown", trackSponsorPointer);
     surface.addEventListener("pointermove", trackSponsorPointer);
     surface.addEventListener("pointerleave", leaveSponsorPointer);
+    surface.addEventListener("focus", focusPoster);
+    surface.addEventListener("blur", blurPoster);
     surface.addEventListener("keydown", openFocusedPoster);
     window.addEventListener("keydown", turnSponsorWithArrow);
     const timeline = gsap.timeline({
@@ -1862,6 +1905,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       surface.removeEventListener("pointerdown", trackSponsorPointer);
       surface.removeEventListener("pointermove", trackSponsorPointer);
       surface.removeEventListener("pointerleave", leaveSponsorPointer);
+      surface.removeEventListener("focus", focusPoster);
+      surface.removeEventListener("blur", blurPoster);
       surface.removeEventListener("keydown", openFocusedPoster);
       window.removeEventListener("keydown", turnSponsorWithArrow);
       document.removeEventListener("visibilitychange", render);

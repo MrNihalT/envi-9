@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInView, useReducedMotion } from "motion/react";
 import { Pause, Play, Spade } from "lucide-react";
 import { pastEvents, type ArchiveCard } from "../data/pastEvents";
@@ -14,6 +14,13 @@ function ArchiveCardFace({ card, index, featured, showVideo, playVideo }: {
   showVideo: boolean;
   playVideo: boolean;
 }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (playVideo) void video.play().catch(() => {});
+    else video.pause();
+  }, [playVideo, showVideo]);
   return (
     <div className="archive-card" data-suit={index % 4} aria-hidden={featured ? undefined : true}>
       <span className="archive-card-corner" aria-hidden="true"><b>J</b><Spade fill="currentColor" /></span>
@@ -24,13 +31,11 @@ function ArchiveCardFace({ card, index, featured, showVideo, playVideo }: {
         ) : showVideo ? (
           <>
             <video
-              ref={node => { if (node) node.defaultMuted = true; }}
+              ref={node => { videoRef.current = node; if (node) node.defaultMuted = true; }}
               src={card.src}
               poster={card.poster}
               muted
               autoPlay={playVideo}
-              controls
-              controlsList="nofullscreen"
               playsInline
               preload="metadata"
               aria-label={`${card.caption}. ${card.alt}`}
@@ -101,11 +106,8 @@ export function PastEvents() {
         onPointerEnter={event => { if (event.pointerType === "mouse") setHovered(true); }}
         onPointerLeave={event => { if (event.pointerType === "mouse") setHovered(false); }}
         onFocusCapture={event => { if (event.target.matches(":focus-visible")) setPaused(true); }}
-        onPointerDownCapture={event => {
-          if (event.target instanceof HTMLVideoElement && event.target.getBoundingClientRect().bottom - event.clientY < 52) setPaused(true);
-        }}
         onKeyDown={event => {
-          if (event.target instanceof HTMLVideoElement || event.altKey || event.ctrlKey || event.metaKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+          if (event.altKey || event.ctrlKey || event.metaKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
           event.preventDefault();
           setPaused(true);
           step(event.key === "ArrowLeft" ? -1 : 1);
@@ -140,7 +142,7 @@ export function PastEvents() {
               const featured = activeIndex === index;
               return (
                 <li key={card.src} className="archive-wheel-card" data-start={index === 0 ? "" : undefined}>
-                  <ArchiveCardFace card={card} index={index} featured={featured} showVideo={featured && visible} playVideo={!reducedMotion} />
+                  <ArchiveCardFace card={card} index={index} featured={featured} showVideo={featured && visible && !reducedMotion} playVideo={autoplay} />
                   {!featured && (
                     <button
                       type="button"
