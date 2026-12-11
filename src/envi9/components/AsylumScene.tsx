@@ -9,6 +9,7 @@ import { events } from "../data/events";
 import { sponsors } from "../data/sponsors";
 import type { Envi9Event } from "../data/types";
 import { displayPoster, known, posterDetailsConfirmed } from "../data/eventMeta";
+import { hallPosters } from "../data/hallPosters";
 import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
 import { DOOR_NORTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
 import { createHallTour } from "../scene/hallTour";
@@ -393,10 +394,13 @@ function clockDialTexture(mobile = false) {
 }
 
 function posterTexture(event: Envi9Event, index: number, planeAspect: number, mobile = false) {
+  const currentPoster = hallPosters[event.id]?.[0];
   const canvas = document.createElement("canvas");
   const scale = 1;
-  const logicalW = 640;
-  const logicalH = 840;
+  const logicalW = currentPoster ? (mobile ? 768 : 1024) : 640;
+  const logicalH = currentPoster
+    ? Math.round(logicalW * currentPoster.height * (currentPoster.visibleFraction ?? 1) / currentPoster.width)
+    : 840;
   canvas.width = Math.round(logicalW * scale);
   canvas.height = Math.round(logicalH * scale);
   const ctx = canvas.getContext("2d")!;
@@ -417,33 +421,37 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = mobile ? 2 : 4;
-  if (event.eventPoster) {
+  if (currentPoster || event.eventPoster) {
     const image = new Image();
     image.decoding = "async";
     image.onload = () => {
-      const imageAspect = image.naturalWidth / image.naturalHeight;
-      // Draw in plane units so the image does not stretch when the canvas maps onto a tall wall frame.
-      const canvasAspect = logicalW / logicalH;
-      const stretch = canvasAspect / planeAspect;
-      const fitWidth = Math.min(logicalW, logicalH * imageAspect * stretch);
-      const fitHeight = fitWidth / imageAspect / stretch;
+      const sourceHeight = image.naturalHeight * (currentPoster?.visibleFraction ?? 1);
       ctx.fillStyle = "#111b18";
       ctx.fillRect(0, 0, logicalW, logicalH);
-      if (!posterDetailsConfirmed) {
-        // The approved title crop fills the mount; its sample fee and QR remain out of view.
-        // Phones use a dimmed cover draw instead of the costly blurred backdrop.
-        ctx.save();
-        if (mobile) ctx.globalAlpha = .3;
-        else ctx.filter = "blur(30px) brightness(.38)";
-        const coverWidth = Math.max(logicalW, logicalH * imageAspect * stretch);
-        const coverHeight = coverWidth / imageAspect / stretch;
-        ctx.drawImage(image, (logicalW - coverWidth) / 2, (logicalH - coverHeight) / 2, coverWidth, coverHeight);
-        ctx.restore();
+      if (currentPoster) {
+        // The mount and canvas both match the supplied image's visible aspect ratio.
+        ctx.drawImage(image, 0, 0, image.naturalWidth, sourceHeight, 0, 0, logicalW, logicalH);
+      } else {
+        const imageAspect = image.naturalWidth / sourceHeight;
+        // Legacy title previews keep their aspect ratio inside the existing mounts.
+        const stretch = (logicalW / logicalH) / planeAspect;
+        const fitWidth = Math.min(logicalW, logicalH * imageAspect * stretch);
+        const fitHeight = fitWidth / imageAspect / stretch;
+        if (!posterDetailsConfirmed) {
+          // The title crop remains readable without displaying sample fees and QR codes.
+          ctx.save();
+          if (mobile) ctx.globalAlpha = .3;
+          else ctx.filter = "blur(30px) brightness(.38)";
+          const coverWidth = Math.max(logicalW, logicalH * imageAspect * stretch);
+          const coverHeight = coverWidth / imageAspect / stretch;
+          ctx.drawImage(image, (logicalW - coverWidth) / 2, (logicalH - coverHeight) / 2, coverWidth, coverHeight);
+          ctx.restore();
+        }
+        ctx.drawImage(image, (logicalW - fitWidth) / 2, (logicalH - fitHeight) / 2, fitWidth, fitHeight);
       }
-      ctx.drawImage(image, (logicalW - fitWidth) / 2, (logicalH - fitHeight) / 2, fitWidth, fitHeight);
       texture.needsUpdate = true;
     };
-    image.src = displayPoster(event.eventPoster);
+    image.src = currentPoster?.src ?? displayPoster(event.eventPoster!);
   }
   return texture;
 }
@@ -1344,6 +1352,13 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   posterTextures.push(glowTexture);
   galleryEvents.forEach((event, index) => {
     const ahead = index === 0;
+    const suppliedPoster = hallPosters[event.id]?.[0];
+    const planeWidth = ahead ? 6.8 : 3.42;
+    const planeHeight = suppliedPoster
+      ? planeWidth * suppliedPoster.height * (suppliedPoster.visibleFraction ?? 1) / suppliedPoster.width
+      : ahead ? 7.08 : 4.17;
+    const outerWidth = ahead ? 8.4 : planeWidth + .48;
+    const outerHeight = ahead ? 8.1 : planeHeight + .48;
     const side = index % 2 === 1 ? -1 : 1;
     const depth = Math.floor((index - 1) / 2);
     const z = ahead ? -100.87 : -57 - depth * 8 - (depth >= 4 ? 8 : 0);
@@ -1351,9 +1366,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     frame.position.set(ahead ? 0 : side * 8.36, ahead ? 4.65 : 4.25, z);
     frame.rotation.y = ahead ? 0 : side === -1 ? Math.PI / 2 : -Math.PI / 2;
     scene.add(frame);
-    box(0, 0, -.15, ahead ? 8.4 : 3.9, ahead ? 8.1 : 4.65, .2, iron, frame);
-    box(0, 0, -.025, ahead ? 7.75 : 3.6, ahead ? 7.55 : 4.35, .06, posterRim, frame);
-    const [planeWidth, planeHeight] = ahead ? [6.8, 7.08] : [3.42, 4.17];
+    box(0, 0, -.15, outerWidth, outerHeight, .2, iron, frame);
+    box(0, 0, -.025, ahead ? 7.75 : planeWidth + .18, ahead ? 7.55 : planeHeight + .18, .06, posterRim, frame);
     const texture = posterTexture(event, index, planeWidth / planeHeight, mobile);
     posterTextures.push(texture);
     const geometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
@@ -1366,15 +1380,15 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     frame.add(poster);
     posterMeshes.push(poster);
     const glowMaterial = new THREE.MeshBasicMaterial({ map: glowTexture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-    const glowGeometry = new THREE.PlaneGeometry(ahead ? 9.2 : 4.5, ahead ? 8.9 : 5.25);
+    const glowGeometry = new THREE.PlaneGeometry(ahead ? 9.2 : outerWidth + .6, ahead ? 8.9 : outerHeight + .6);
     const glow = new THREE.Mesh(glowGeometry, glowMaterial);
     glow.position.z = .16;
     frame.add(glow);
     geometries.push(glowGeometry);
     materials.push(glowMaterial);
     posterGlows.push(glowMaterial);
-    box(0, ahead ? 3.93 : 2.27, .03, ahead ? 8.55 : 4.1, .12, .22, facadeTrim, frame);
-    box(0, ahead ? -3.93 : -2.27, .03, ahead ? 8.55 : 4.1, .12, .22, facadeTrim, frame);
+    box(0, ahead ? 3.93 : outerHeight / 2 - .055, .03, ahead ? 8.55 : outerWidth + .2, .12, .22, facadeTrim, frame);
+    box(0, ahead ? -3.93 : -.5 * outerHeight + .055, .03, ahead ? 8.55 : outerWidth + .2, .12, .22, facadeTrim, frame);
     if (ahead) {
       for (const side of [-1, 1]) {
         box(side * 3.87, 0, .07, .16, 7.85, .15, posterRim, frame);

@@ -5,6 +5,7 @@ import { useLenis } from "lenis/react";
 import { ArrowLeft, CalendarDays, Clock, ExternalLink, IndianRupee, MapPin, Maximize2, Ticket, Trophy, Users, X } from "lucide-react";
 import type { Envi9Event } from "../data/types";
 import { categorySuits, dialogArt, displayPoster, displayPosterSize, fileNumber, known, posterDetailsConfirmed, posterOriginal, type EventDetails } from "../data/eventMeta";
+import { hallPosters, type HallPoster } from "../data/hallPosters";
 
 interface EventQRModalProps {
   event: Envi9Event | null;
@@ -34,10 +35,16 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const changedView = useRef(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
   const [posterView, setPosterView] = useState(false);
+  const [posterIndex, setPosterIndex] = useState(0);
 
   const details = event as EventDetails;
   const art = dialogArt(event.id);
   const poster = event.eventPoster;
+  const eventHallPosters = hallPosters[event.id];
+  const fullPosters: HallPoster[] | null = eventHallPosters ?? (poster && posterDetailsConfirmed
+    ? [{ src: posterOriginal(poster), label: `${event.title} poster`, width: 900, height: 1200 }]
+    : null);
+  const activePoster = fullPosters?.[posterIndex];
   const suit = categorySuits[event.category];
   const file = fileNumber(event.id);
   const canPay = !event.preview && Boolean(event.payment?.qrSrc && event.payment.upiId && event.payment.payeeName && event.fee.trim());
@@ -116,18 +123,18 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
 
         <div ref={bodyRef} data-lenis-prevent className="evd-scroll">
           <AnimatePresence mode="wait" initial={false}>
-          {posterView && poster && posterDetailsConfirmed ? <motion.div key="poster" className="evd-poster-view"
+          {posterView && activePoster ? <motion.div key="poster" className="evd-poster-view"
             initial="hidden" animate="shown" exit="hidden"
             variants={{ hidden: { opacity: 0, x: reducedMotion ? 0 : 12 }, shown: { opacity: 1, x: 0 } }}
             transition={{ duration: reducedMotion ? 0 : .18, ease: "easeOut" }}
             onAnimationComplete={state => { if (state === "shown" && changedView.current) backButton.current?.focus({ preventScroll: true }); }}>
             <div className="evd-poster-bar">
               <button ref={backButton} type="button" className="evd-chip" onClick={() => setPosterView(false)}><ArrowLeft aria-hidden="true" size={16} /> Back to {event.title}</button>
-              <a className="evd-chip" href={posterOriginal(poster)} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" size={15} /> Open original<span className="sr-only"> (opens in a new tab)</span></a>
+              <a className="evd-chip" href={activePoster.src} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" size={15} /> Open original<span className="sr-only"> (opens in a new tab)</span></a>
             </div>
-            <h2 id={titleId} className="sr-only">{event.title} poster</h2>
+            <h2 id={titleId} className="sr-only">{activePoster.label}</h2>
             <p id={descriptionId} className="sr-only">Full event poster.</p>
-            <img className="evd-poster-full" src={posterOriginal(poster)} alt={`${event.title} event poster for ENVI 9`} />
+            <img className="evd-poster-full" src={activePoster.src} alt={activePoster.label} width={activePoster.width} height={activePoster.height} />
           </motion.div> : <motion.div key="details" className="evd-details-view"
             initial="hidden" animate="shown" exit="hidden"
             variants={{ hidden: { opacity: 0, x: reducedMotion ? 0 : -12 }, shown: { opacity: 1, x: 0 } }}
@@ -143,7 +150,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
               </div>
             </header>
 
-            <div className={`evd-body${poster ? "" : " evd-body-full"}${event.preview ? " evd-body-preview" : ""}`}>
+            <div className={`evd-body${poster || fullPosters ? "" : " evd-body-full"}${event.preview ? " evd-body-preview" : ""}`}>
               <div className="evd-main">
                 <p id={descriptionId} className="evd-lead">{event.preview ? "Event details and registration will be announced by the organizers." : event.description}</p>
 
@@ -184,16 +191,25 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                   <dl className="evd-facts">{extraFacts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
                 </section>}
 
-                {poster && <section className="evd-side" aria-label={`${event.title} event poster`}>
-                <h3 className="evd-poster-heading">Event poster</h3>
-                {posterDetailsConfirmed
-                  ? <button ref={posterButton} type="button" className="evd-poster" onClick={() => setPosterView(true)}>
-                      <img src={poster} alt={`${event.title} event poster for ENVI 9`} width={900} height={1200} />
-                      <span className="evd-poster-hint"><Maximize2 aria-hidden="true" size={14} /> View full poster</span>
-                    </button>
-                  // Title section only: printed fee, date, contacts and QR remain hidden until verified.
+                {(poster || fullPosters) && <section className="evd-side" aria-label={`${event.title} event poster`}>
+                <h3 className="evd-poster-heading">{fullPosters?.length === 2 ? "Posters and rules" : "Event poster"}</h3>
+                {fullPosters
+                  ? <div className="evd-poster-gallery">{fullPosters.map((item, index) => item.visibleFraction
+                    ? <figure key={item.src} className="evd-poster evd-poster-crop" style={{ aspectRatio: `${item.width} / ${item.height * item.visibleFraction}` }}>
+                        <img src={item.src} alt={item.label} width={item.width} height={item.height} loading="lazy" decoding="async" />
+                        <figcaption>Confirmed prize amounts are listed above.</figcaption>
+                      </figure>
+                    : <button key={item.src} type="button" className="evd-poster" onClick={click => {
+                      posterButton.current = click.currentTarget;
+                      setPosterIndex(index);
+                      setPosterView(true);
+                    }} aria-label={`View full ${item.label}`}>
+                      <img src={item.src} alt={item.label} width={item.width} height={item.height} loading="lazy" decoding="async" />
+                      <span className="evd-poster-hint"><Maximize2 aria-hidden="true" size={14} /> View full image</span>
+                    </button>)}</div>
+                  // Old template: printed fee, date, contacts and QR remain hidden until verified.
                   : <figure className="evd-poster evd-poster-top">
-                      <img src={displayPoster(poster)} alt={`${event.title} event poster title for ENVI 9`} {...displayPosterSize} loading="lazy" decoding="async" />
+                      <img src={displayPoster(poster!)} alt={`${event.title} event poster title for ENVI 9`} {...displayPosterSize} loading="lazy" decoding="async" />
                       <figcaption>Poster artwork preview</figcaption>
                     </figure>}
                 </section>}
