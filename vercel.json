@@ -8,6 +8,8 @@
   ],
   "rewrites": [
     { "source": "/events", "destination": "/events.html" },
+    { "source": "/events/hackathon", "destination": "/events/hackathon.html" },
+    { "source": "/events/star-of-envi", "destination": "/events/star-of-envi.html" },
     { "source": "/schedule", "destination": "/schedule.html" },
     {
       "source": "/google(.*)\\.html",

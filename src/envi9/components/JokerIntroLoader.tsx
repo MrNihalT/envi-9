@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Play } from "lucide-react";
 import { useLenis } from "lenis/react";
 
 interface JokerIntroLoaderProps {
   onReveal: (ready: boolean) => void;
 }
 
-/** Opening curtain: prepare the scene behind the logo, then wait for the visitor to enter. */
+/** Opening curtain: prepare the scene behind the logo, then reveal the site. */
 export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
   const reducedMotion = useReducedMotion() === true;
   const [visible, setVisible] = useState(true);
   const [blocking, setBlocking] = useState(true);
-  const [ready, setReady] = useState(false);
   const finished = useRef(false);
-  const playButton = useRef<HTMLButtonElement>(null);
   const lenis = useLenis();
 
   const finish = useCallback(() => {
@@ -26,6 +23,7 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
 
   useEffect(() => {
     if (finished.current) return;
+    if (reducedMotion) { finish(); return; }
     const imageReady = Promise.allSettled(["/logo/Logo-fast.webp"].map(src => {
       const image = new Image();
       image.src = src;
@@ -47,7 +45,7 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
     let cancelled = false;
 
     Promise.all([minimum, Promise.race([Promise.allSettled([imageReady, fontsReady, sceneReady]), limit])])
-      .then(() => { if (!cancelled) setReady(true); });
+      .then(() => { if (!cancelled) finish(); });
 
     return () => {
       cancelled = true;
@@ -55,9 +53,7 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
       clearTimeout(limitTimer);
       if (sceneReadyListener) window.removeEventListener("envi9-scene-ready", sceneReadyListener);
     };
-  }, []);
-
-  useEffect(() => { if (ready) playButton.current?.focus({ preventScroll: true }); }, [ready]);
+  }, [finish, reducedMotion]);
 
   useEffect(() => {
     if (!blocking) return;
@@ -77,11 +73,10 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
   }, [blocking, lenis]);
 
   return <AnimatePresence onExitComplete={() => setBlocking(false)}>
-    {visible && <motion.div className="intro-overlay" role="dialog" aria-modal="true" aria-label="Enter ENVI 9" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
+    {visible && <motion.div className="intro-overlay" role="status" aria-label="Loading ENVI 9" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
       transition={{ duration: reducedMotion ? 0 : .42, ease: [.76, 0, .24, 1] }}>
       <div className="intro-logo">
         <img className="intro-envi-logo" src="/logo/Logo-fast.webp" alt="" width="900" height="900" />
-        <button ref={playButton} type="button" className="intro-play" onClick={finish} disabled={!ready}><Play size={18} fill="currentColor" aria-hidden="true" />{ready ? "Play" : "Preparing…"}</button>
       </div>
     </motion.div>}
   </AnimatePresence>;

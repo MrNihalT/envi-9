@@ -596,13 +596,6 @@
   .asylum-step-gate,.asylum-step-threshold { min-height:55svh; }
 }
 
-/* The inauguration curtain stays put until the visitor starts the experience. */
-.intro-logo { display:flex; flex-direction:column; align-items:center; gap:clamp(1rem,3vh,1.7rem); }
-.intro-play { display:inline-flex; align-items:center; justify-content:center; gap:.65rem; min-width:8.5rem; min-height:3.15rem; padding:.7rem 1.5rem; border:1px solid #d3d5ca; border-radius:999px; background:#f5f1e8; color:#111b17; font:700 .9rem/1 "Barlow",Arial,sans-serif; letter-spacing:.12em; text-transform:uppercase; box-shadow:0 12px 30px #0008; cursor:pointer; transition:transform .2s ease,opacity .2s ease; }
-.intro-play:disabled { opacity:.56; cursor:wait; }
-.intro-play:not(:disabled):hover { transform:scale(1.04); }
-.intro-play:focus-visible { outline:3px solid #e4d7bc; outline-offset:4px; }
-
 /* Event details: quiet rules and aligned facts replace a grid of repeated status boxes. */
 .evd-panel { width:min(100%,58rem); border-color:#aebcab55; border-radius:14px; background:#121c18; }
 .evd-hero { min-height:clamp(10rem,23vh,14rem); padding-bottom:1.35rem; }

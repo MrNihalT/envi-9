@@ -7,6 +7,12 @@
     <loc>https://www.envifest.in/events</loc>
   </url>
   <url>
+    <loc>https://www.envifest.in/events/hackathon</loc>
+  </url>
+  <url>
+    <loc>https://www.envifest.in/events/star-of-envi</loc>
+  </url>
+  <url>
     <loc>https://www.envifest.in/schedule</loc>
   </url>
 </urlset>
