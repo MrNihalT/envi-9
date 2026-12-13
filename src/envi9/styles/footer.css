@@ -1,0 +1,108 @@
+/* Site finale (sections/SiteFooter.tsx): a closing scene, then links, contacts, location and credits.
+   Arkham palette: ivory on deep green, Fraunces display and Barlow text. Motion is CSS hover/focus only. */
+
+.site-finale { --finale-ink:#f4f0df; --finale-sub:#c6d0c0; --finale-accent:#c9dd8f; --finale-line:#5d6f5c; --finale-bg:#0c1511;
+  position:relative; isolation:isolate; overflow:hidden; background:var(--finale-bg); color:var(--finale-ink); font-family:"Barlow",Arial,sans-serif; }
+
+/* ------------------------------------------------------------ closing scene */
+.finale-stage { position:relative; isolation:isolate; border-bottom:1px solid var(--finale-line); }
+.finale-stage::before { content:""; position:absolute; inset:0; z-index:-2;
+  background:linear-gradient(90deg,#0c1511 8%,#0c1511d9 48%,#0c151199),linear-gradient(0deg,#0c1511,transparent 40%),url('/arkham-asylum-reference.webp') center 62%/cover no-repeat; }
+.finale-stage::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; opacity:.35;
+  background:repeating-linear-gradient(90deg,transparent 0 46px,#f4f0df08 47px 48px); }
+.finale-stage-inner { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr); align-items:center; gap:clamp(2rem,5vw,5rem); min-height:min(78svh,760px); padding-block:clamp(5rem,10vw,8.5rem); }
+.finale-kicker { display:flex; align-items:center; gap:.6rem; margin:0 0 1.4rem; color:var(--finale-accent); font:700 .8rem/1.3 "Barlow",sans-serif; letter-spacing:.2em; text-transform:uppercase; }
+.finale-kicker span { color:#e9bcbf; }
+.finale-title { margin:0; font:normal clamp(4.2rem,10vw,10.5rem)/.84 var(--arkham-display,"Fraunces",Georgia,serif); letter-spacing:-.035em; text-transform:uppercase;
+  -webkit-mask-image:url('/scratch-type-mask.svg'); mask-image:url('/scratch-type-mask.svg'); -webkit-mask-size:360px 170px; mask-size:360px 170px; }
+.finale-title em { font-style:normal; color:var(--finale-accent); }
+.finale-lead { margin:1.6rem 0 0; color:var(--finale-sub); font:600 .95rem/1.5 "Barlow",sans-serif; letter-spacing:.3em; text-transform:uppercase; }
+.finale-actions { display:flex; flex-wrap:wrap; gap:.8rem; margin-top:2.4rem; }
+.finale-button { display:inline-flex; align-items:center; gap:.55rem; min-height:48px; padding:.75rem 1.35rem; border:1px solid #f4f0df66; border-radius:999px; color:var(--finale-ink); font:700 .95rem/1 "Barlow",sans-serif; letter-spacing:.04em; text-decoration:none; transition:transform .2s ease,background-color .2s ease,border-color .2s ease; }
+.finale-button:hover { transform:translateY(-2px); border-color:var(--finale-ink); background:#f4f0df14; }
+.finale-button-primary { border-color:transparent; background:var(--finale-ink); color:#101a15; }
+.finale-button-primary:hover { background:#fffaf0; }
+.finale-button svg { transition:transform .2s ease; }
+.finale-button:hover svg { transform:translate(2px,-2px); }
+
+/* A fanned hand of three suits and the wild card on top; spreads a little when hovered. */
+.finale-hand { position:relative; justify-self:center; width:min(100%,330px); aspect-ratio:5/6; }
+.finale-card { --tilt:0deg; --shift:0px; position:absolute; left:50%; bottom:6%; display:grid; place-items:center; width:58%; aspect-ratio:5/7; border:1px solid #f4f0df55; border-radius:14px;
+  background:linear-gradient(160deg,#1c2a23,#0f1814 70%); box-shadow:0 18px 40px #0009,inset 0 0 0 6px #0c1511,inset 0 0 0 7px #f4f0df22; color:var(--finale-ink);
+  transform:translateX(calc(-50% + var(--shift))) rotate(var(--tilt)); transform-origin:50% 115%; transition:transform .45s cubic-bezier(.2,.8,.2,1); }
+.finale-card b { position:absolute; top:.7rem; left:.85rem; font:700 1.25rem/1 var(--arkham-display,"Fraunces",Georgia,serif); }
+.finale-card i { font:normal clamp(3rem,7vw,4.6rem)/1 Georgia,serif; opacity:.85; }
+.finale-card-1 { --tilt:-22deg; --shift:-18px; }
+.finale-card-2 { --tilt:-8deg; --shift:-6px; color:#e9bcbf; }
+.finale-card-3 { --tilt:7deg; --shift:6px; }
+.finale-card-joker { --tilt:20deg; --shift:18px; border-color:#c9dd8f99; background:linear-gradient(160deg,#f4f0df,#d9d2b8); color:#101a15; box-shadow:0 22px 46px #000a,inset 0 0 0 6px #f4f0df,inset 0 0 0 7px #101a1533; }
+.finale-card-joker i { color:#a30f28; }
+.finale-card-joker small { position:absolute; bottom:.9rem; font:700 .62rem/1 "Barlow",sans-serif; letter-spacing:.22em; text-transform:uppercase; }
+.finale-stage:hover .finale-card-1 { --tilt:-30deg; --shift:-34px; }
+.finale-stage:hover .finale-card-2 { --tilt:-12deg; --shift:-12px; }
+.finale-stage:hover .finale-card-3 { --tilt:10deg; --shift:12px; }
+.finale-stage:hover .finale-card-joker { --tilt:28deg; --shift:34px; }
+
+/* ------------------------------------------------------------ information columns */
+.finale-columns { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.75fr) minmax(0,1fr) minmax(0,1.25fr); gap:clamp(2rem,4vw,3.5rem); padding-block:clamp(3.5rem,6vw,5rem); }
+.finale-col { min-width:0; }
+.finale-heading { margin:0 0 1.2rem; color:var(--finale-accent); font:700 .78rem/1.3 "Barlow",sans-serif; letter-spacing:.2em; text-transform:uppercase; }
+.finale-brand p { max-width:30ch; margin:1.2rem 0 0; color:var(--finale-sub); font-size:1.02rem; line-height:1.6; }
+.finale-wordmark { display:inline-block; color:var(--finale-ink); text-decoration:none; }
+.finale-wordmark .wordmark { font-size:2.6rem; }
+.finale-socials { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.5rem 0 0; padding:0; list-style:none; }
+.finale-socials a { display:inline-flex; align-items:center; gap:.35rem; min-height:40px; padding:.45rem .9rem; border:1px solid var(--finale-line); border-radius:999px; color:var(--finale-ink); font-weight:600; text-decoration:none; transition:border-color .2s,background-color .2s; }
+.finale-socials a:hover { border-color:var(--finale-accent); background:#c9dd8f14; }
+
+.finale-links { display:grid; gap:.15rem; margin:0; padding:0; list-style:none; }
+.finale-links a { position:relative; display:inline-block; padding:.35rem 0; color:var(--finale-ink); font-size:1.02rem; font-weight:500; text-decoration:none; }
+.finale-links a::after { content:""; position:absolute; left:0; right:0; bottom:.2rem; height:1px; background:var(--finale-accent); transform:scaleX(0); transform-origin:left; transition:transform .25s ease; }
+.finale-links a:hover::after,.finale-links a:focus-visible::after { transform:scaleX(1); }
+
+.finale-people { display:grid; gap:1.15rem; margin:0; padding:0; list-style:none; }
+.finale-people li { display:grid; gap:.2rem; min-width:0; }
+.finale-role { color:var(--finale-sub); font-size:.72rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+.finale-people strong { font:normal 1.15rem/1.2 var(--arkham-display,"Fraunces",Georgia,serif); }
+.finale-people a { display:inline-flex; align-items:center; gap:.4rem; width:fit-content; max-width:100%; color:#d4e7a1; font-size:.92rem; overflow-wrap:anywhere; text-decoration:none; }
+.finale-people a svg { flex:none; }
+.finale-people a:hover { text-decoration:underline; text-underline-offset:3px; }
+
+.finale-visit address { margin:0; color:var(--finale-sub); font-style:normal; font-size:1rem; line-height:1.6; }
+.finale-visit address strong { color:var(--finale-ink); }
+.finale-map { position:relative; margin-top:1.2rem; overflow:hidden; aspect-ratio:16/10; border:1px solid var(--finale-line); border-radius:14px; background:#16211b; }
+.finale-map iframe { display:block; width:100%; height:100%; border:0; filter:grayscale(.35) invert(.9) hue-rotate(180deg) contrast(.9); }
+.finale-map-link { display:inline-flex; align-items:center; gap:.4rem; margin-top:.9rem; color:#d4e7a1; font-weight:600; text-decoration:none; }
+.finale-map-link:hover { text-decoration:underline; text-underline-offset:3px; }
+
+/* ------------------------------------------------------------ base line */
+.finale-base { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 2rem; padding-block:1.6rem 2.2rem; border-top:1px solid var(--finale-line); color:#9fae9b; font-size:.9rem; }
+.finale-base p { margin:0; }
+.finale-top { display:inline-flex; align-items:center; gap:.35rem; margin-left:auto; min-height:40px; color:var(--finale-ink); font-weight:700; text-decoration:none; }
+.finale-top svg { transition:transform .2s ease; }
+.finale-top:hover svg { transform:translateY(-3px); }
+
+.site-finale a:focus-visible { outline:3px solid #f0dcaa; outline-offset:3px; border-radius:6px; }
+
+/* ------------------------------------------------------------ responsive and reduced motion */
+@media (max-width:1040px) {
+  .finale-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .finale-stage-inner { grid-template-columns:1fr; min-height:0; padding-block:4.5rem 3.5rem; }
+  .finale-hand { order:-1; width:min(62%,230px); }
+  .finale-lead { letter-spacing:.2em; }
+  .finale-stage::before { background:linear-gradient(180deg,#0c1511e6,#0c1511b3 45%,#0c1511),url('/arkham-asylum-reference.webp') 50% 70%/auto 640px no-repeat; }
+}
+@media (max-width:620px) {
+  .finale-columns { grid-template-columns:1fr; }
+  .finale-base { flex-direction:column; align-items:flex-start; }
+  .finale-top { margin-left:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .finale-card,.finale-button,.finale-button svg,.finale-links a::after,.finale-top svg { transition:none; }
+  .finale-stage:hover .finale-card-1 { --tilt:-22deg; --shift:-18px; }
+  .finale-stage:hover .finale-card-2 { --tilt:-8deg; --shift:-6px; }
+  .finale-stage:hover .finale-card-3 { --tilt:7deg; --shift:6px; }
+  .finale-stage:hover .finale-card-joker { --tilt:20deg; --shift:18px; }
+  .finale-button:hover { transform:none; }
+}

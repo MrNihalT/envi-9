@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ARCHIVE_CINEMA_EVENT, archiveCinemaRunning } from "../scene/archiveCinemaSignal";
 
 function bootOnsets(buffer: AudioBuffer) {
   const data = buffer.getChannelData(0);
@@ -137,6 +138,46 @@ export function useStorySound() {
     context.current = null;
     if (audio && audio.state !== "closed") void audio.close().catch(() => {});
   }, []);
+
+  // Projector hum in the Archive room: a quiet, low synthesized motor with a soft shutter flutter. It plays only
+  // while sound is on and the picture house is showing (visitor in the room, tab visible), and fades out otherwise.
+  useEffect(() => {
+    const audio = context.current;
+    if (!enabled || !unlocked || !audio) return;
+    let hum: { stop: () => void } | null = null;
+    const start = () => {
+      if (hum || audio.state !== "running") return;
+      const now = audio.currentTime;
+      const motor = audio.createOscillator();
+      const shutter = audio.createOscillator();
+      const flutter = audio.createGain();
+      const tone = audio.createBiquadFilter();
+      const level = audio.createGain();
+      motor.type = "sawtooth"; motor.frequency.value = 52;
+      shutter.type = "square"; shutter.frequency.value = 24;
+      flutter.gain.value = .006;
+      tone.type = "lowpass"; tone.frequency.value = 170; tone.Q.value = .7;
+      level.gain.setValueAtTime(.0001, now);
+      level.gain.linearRampToValueAtTime(.018, now + .8);
+      shutter.connect(flutter).connect(level.gain);
+      motor.connect(tone).connect(level).connect(audio.destination);
+      motor.start(now); shutter.start(now);
+      hum = {
+        stop: () => {
+          const end = audio.currentTime;
+          level.gain.cancelScheduledValues(end);
+          level.gain.setValueAtTime(level.gain.value, end);
+          level.gain.linearRampToValueAtTime(.0001, end + .4);
+          motor.stop(end + .45); shutter.stop(end + .45);
+        },
+      };
+    };
+    const stop = () => { try { hum?.stop(); } catch { /* the context may already be closed */ } hum = null; };
+    const follow = () => (archiveCinemaRunning() ? start() : stop());
+    follow();
+    window.addEventListener(ARCHIVE_CINEMA_EVENT, follow);
+    return () => { window.removeEventListener(ARCHIVE_CINEMA_EVENT, follow); stop(); };
+  }, [enabled, unlocked]);
 
   const active = enabled && unlocked && sampleReady;
   const toggle = () => {

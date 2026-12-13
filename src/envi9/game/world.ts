@@ -1,0 +1,728 @@
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { CARS, PALETTE, SPAWNS, type CarSpec, type CarStyle, type EnemyKind, type SpawnSpec } from "./config";
+import type { Quality } from "./quality";
+import * as paint from "./textures";
+
+/**
+ * The game's stage: a Gotham backstreet built from procedural geometry. Cars and the street use physically
+ * based materials that reflect a small baked neon environment; characters keep toon shading so they read as
+ * comic figures. Everything gets an ink outline (an inverted hull of constant thickness).
+ *
+ * Static parts are merged by material after construction, so the street costs a few dozen draw calls.
+ * Everything created here is tracked so dispose() can release it.
+ */
+
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+export type EnemyRig = {
+  kind: EnemyKind;
+  root: THREE.Group;
+  /** Moves between hidden and exposed poses. */
+  body: THREE.Group;
+  /** Turns and tilts on its own, so the head can lag and look around. */
+  head: THREE.Group;
+  hitbox: THREE.Mesh;
+  /** Hitbox size for perfect-shot checks. */
+  box: { width: number; height: number; centerY: number };
+  alert: THREE.Sprite;
+  armL?: THREE.Object3D;
+  armR?: THREE.Object3D;
+  flash: THREE.MeshBasicMaterial[];
+};
+
+export type JokerRig = {
+  root: THREE.Group;
+  torso: THREE.Group;
+  head: THREE.Group;
+  shoulder: THREE.Group;
+  /** The toy revolver, which slides back on recoil. */
+  gun: THREE.Group;
+  leftArm: THREE.Group;
+  muzzle: THREE.Object3D;
+  flag: THREE.Mesh;
+};
+
+export type CarRig = { spec: CarSpec; group: THREE.Group; solids: THREE.Mesh[] };
+
+export type SpawnPoint = SpawnSpec & {
+  car: number;
+  hidden: { position: THREE.Vector3; tilt: number };
+  exposed: { position: THREE.Vector3; tilt: number };
+};
+
+/** Car side profiles. Heights stay close to the old boxes so cover and spawn heights are unchanged. */
+const STYLES: Record<CarStyle, { nose: number; hood: number; belt: number; tail: number; roof: number; cabRear: number; roofRear: number; roofFront: number; cabFront: number; seams: number[] }> = {
+  sedan: { nose: .98, hood: 1.13, belt: 1.24, tail: 1.18, roof: 1.92, cabRear: -.31, roofRear: -.19, roofFront: .07, cabFront: .21, seams: [.4, .62] },
+  hatch: { nose: .98, hood: 1.12, belt: 1.24, tail: 1.22, roof: 1.92, cabRear: -.45, roofRear: -.41, roofFront: .05, cabFront: .2, seams: [.33, .58] },
+  coupe: { nose: .92, hood: 1.08, belt: 1.2, tail: 1.16, roof: 1.88, cabRear: -.3, roofRear: -.11, roofFront: .03, cabFront: .17, seams: [.52] },
+  van: { nose: 1.02, hood: 1.2, belt: 1.26, tail: 1.26, roof: 1.96, cabRear: -.49, roofRear: -.48, roofFront: .2, cabFront: .3, seams: [.3, .6] },
+};
+
+export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, quality: Quality) {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  const keepG = <T extends THREE.BufferGeometry>(g: T) => { geometries.add(g); return g; };
+  const keepM = <T extends THREE.Material>(m: T) => { materials.add(m); return m; };
+  const keepT = <T extends THREE.Texture>(t: T) => { textures.add(t); return t; };
+  const seg = quality.segments;
+  const anisotropy = Math.min(quality.tier === "high" ? 8 : 4, renderer.capabilities.getMaxAnisotropy());
+
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+  /** Wraps a canvas: colour maps are sRGB, data maps (roughness, masks) stay linear. */
+  const tex = (canvas: HTMLCanvasElement, options: { color?: boolean; repeat?: [number, number]; wrap?: boolean } = {}) => {
+    const t = keepT(new THREE.CanvasTexture(canvas));
+    t.colorSpace = options.color === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+    t.anisotropy = anisotropy;
+    if (options.wrap !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (options.repeat) t.repeat.set(...options.repeat);
+    return t;
+  };
+
+  /* ---------------------------------------------------------------- materials */
+  const ramp = keepT(new THREE.DataTexture(new Uint8Array([58, 58, 58, 255, 118, 118, 118, 255, 188, 188, 188, 255, 255, 255, 255, 255]), 4, 1, THREE.RGBAFormat));
+  ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+  const toonCache = new Map<string, THREE.MeshToonMaterial>();
+  const toon = (color: number, emissive = 0, map?: THREE.Texture) => {
+    const key = `${color}-${emissive}-${map?.id ?? ""}`;
+    let material = toonCache.get(key);
+    if (!material) {
+      material = keepM(new THREE.MeshToonMaterial({ color, gradientMap: ramp, emissive, emissiveIntensity: emissive ? .9 : 0, ...(map ? { map } : {}) }));
+      toonCache.set(key, material);
+    }
+    return material;
+  };
+  const pbr = (params: THREE.MeshStandardMaterialParameters) => keepM(new THREE.MeshStandardMaterial(params));
+  const inkMaterial = keepM(new THREE.MeshBasicMaterial({ color: PALETTE.ink, side: THREE.BackSide }));
+  const inkThickness = quality.tier === "low" ? .032 : .038;
+
+  // Shared primitive geometry, scaled per part. Bounding sizes are used to keep outlines an even thickness.
+  const box = keepG(new THREE.BoxGeometry(1, 1, 1));
+  const ball = keepG(new THREE.SphereGeometry(.5, seg, Math.round(seg * .7)));
+  const can = keepG(new THREE.CylinderGeometry(.5, .5, 1, seg));
+  const cone = keepG(new THREE.ConeGeometry(.5, 1, Math.max(8, seg - 6)));
+  const capsule = keepG(new THREE.CapsuleGeometry(.5, 1, 4, seg));
+  const plane = keepG(new THREE.PlaneGeometry(1, 1));
+  const rounded = keepG(new RoundedBoxGeometry(1, 1, 1, 2, .25));
+  const sizeOf = (g: THREE.BufferGeometry) => { if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox!.getSize(new THREE.Vector3()); };
+
+  /** Adds an inverted-hull outline whose thickness is the same on every axis, whatever the part's scale. */
+  const outline = (mesh: THREE.Mesh, thickness = inkThickness) => {
+    const size = sizeOf(mesh.geometry).multiply(mesh.scale);
+    const ink = new THREE.Mesh(mesh.geometry, inkMaterial);
+    ink.scale.set(1 + (2 * thickness) / Math.max(size.x, 1e-3), 1 + (2 * thickness) / Math.max(size.y, 1e-3), 1 + (2 * thickness) / Math.max(size.z, 1e-3));
+    ink.raycast = () => {};
+    mesh.add(ink);
+    return mesh;
+  };
+  /** A part with an optional ink outline. */
+  const part = (parent: THREE.Object3D, geometry: THREE.BufferGeometry, color: number | THREE.Material, position: THREE.Vector3, scale: THREE.Vector3, rotation = new THREE.Euler(), ink: boolean | number = true) => {
+    const material = typeof color === "number" ? toon(color) : color;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(position); mesh.scale.copy(scale); mesh.rotation.copy(rotation);
+    parent.add(mesh);
+    if (ink) outline(mesh, typeof ink === "number" ? ink : inkThickness);
+    return mesh;
+  };
+  /** Re-centres a geometry on its bounding box (so outlines scale about the middle); returns the old centre. */
+  const centre = (g: THREE.BufferGeometry) => {
+    g.computeBoundingBox();
+    const c = g.boundingBox!.getCenter(new THREE.Vector3());
+    g.translate(-c.x, -c.y, -c.z);
+    g.computeBoundingBox();
+    return c;
+  };
+
+  /**
+   * Bakes every mesh that belongs directly to `group` (not to a nested group) into one mesh per material,
+   * in the group's local space. Nested groups are baked the same way, so animated joints still move.
+   * Meshes flagged `userData.keep` (hitboxes, colliders, the pop-out flag) are left alone.
+   */
+  const bake = (group: THREE.Object3D, shadows: { cast: boolean; receive: boolean }) => {
+    group.updateMatrixWorld(true);
+    const inverse = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const nested: THREE.Object3D[] = [];
+    const remove: THREE.Object3D[] = [];
+    const visit = (object: THREE.Object3D, top: boolean) => {
+      for (const child of object.children) {
+        if ((child as THREE.Group).isGroup || child.userData.keep || !(child as THREE.Mesh).isMesh) { if (top) nested.push(child); continue; }
+        const mesh = child as THREE.Mesh;
+        const source = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+        for (const name of Object.keys(source.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") source.deleteAttribute(name);
+        if (!source.attributes.uv) source.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(source.attributes.position.count * 2), 2));
+        source.clearGroups();
+        source.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
+        const material = mesh.material as THREE.Material;
+        if (!buckets.has(material)) buckets.set(material, []);
+        buckets.get(material)!.push(source);
+        if (top) remove.push(mesh);
+        visit(mesh, false);
+      }
+    };
+    visit(group, true);
+    remove.forEach(mesh => group.remove(mesh));
+    for (const [material, list] of buckets) {
+      const merged = keepG(mergeGeometries(list, false)!);
+      list.forEach(g => g.dispose());
+      const mesh = new THREE.Mesh(merged, material);
+      const transparent = (material as THREE.Material).transparent;
+      mesh.castShadow = shadows.cast && material !== inkMaterial && !transparent;
+      mesh.receiveShadow = shadows.receive && !transparent;
+      if (transparent) mesh.renderOrder = 1;
+      group.add(mesh);
+    }
+    nested.forEach(child => { if ((child as THREE.Group).isGroup) bake(child, shadows); });
+  };
+
+  /* ---------------------------------------------------------------- textures */
+  const blobTexture = tex(paint.radial(128, .85, 0), { wrap: false });
+  const glowTexture = tex(paint.radial(128, 1, 0), { wrap: false });
+  const streakTexture = tex(paint.streak(random), { wrap: false });
+  const flagTexture = tex(paint.label("BANG!", "#f5f5f5", "#e3102b"), { wrap: false });
+  const alertTexture = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#f5f5f5"; g.strokeStyle = "#0d0d0d"; g.lineWidth = 9;
+    g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = "#e3102b"; g.font = "900 86px Impact, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 64, 70);
+    return tex(c, { wrap: false });
+  })();
+  const blobMaterial = keepM(new THREE.MeshBasicMaterial({ color: 0x000000, map: blobTexture, transparent: true, depthWrite: false, opacity: .85, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const glowMaterial = (color: number | string, opacity: number) => keepM(new THREE.MeshBasicMaterial({ color, map: glowTexture, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+
+  /** A soft contact shadow lying on the street. */
+  const blob = (parent: THREE.Object3D, x: number, z: number, w: number, d: number, y = .02) => {
+    const mesh = new THREE.Mesh(plane, blobMaterial);
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, y, z); mesh.scale.set(w, d, 1);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  /* ---------------------------------------------------------------- sky, fog, environment, lights */
+  const skyTexture = tex(paint.sky(), { wrap: false });
+  scene.background = skyTexture;
+  scene.fog = new THREE.Fog(0x1d1030, 17, 50);
+
+  // A tiny baked "neon night" for reflections: violet sky, green and purple signs, a warm street lamp.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x0d0716);
+  const envDisposables: { dispose(): void }[] = [];
+  const envPanel = (color: number, power: number, position: THREE.Vector3, w: number, h: number) => {
+    const material = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide });
+    const geometry = new THREE.PlaneGeometry(w, h);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(position); mesh.lookAt(0, 1.5, 0);
+    envScene.add(mesh); envDisposables.push(material, geometry);
+  };
+  envPanel(0x3a1d5c, 1.2, v(0, 14, -10), 60, 14);
+  envPanel(0x1ddd33, 6, v(-6, 5, -14), 5, 1.6);
+  envPanel(0xbe80ff, 5, v(6, 4, -14), 4, 1.3);
+  envPanel(0xffd2a0, 9, v(5, 6.5, -6), 1.4, .8);
+  envPanel(0xd9c8ff, 4, v(-8, 16, 10), 3, 3);
+  envPanel(0x2a1740, 1.4, v(0, 3, 14), 40, 6);
+  envPanel(0x150b22, 1, v(0, -4, 0), 60, 60);
+  const envTarget = pmrem.fromScene(envScene, .035);
+  scene.environment = envTarget.texture;
+  scene.environmentIntensity = .9;
+  envDisposables.forEach(d => d.dispose());
+  pmrem.dispose();
+
+  const hemi = new THREE.HemisphereLight(0x7651a8, 0x120a1a, .95);
+  scene.add(hemi);
+  const moon = new THREE.DirectionalLight(0xd3c4ff, 1.7);
+  moon.position.set(-6, 14, 8);
+  moon.target.position.set(0, 0, -6);
+  scene.add(moon, moon.target);
+  if (quality.shadows) {
+    moon.castShadow = true;
+    moon.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+    Object.assign(moon.shadow.camera, { left: -16, right: 16, top: 14, bottom: -12, near: 1, far: 50 });
+    moon.shadow.bias = -.0006; moon.shadow.normalBias = .03; moon.shadow.radius = 3;
+    moon.shadow.camera.updateProjectionMatrix();
+  }
+  // A cool backlight from the far side: rims the goons and car roofs so they separate from the buildings.
+  const backlight = new THREE.DirectionalLight(0x9b7bff, 1.3);
+  backlight.position.set(3, 7, -20);
+  scene.add(backlight);
+  const neonLight = new THREE.PointLight(PALETTE.neon, 16, 16, 1.6);
+  neonLight.position.set(-4.5, 4.6, -14.6);
+  scene.add(neonLight);
+  const lampLight = new THREE.PointLight(0xffc98f, 34, 17, 1.5);
+  lampLight.position.set(3.3, 5.3, -13.6);
+  scene.add(lampLight);
+  // Purple rim on the Joker so he reads against the dark street.
+  const rim = new THREE.PointLight(PALETTE.purple, 16, 10, 1.4);
+  rim.position.set(-2, 3.5, 5.5);
+  scene.add(rim);
+
+  /* ---------------------------------------------------------------- street */
+  const staticRoot = new THREE.Group();
+  scene.add(staticRoot);
+  const S = quality.textureSize;
+  const asphaltMaps = paint.asphalt(S, random);
+  const asphalt = pbr({ map: tex(asphaltMaps.color, { repeat: [6, 6] }), roughnessMap: tex(asphaltMaps.rough, { color: false, repeat: [6, 6] }), roughness: 1, metalness: 0, envMapIntensity: 1.1 });
+  const ground = new THREE.Mesh(keepG(new THREE.PlaneGeometry(60, 60)), asphalt);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = quality.shadows;
+  scene.add(ground);
+  // A few glossy puddles on top of the wet asphalt.
+  const puddle = pbr({ color: 0x120c1a, roughness: .04, metalness: .2, envMapIntensity: 1.6, polygonOffset: true, polygonOffsetFactor: -1 });
+  const disc = keepG(new THREE.CircleGeometry(1, 24));
+  for (const [x, z, w, d] of [[-5.6, -6.6, 2.8, .7], [6.2, -7.4, 2.2, .55], [-.4, -13, 4, .9], [9.5, -5.2, 1.6, .5]]) {
+    const mesh = new THREE.Mesh(disc, puddle);
+    mesh.rotation.x = -Math.PI / 2; mesh.scale.set(w / 2, d / 2, 1); mesh.position.set(x, .006, z); staticRoot.add(mesh);
+  }
+  // Worn lane paint, kerbs and pavements.
+  const lanePaint = pbr({ color: 0xbdb39a, roughness: .7, polygonOffset: true, polygonOffsetFactor: -1, map: tex(paint.concrete(64, random, "#d8cfb6").color) });
+  for (let x = -14; x <= 14; x += 3.2) part(staticRoot, plane, lanePaint, v(x, .01, -5.6), v(1.6, .16, 1), new THREE.Euler(-Math.PI / 2, 0, 0), false);
+  const pavementMaps = paint.concrete(S / 2, random);
+  const pavement = (w: number, d: number) => pbr({ map: tex(pavementMaps.color, { repeat: [w / 3, d / 3] }), roughnessMap: tex(pavementMaps.rough, { color: false, repeat: [w / 3, d / 3] }), roughness: 1 });
+  part(staticRoot, box, pavement(40, 3.6), v(0, .09, -15.3), v(40, .18, 3.6), new THREE.Euler(), false);
+  part(staticRoot, box, pavement(40, 7), v(0, .09, 6.5), v(40, .18, 7), new THREE.Euler(), false);
+  const kerb = pbr({ color: 0x5a5262, roughness: .85 });
+  part(staticRoot, box, kerb, v(0, .1, -13.45), v(40, .2, .22), new THREE.Euler(), false);
+  part(staticRoot, box, kerb, v(0, .1, 3.05), v(40, .2, .22), new THREE.Euler(), false);
+  const ironCover = pbr({ map: tex(paint.manhole(random), { wrap: false }), roughness: .55, metalness: .7, polygonOffset: true, polygonOffsetFactor: -1, transparent: false });
+  const cover = new THREE.Mesh(disc, ironCover); cover.rotation.x = -Math.PI / 2; cover.scale.setScalar(.62); cover.position.set(3.4, .008, -1.6); staticRoot.add(cover);
+  part(staticRoot, box, pbr({ color: 0x0c0a10, roughness: .6, metalness: .6 }), v(-6.2, .01, 2.85), v(1.1, .02, .34), new THREE.Euler(), false);
+
+  /* ---------------------------------------------------------------- buildings */
+  const facadeStyles: paint.FacadeStyle[] = [
+    { base: 0x4d2622, mortar: 0x241517, kind: "brick", lit: ["#ffcf7a", "#be80ff"] },
+    { base: 0x3a3044, mortar: 0x1d1823, kind: "brick", lit: ["#1ddd33", "#ffcf7a"] },
+    { base: 0x34303a, mortar: 0x1b181f, kind: "panel", lit: ["#ab5dee", "#f5f5f5", "#ffcf7a"] },
+  ];
+  const facades = facadeStyles.map(style => paint.facade(S / 2, random, style));
+  const buildings: [number, number, number][] = [[-14, 6.5, 11], [-8, 5.5, 14], [-2.6, 4.2, 9], [4.4, 7, 15], [10.8, 5.6, 12], [16, 6, 10]];
+  buildings.forEach(([x, width, height], index) => {
+    const maps = facades[index % facades.length];
+    const repeat: [number, number] = [width / 6, height / 12];
+    const facadeMaterial = pbr({ map: tex(maps.color, { repeat }), emissiveMap: tex(maps.glow, { repeat }), emissive: 0xffffff, emissiveIntensity: 1.25, roughness: .88, metalness: 0, envMapIntensity: .4 });
+    part(staticRoot, box, facadeMaterial, v(x, height / 2, -19), v(width - .25, height, 4), new THREE.Euler(), .06);
+    part(staticRoot, box, toon(0x1a1424), v(x, height + .15, -17.2), v(width, .3, .5), new THREE.Euler(), .05);
+    part(staticRoot, box, toon(0x241c2e), v(x, height + .4, -19), v(width - .1, .8, 3.9), new THREE.Euler(), false);
+    if (index % 2) {
+      part(staticRoot, can, toon(0x2a2133), v(x + width * .2, height + 1.4, -19.5), v(1.2, 1.6, 1.2));
+      part(staticRoot, cone, toon(0x1a1424), v(x + width * .2, height + 2.45, -19.5), v(1.35, .5, 1.35));
+    }
+  });
+  // Doors and a shop shutter at street level.
+  const doorMaterial = pbr({ map: tex(paint.door(random), { wrap: false }), roughness: .55, metalness: .55 });
+  for (const x of [-12.2, -6.4, 7.3, 13.6]) {
+    part(staticRoot, box, toon(0x15111b), v(x, 1.15, -16.96), v(1.25, 2.4, .1), new THREE.Euler(), .03);
+    part(staticRoot, plane, doorMaterial, v(x, 1.1, -16.9), v(1.05, 2.2, 1), new THREE.Euler(), false);
+    part(staticRoot, box, pbr({ color: 0x15111b, roughness: .6 }), v(x, 2.4, -16.85), v(1.6, .12, .45), new THREE.Euler(), .02);
+  }
+  const shutterMaterial = pbr({ map: tex(paint.shutter(random), { wrap: false }), roughness: .5, metalness: .6 });
+  part(staticRoot, plane, shutterMaterial, v(2.6, 1.3, -16.9), v(3, 2.6, 1), new THREE.Euler(), false);
+  // The alley between two blocks: darker, with a distant green glow.
+  part(staticRoot, box, toon(0x0a0710), v(-5.1, 4, -23.5), v(1.6, 8, .3), new THREE.Euler(), false);
+  const alleyGlow = glowMaterial(PALETTE.toxic, .45);
+  part(staticRoot, plane, alleyGlow, v(-5.1, 2.6, -23.2), v(2.4, 6, 1), new THREE.Euler(), false);
+  // Distant skyline and a moon.
+  const skylineMaterial = keepM(new THREE.MeshBasicMaterial({ map: tex(paint.skyline(random), { wrap: false }), transparent: true, fog: false }));
+  part(staticRoot, plane, skylineMaterial, v(0, 9, -34), v(90, 22, 1), new THREE.Euler(), false);
+  const moonMaterial = keepM(new THREE.MeshBasicMaterial({ color: 0xf2ebff, map: glowTexture, transparent: true, fog: false, toneMapped: false, depthWrite: false }));
+  part(staticRoot, plane, moonMaterial, v(-15, 21, -36), v(6, 6, 1), new THREE.Euler(), false);
+  part(staticRoot, plane, glowMaterial(0xb89cff, .25), v(-15, 21, -36.1), v(18, 18, 1), new THREE.Euler(), false);
+  // Fire escapes: platforms, rails and ladders.
+  const iron = pbr({ color: 0x141019, roughness: .6, metalness: .7 });
+  for (const [x, levels] of [[-8, 3], [4.4, 4], [10.8, 2]] as const) {
+    for (let level = 1; level <= levels; level++) {
+      const y = level * 2.6;
+      part(staticRoot, box, iron, v(x, y, -16.5), v(2.6, .08, .95), new THREE.Euler(), .02);
+      part(staticRoot, box, iron, v(x, y + .55, -16.05), v(2.6, .05, .05), new THREE.Euler(), false);
+      for (const dx of [-1.25, 0, 1.25]) part(staticRoot, box, iron, v(x + dx, y + .27, -16.05), v(.04, .55, .04), new THREE.Euler(), false);
+      part(staticRoot, box, iron, v(x + .9, y - 1.3, -16.3), v(.06, 2.7, .06), new THREE.Euler(0, 0, .35), false);
+      part(staticRoot, box, iron, v(x + .6, y - 1.3, -16.3), v(.06, 2.7, .06), new THREE.Euler(0, 0, .35), false);
+    }
+  }
+  // Pipes and a sagging cable.
+  const pipe = pbr({ color: 0x2b2236, roughness: .45, metalness: .65 });
+  part(staticRoot, can, pipe, v(-11.2, 5, -16.85), v(.22, 10, .22), new THREE.Euler(), .025);
+  part(staticRoot, can, pipe, v(7.6, 4, -16.85), v(.18, 8, .18), new THREE.Euler(), .025);
+  part(staticRoot, can, pipe, v(-1.5, 3.4, -16.85), v(.12, 6.8, .12), new THREE.Euler(), .02);
+  part(staticRoot, can, toon(0x0d0d0d), v(0, 7.5, -12), v(.04, 22, .04), new THREE.Euler(0, 0, Math.PI / 2 - .04), false);
+
+  /* ---------------------------------------------------------------- neon signs */
+  const signs: [string, string, number, THREE.Vector3, number][] = [["HA·HA·HA", "#1ddd33", PALETTE.neon, v(-4.6, 5.2, -16.6), 3.4], ["OPEN 24H", "#be80ff", PALETTE.lightPurple, v(2.6, 3.4, -16.6), 2.4]];
+  const signMaterials: THREE.MeshBasicMaterial[] = [];
+  const signGlows: THREE.MeshBasicMaterial[] = [];
+  for (const [text, css, color, position, width] of signs) {
+    const material = keepM(new THREE.MeshBasicMaterial({ map: tex(paint.neon(text, css), { wrap: false }), toneMapped: false, fog: false }));
+    signMaterials.push(material);
+    part(staticRoot, box, iron, v(position.x, position.y, position.z - .06), v(width + .14, width * .31 + .14, .08), new THREE.Euler(), .025);
+    part(staticRoot, plane, material, position, v(width, width * .31, 1), new THREE.Euler(), false);
+    const halo = glowMaterial(color, .4);
+    signGlows.push(halo);
+    part(staticRoot, plane, halo, v(position.x, position.y, position.z + .05), v(width * 1.9, width * .9, 1), new THREE.Euler(), false);
+    // Its reflection smeared across the wet road towards the camera.
+    const reflection = keepM(new THREE.MeshBasicMaterial({ color, map: streakTexture, transparent: true, opacity: .32, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }));
+    part(staticRoot, plane, reflection, v(position.x, .015, -9.6), v(width * .55, 7.4, 1), new THREE.Euler(-Math.PI / 2, 0, 0), false);
+  }
+
+  /* ---------------------------------------------------------------- street lamps */
+  const lampMetal = pbr({ color: 0x17121f, roughness: .5, metalness: .7 });
+  const lampBulb = keepM(new THREE.MeshBasicMaterial({ color: 0xffe2b8, toneMapped: false }));
+  const lampPool = glowMaterial(0xffc98f, .3);
+  const steadyBulb = keepM(new THREE.MeshBasicMaterial({ color: 0xffe2b8, toneMapped: false }));
+  const steadyPool = glowMaterial(0xffc98f, .3);
+  const lampCone = keepM(new THREE.MeshBasicMaterial({ color: 0xffc98f, transparent: true, opacity: .05, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  const lampReflection = keepM(new THREE.MeshBasicMaterial({ color: 0xffc98f, map: streakTexture, transparent: true, opacity: .26, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }));
+  const lamps: { x: number; z: number }[] = [{ x: 4.2, z: -13.9 }, { x: -9.5, z: -13.9 }];
+  lamps.forEach(({ x, z }, index) => {
+    const bulb = index === 0 ? lampBulb : steadyBulb, pool = index === 0 ? lampPool : steadyPool;
+    part(staticRoot, can, lampMetal, v(x, 2.9, z), v(.14, 5.8, .14), new THREE.Euler(), .025);
+    part(staticRoot, can, lampMetal, v(x, .25, z), v(.3, .5, .3), new THREE.Euler(), .025);
+    part(staticRoot, box, lampMetal, v(x - .5, 5.8, z), v(1.1, .1, .1), new THREE.Euler(), .02);
+    part(staticRoot, cone, lampMetal, v(x - .95, 5.75, z), v(.62, .3, .62), new THREE.Euler(), .02);
+    part(staticRoot, ball, bulb, v(x - .95, 5.6, z), v(.3, .18, .3), new THREE.Euler(), false);
+    part(staticRoot, plane, pool, v(x - .95, .02, z + .2), v(5, 3.6, 1), new THREE.Euler(-Math.PI / 2, 0, 0), false);
+    if (quality.tier !== "low") part(staticRoot, keepG(new THREE.ConeGeometry(1, 1, 18, 1, true)), lampCone, v(x - .95, 2.8, z), v(2, 5.6, 2), new THREE.Euler(), false);
+    part(staticRoot, plane, lampReflection, v(x - .95, .015, -9.4), v(1.1, 7.6, 1), new THREE.Euler(-Math.PI / 2, 0, 0), false);
+  });
+
+  /* ---------------------------------------------------------------- props on the far pavement */
+  const dumpsterPaint = pbr({ color: 0x2c4a39, roughness: .55, metalness: .45 });
+  part(staticRoot, box, dumpsterPaint, v(-11.6, .78, -15.9), v(2.2, 1.2, 1.3), new THREE.Euler(), .03);
+  part(staticRoot, box, pbr({ color: 0x1d3328, roughness: .5, metalness: .4 }), v(-11.6, 1.45, -16.05), v(2.3, .1, 1.45), new THREE.Euler(-.12, 0, 0), .025);
+  const bagMaterial = pbr({ color: 0x0d0c10, roughness: .22, metalness: .1 });
+  for (const [x, z, s] of [[-10.1, -15.4, .7], [-9.5, -15.9, .6], [-10.4, -16.2, .55], [-13, -15.2, .62]]) part(staticRoot, ball, bagMaterial, v(x, .18 + s * .32, z), v(s, s * .75, s * .9), new THREE.Euler(0, random() * 3, 0), .025);
+  const hydrant = pbr({ color: 0xb5121f, roughness: .45, metalness: .3 });
+  part(staticRoot, can, hydrant, v(6.4, .55, -14.1), v(.32, .7, .32), new THREE.Euler(), .025);
+  part(staticRoot, ball, hydrant, v(6.4, .92, -14.1), v(.34, .28, .34), new THREE.Euler(), .02);
+  part(staticRoot, can, hydrant, v(6.4, .62, -14.1), v(.14, .5, .14), new THREE.Euler(0, 0, Math.PI / 2), .02);
+  const crate = pbr({ map: tex(paint.concrete(64, random, "#6a4a2e").color, { wrap: false }), roughness: .85 });
+  part(staticRoot, box, crate, v(12.6, .6, -15.6), v(.9, .84, .9), new THREE.Euler(0, .3, 0), .03);
+  part(staticRoot, box, crate, v(12.7, 1.42, -15.7), v(.8, .78, .8), new THREE.Euler(0, -.2, 0), .03);
+  // An oil drum with embers: glow only, no extra light.
+  part(staticRoot, can, pbr({ color: 0x3a2c22, roughness: .65, metalness: .5 }), v(-1.4, .66, -15.8), v(.7, 1, .7), new THREE.Euler(), .03);
+  const embers = keepM(new THREE.MeshBasicMaterial({ color: 0xff8a2a, toneMapped: false }));
+  part(staticRoot, disc, embers, v(-1.4, 1.17, -15.8), v(.32, .32, 1), new THREE.Euler(-Math.PI / 2, 0, 0), false);
+  const fireGlow = glowMaterial(0xff7a1a, .5);
+  part(staticRoot, plane, fireGlow, v(-1.4, 1.7, -15.6), v(2.2, 2.2, 1), new THREE.Euler(), false);
+
+  /* ---------------------------------------------------------------- cars */
+  const glass = pbr({ color: 0x0a0d1a, roughness: .04, metalness: .9, envMapIntensity: 1.6 });
+  const rubber = pbr({ color: 0x121114, roughness: .92, metalness: 0 });
+  const chrome = pbr({ color: 0xc9c6d4, roughness: .16, metalness: 1, envMapIntensity: 1.4 });
+  const plastic = pbr({ color: 0x1a181e, roughness: .7, metalness: 0 });
+  const hubMaterial = pbr({ map: tex(paint.hubcap(), { wrap: false }), roughness: .3, metalness: .85, transparent: false });
+  const headlight = pbr({ color: 0xfff3c4, emissive: 0xffe08a, emissiveIntensity: .7, roughness: .2 });
+  const taillight = pbr({ color: 0xb80d22, emissive: 0x8a0010, emissiveIntensity: .8, roughness: .25 });
+  const amber = pbr({ color: 0xff9a2a, emissive: 0x7a3a00, emissiveIntensity: .6, roughness: .3 });
+  const colliderMaterial = keepM(new THREE.MeshBasicMaterial({ visible: false }));
+  const tyreGeometry = keepG(new THREE.CylinderGeometry(.38, .38, .3, seg + 4));
+  const extrudeOptions = (depth: number, bevel: number): THREE.ExtrudeGeometryOptions => ({ depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: quality.tier === "low" ? 1 : 2, curveSegments: quality.tier === "low" ? 6 : 12 });
+
+  const makeCar = (spec: CarSpec): CarRig => {
+    const style = STYLES[spec.style];
+    const L = spec.length, half = L / 2;
+    const group = new THREE.Group();
+    scene.add(group);
+    const b = .34, wy = .38, ra = .47;
+    const xr = -.3 * L, xf = .3 * L;
+    const delta = Math.asin((wy - b) / ra);
+    const chord = Math.sqrt(ra * ra - (wy - b) ** 2);
+    // Side profile with wheel arches, extruded across the car's width.
+    const body = new THREE.Shape();
+    body.moveTo(-half + .1, b);
+    body.lineTo(xr - chord, b); body.absarc(xr, wy, ra, Math.PI + delta, -delta, true);
+    body.lineTo(xf - chord, b); body.absarc(xf, wy, ra, Math.PI + delta, -delta, true);
+    body.lineTo(half - .1, b);
+    body.lineTo(half, b + .14);
+    body.lineTo(half, style.nose - .1);
+    body.quadraticCurveTo(half, style.nose + .04, half - .22, style.nose + .07);
+    body.lineTo(style.cabFront * L + .3, style.hood);
+    body.lineTo(style.cabFront * L, style.belt);
+    body.lineTo(style.cabRear * L, style.belt);
+    body.lineTo(-half + .24, style.tail);
+    body.quadraticCurveTo(-half, style.tail, -half, style.tail - .16);
+    body.lineTo(-half, b + .14);
+    body.lineTo(-half + .1, b);
+    const bodyGeometry = keepG(new THREE.ExtrudeGeometry(body, extrudeOptions(1.78, .06)));
+    bodyGeometry.translate(0, 0, -.89);
+    const cabin = new THREE.Shape();
+    cabin.moveTo(style.cabRear * L + .04, style.belt - .03);
+    cabin.lineTo(style.cabFront * L - .04, style.belt - .03);
+    cabin.lineTo(style.roofFront * L, style.roof - .07);
+    cabin.lineTo(style.roofRear * L, style.roof - .07);
+    cabin.lineTo(style.cabRear * L + .04, style.belt - .03);
+    const cabinGeometry = keepG(new THREE.ExtrudeGeometry(cabin, extrudeOptions(1.56, .04)));
+    cabinGeometry.translate(0, 0, -.78);
+
+    // Paint maps: u runs rear to front along the body, v runs up from the ground (1.3 units).
+    const paintMaps = paint.carPaint(random, { color: spec.color, gloss: spec.gloss, wear: spec.wear, rust: spec.rust, seams: style.seams, belt: style.belt, tag: spec.tag, primerDoor: spec.style === "van", stripe: spec.tag ? PALETTE.neon : undefined }, [.2, .8]);
+    const paintMap = tex(paintMaps.color, { repeat: [1 / L, 1 / 1.3] });
+    paintMap.offset.set(.5, 0);
+    const roughMap = tex(paintMaps.rough, { color: false, repeat: [1 / L, 1 / 1.3] });
+    roughMap.offset.set(.5, 0);
+    const bodyPaint = pbr({ map: paintMap, roughnessMap: roughMap, roughness: 1, metalness: spec.metal, envMapIntensity: .55 + spec.gloss * .9 });
+    const trimPaint = pbr({ color: spec.trim, roughness: .25 + (1 - spec.gloss) * .6, metalness: spec.metal, envMapIntensity: .5 + spec.gloss * .7 });
+
+    const bodyOffset = centre(bodyGeometry);
+    const bodyMesh = new THREE.Mesh(bodyGeometry, bodyPaint);
+    bodyMesh.position.copy(bodyOffset);
+    group.add(outline(bodyMesh, .045));
+    const cabinOffset = centre(cabinGeometry);
+    const cabinMesh = new THREE.Mesh(cabinGeometry, glass);
+    cabinMesh.position.copy(cabinOffset);
+    group.add(outline(cabinMesh, .04));
+    // Roof panel and window pillars on the camera side.
+    const roofLength = (style.roofFront - style.roofRear) * L + .1;
+    part(group, rounded, trimPaint, v((style.roofFront + style.roofRear) / 2 * L, style.roof - .04, 0), v(roofLength, .1, 1.66), new THREE.Euler(), .03);
+    const pillar = (x0: number, y0: number, x1: number, y1: number) => {
+      const dx = x1 - x0, dy = y1 - y0;
+      for (const z of [.8, -.8]) part(group, box, trimPaint, v((x0 + x1) / 2, (y0 + y1) / 2, z), v(Math.hypot(dx, dy) + .04, .11, .05), new THREE.Euler(0, 0, Math.atan2(dy, dx)), false);
+    };
+    pillar(style.cabFront * L - .04, style.belt, style.roofFront * L, style.roof - .07);
+    pillar(style.cabRear * L + .04, style.belt, style.roofRear * L, style.roof - .07);
+    const bx = (style.roofRear + style.roofFront) / 2 * L;
+    pillar(bx - .02, style.belt, bx + .02, style.roof - .07);
+    if (spec.style === "van") pillar(style.roofRear * L + .45 * L * .4, style.belt, style.roofRear * L + .45 * L * .4, style.roof - .07);
+    // Wheels: tyre, hubcap, and a dark wheel-well behind each.
+    for (const x of [xr, xf]) {
+      part(group, tyreGeometry, rubber, v(x, wy, .76), v(1, 1, 1), new THREE.Euler(Math.PI / 2, 0, 0), .03);
+      const hub = new THREE.Mesh(disc, hubMaterial); hub.position.set(x, wy, .915); hub.scale.setScalar(.25); group.add(hub);
+      part(group, plane, plastic, v(x, wy + .1, .5), v(ra * 2.05, ra * 1.5, 1), new THREE.Euler(), false);
+    }
+    // Bumpers, lights, mirror.
+    const bumper = spec.chrome ? chrome : plastic;
+    part(group, rounded, bumper, v(half + .04, .5, 0), v(.16, .18, 1.92), new THREE.Euler(), .025);
+    part(group, rounded, bumper, v(-half - .04, .5, 0), v(.16, .18, 1.92), new THREE.Euler(), .025);
+    for (const z of [.6, -.6]) {
+      part(group, box, headlight, v(half + .005, style.nose - .2, z), v(.06, .16, .34), new THREE.Euler(), false);
+      part(group, box, taillight, v(-half - .005, style.tail - .22, z), v(.06, .16, .3), new THREE.Euler(), false);
+    }
+    part(group, box, amber, v(half - .25, style.nose - .18, .9), v(.16, .07, .03), new THREE.Euler(), false);
+    part(group, box, trimPaint, v(style.cabFront * L - .12, style.belt + .1, .98), v(.16, .12, .14), new THREE.Euler(), .02);
+    blob(group, 0, -.05, L * 1.2, 2.7, .012);
+    bake(group, { cast: true, receive: quality.shadows });
+    // Raycast cover: the same body and cabin outlines, extruded without bevels or fine curves (a few dozen
+    // triangles each), so the per-frame aim checks stay cheap. Not drawn.
+    const solids = [[body, 1.9], [cabin, 1.64]].map(([shape, depth]) => {
+      const geometry = keepG(new THREE.ExtrudeGeometry(shape as THREE.Shape, { depth: depth as number, bevelEnabled: false, curveSegments: 3 }));
+      geometry.translate(0, 0, -(depth as number) / 2);
+      const collider = new THREE.Mesh(geometry, colliderMaterial);
+      collider.userData.keep = true;
+      group.add(collider);
+      return collider;
+    });
+    return { spec, group, solids };
+  };
+  const cars: CarRig[] = CARS.map(makeCar);
+
+  /* ---------------------------------------------------------------- spawn points (car-local) */
+  const spawns: SpawnPoint[] = SPAWNS.map(spec => {
+    const L = CARS[spec.car].length;
+    const behind = -1.35;
+    if (spec.mode === "rise") {
+      const x = spec.along * L / 2;
+      // Hidden fully below the roofline, so the rise starts out of sight.
+      return { ...spec, hidden: { position: v(x, -1.35, behind), tilt: 0 }, exposed: { position: v(x, .42, behind), tilt: 0 } };
+    }
+    const dir = spec.mode === "left" ? -1 : 1;
+    const end = dir * L / 2;
+    return { ...spec, hidden: { position: v(end - dir * 1.05, -1.1, behind + .2), tilt: 0 }, exposed: { position: v(end + dir * .6, -.12, behind + .2), tilt: -dir * .32 } };
+  });
+
+  /* ---------------------------------------------------------------- enemies */
+  const alertMaterial = keepM(new THREE.SpriteMaterial({ map: alertTexture, depthTest: false, transparent: true }));
+  const skin = toon(0xe8b58e), white = toon(0xf7f4ee), pupil = toon(PALETTE.ink);
+  const outfits: Record<EnemyKind, THREE.MeshToonMaterial> = {
+    lookout: toon(0xffffff, 0, tex(paint.fabric("trench", random))),
+    sneaky: toon(0xffffff, 0, tex(paint.fabric("hoodie", random))),
+    showoff: toon(0xffffff, 0, tex(paint.fabric("checker", random), { repeat: [2, 2] })),
+  };
+  const hitboxMaterial = keepM(new THREE.MeshBasicMaterial({ visible: false }));
+  const makeEnemy = (kind: EnemyKind): EnemyRig => {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    root.add(body);
+    const flash: THREE.MeshBasicMaterial[] = [];
+    const outfit = outfits[kind];
+    const trouser = toon(kind === "showoff" ? 0x3a2a12 : 0x22262e);
+    part(body, capsule, trouser, v(0, .62, 0), v(.62, .62, .5));
+    part(body, capsule, outfit, v(0, 1.45, 0), v(.8, .52, .58));
+    part(body, can, skin, v(0, 1.86, 0), v(.24, .14, .24), new THREE.Euler(), false);
+    // The head turns and tilts on its own pivot (at the neck).
+    const head = new THREE.Group(); head.position.set(0, 1.9, 0); body.add(head);
+    part(head, ball, skin, v(0, .22, 0), v(.62, .66, .6));
+    part(head, ball, skin, v(0, .18, .3), v(.12, .12, .12), new THREE.Euler(), .02);
+    // Big nervous cartoon eyes and worried brows, facing the street.
+    for (const sx of [-.13, .13]) {
+      part(head, ball, white, v(sx, .3, .24), v(.2, .23, .12), new THREE.Euler(), .02);
+      part(head, ball, pupil, v(sx, .28, .3), v(.09, .09, .04), new THREE.Euler(), false);
+      part(head, box, toon(0x2a1d14), v(sx, .47, .27), v(.17, .045, .04), new THREE.Euler(0, 0, sx > 0 ? .35 : -.35), false);
+    }
+    part(head, ball, toon(0x5a1a22), v(0, .04, .27), v(.12, .08, .05), new THREE.Euler(), false);
+    let armL: THREE.Object3D | undefined, armR: THREE.Object3D | undefined;
+    if (kind === "lookout") {
+      // Flat cap and binoculars.
+      part(head, can, outfit, v(0, .5, -.02), v(.66, .16, .66));
+      part(head, box, toon(0x4a566a), v(0, .44, .3), v(.5, .05, .24), new THREE.Euler(.2, 0, 0), .02);
+      for (const sx of [-.1, .1]) part(head, can, toon(0x111111), v(sx, .3, .4), v(.13, .24, .13), new THREE.Euler(Math.PI / 2, 0, 0), .02);
+    } else if (kind === "sneaky") {
+      // Beanie and a red bandana over the mouth.
+      part(head, ball, toon(0x111111), v(0, .42, -.02), v(.66, .42, .64));
+      part(head, box, toon(0xb0101f), v(0, .1, .22), v(.58, .2, .2), new THREE.Euler(), .02);
+      part(head, cone, toon(0xb0101f), v(-.26, .04, -.12), v(.14, .22, .08), new THREE.Euler(0, 0, -2.4), false);
+    } else {
+      // Show-off: top hat, bow tie and two waving gloved arms.
+      part(head, can, toon(0x141414), v(0, .72, 0), v(.46, .55, .46));
+      part(head, can, toon(0x141414), v(0, .48, 0), v(.8, .06, .8));
+      part(head, can, toon(PALETTE.red), v(0, .56, 0), v(.47, .08, .47), new THREE.Euler(), false);
+      part(body, box, toon(PALETTE.red), v(0, 1.82, .3), v(.32, .13, .07), new THREE.Euler(), .02);
+      for (const sx of [-1, 1]) {
+        const pivot = new THREE.Group(); pivot.position.set(sx * .44, 1.74, 0); body.add(pivot);
+        part(pivot, capsule, outfit, v(0, .34, 0), v(.18, .32, .18));
+        part(pivot, ball, white, v(0, .74, 0), v(.26, .26, .26));
+        if (sx < 0) armL = pivot; else armR = pivot;
+      }
+    }
+    // Hit flash: an unlit white shell shown for a few frames when struck.
+    const flashMaterial = keepM(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+    flash.push(flashMaterial);
+    const glow = new THREE.Mesh(ball, flashMaterial); glow.position.set(0, 1.7, 0); glow.scale.set(1.1, 1.9, .9); glow.raycast = () => {}; glow.userData.keep = true; body.add(glow);
+    // Hitbox: the visible head and upper torso only, no larger.
+    const box3 = { width: .82, height: 1.08, centerY: 2.04 };
+    // Not drawn (material.visible = false) but still raycast, unlike an invisible mesh.
+    const hitbox = new THREE.Mesh(box, hitboxMaterial);
+    hitbox.position.set(0, box3.centerY, 0); hitbox.scale.set(box3.width, box3.height, .7);
+    hitbox.userData.keep = true;
+    body.add(hitbox);
+    const alert = new THREE.Sprite(alertMaterial);
+    alert.scale.setScalar(.55); alert.position.set(0, 3.15, 0); alert.visible = false; alert.renderOrder = 5;
+    body.add(alert);
+    bake(body, { cast: quality.shadows, receive: false });
+    root.visible = false;
+    return { kind, root, body, head, hitbox, box: box3, alert, armL, armR, flash };
+  };
+  const enemies: EnemyRig[] = [];
+  for (const kind of ["lookout", "sneaky", "showoff"] as EnemyKind[]) for (let i = 0; i < 3; i++) enemies.push(makeEnemy(kind));
+
+  /* ---------------------------------------------------------------- the Joker (original, procedural) */
+  const joker = new THREE.Group();
+  // Over-the-shoulder: we see his back and wild hair; he turns round to laugh at the camera.
+  joker.position.set(-1.7, .18, 1.9);
+  joker.scale.setScalar(.92);
+  scene.add(joker);
+  const suit = toon(0xffffff, 0, tex(paint.fabric("pinstripe", random), { repeat: [2, 2] }));
+  const vest = toon(0x1da11f), pale = toon(0xf3eee4), hair = toon(0x1ddd33), hairDark = toon(0x139a24), glove = toon(0xf7f4ee), shoe = toon(0x2a7a1f);
+  const legs = new THREE.Group(); joker.add(legs);
+  for (const sx of [-.2, .2]) {
+    part(legs, capsule, suit, v(sx, .62, 0), v(.27, .5, .27));
+    part(legs, capsule, shoe, v(sx, .1, -.1), v(.26, .2, .3), new THREE.Euler(Math.PI / 2, 0, 0));
+  }
+  const torso = new THREE.Group(); torso.position.set(0, 1.1, 0); joker.add(torso);
+  part(torso, capsule, suit, v(0, .55, 0), v(.88, .5, .58));
+  part(torso, box, vest, v(0, .62, -.27), v(.42, .72, .06), new THREE.Euler(), false);
+  part(torso, box, toon(0xf5a623), v(0, 1.0, -.29), v(.16, .3, .04), new THREE.Euler(), false);
+  for (const sx of [-.13, .13]) part(torso, box, suit, v(sx, .86, -.29), v(.14, .42, .05), new THREE.Euler(0, 0, sx * 2), .02);
+  // Tail-coat flaps at the back, the side the camera sees.
+  for (const sx of [-.17, .17]) part(torso, box, suit, v(sx, -.22, .26), v(.32, .78, .07), new THREE.Euler(-.14, 0, sx * .3), .03);
+  part(torso, capsule, suit, v(0, 1.06, .02), v(.26, .5, .58), new THREE.Euler(0, 0, Math.PI / 2), .03);
+  const head = new THREE.Group(); head.position.set(0, 1.42, 0); torso.add(head);
+  part(head, ball, pale, v(0, .14, 0), v(.54, .68, .56));
+  // Wild green hair, swept up and back, two tones.
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    part(head, cone, i % 2 ? hair : hairDark, v(Math.cos(angle) * .17, .48, Math.sin(angle) * .17 + .06), v(.2, .46, .2), new THREE.Euler(Math.sin(angle) * -.65, 0, Math.cos(angle) * .65), i % 3 === 0 ? .02 : false);
+  }
+  part(head, ball, hair, v(0, .36, .06), v(.62, .42, .6));
+  part(head, ball, hairDark, v(0, .1, .22), v(.52, .52, .3));
+  // The painted grin (a red arc) and smudged eyes, seen when he turns to laugh.
+  const grin = new THREE.Mesh(keepG(new THREE.TorusGeometry(.15, .028, 8, 20, Math.PI)), toon(PALETTE.red));
+  grin.position.set(0, .02, -.27); grin.rotation.set(0, Math.PI, Math.PI); head.add(grin);
+  for (const sx of [-.12, .12]) part(head, ball, toon(0x251334), v(sx, .2, -.25), v(.13, .11, .06), new THREE.Euler(), false);
+  // Gun arm: the shoulder pivot aims; the revolver slides back on recoil.
+  const shoulder = new THREE.Group(); shoulder.position.set(.46, 1.0, 0); torso.add(shoulder);
+  part(shoulder, capsule, suit, v(0, 0, -.38), v(.21, .36, .21), new THREE.Euler(Math.PI / 2, 0, 0));
+  part(shoulder, ball, glove, v(0, 0, -.8), v(.23, .23, .23));
+  const gun = new THREE.Group(); shoulder.add(gun);
+  part(gun, box, toon(PALETTE.deepPurple), v(0, .05, -1.02), v(.12, .16, .42));
+  part(gun, can, toon(PALETTE.lightPurple), v(0, .1, -1.12), v(.09, .46, .09), new THREE.Euler(Math.PI / 2, 0, 0));
+  part(gun, can, toon(0x2a1240), v(0, .06, -.96), v(.17, .16, .17), new THREE.Euler(Math.PI / 2, 0, 0), .02);
+  part(gun, box, toon(PALETTE.toxic), v(0, -.08, -.9), v(.1, .22, .1), new THREE.Euler(.3, 0, 0));
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, .1, -1.38); gun.add(muzzle);
+  const flagMaterial = keepM(new THREE.MeshBasicMaterial({ map: flagTexture, side: THREE.DoubleSide, toneMapped: false }));
+  const flag = new THREE.Mesh(keepG(new THREE.PlaneGeometry(.62, .31)), flagMaterial);
+  flag.position.set(0, .3, -1.6); flag.rotation.y = Math.PI / 2; flag.scale.setScalar(.001); flag.userData.keep = true; gun.add(flag);
+  const leftArm = new THREE.Group(); leftArm.position.set(-.46, 1.0, 0); torso.add(leftArm);
+  part(leftArm, capsule, suit, v(0, -.4, 0), v(.21, .38, .21));
+  part(leftArm, ball, glove, v(0, -.84, 0), v(.23, .23, .23));
+  bake(joker, { cast: quality.shadows, receive: false });
+  const jokerShadow = blob(scene, 0, 0, 1.6, 1.3, .03);
+  const jokerRig: JokerRig = { root: joker, torso, head, shoulder, gun, leftArm, muzzle, flag };
+
+  /* ---------------------------------------------------------------- drifting dust */
+  const dustCount = quality.dust;
+  const dustPositions = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i++) { dustPositions[i * 3] = (random() - .5) * 30; dustPositions[i * 3 + 1] = random() * 10; dustPositions[i * 3 + 2] = -random() * 22 + 4; }
+  const dustGeometry = keepG(new THREE.BufferGeometry());
+  dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
+  const dust = new THREE.Points(dustGeometry, keepM(new THREE.PointsMaterial({ color: 0xcdb8ff, size: .07, map: glowTexture, transparent: true, opacity: .6, depthWrite: false })));
+  scene.add(dust);
+
+  bake(staticRoot, { cast: false, receive: quality.shadows });
+
+  /* ---------------------------------------------------------------- layout and ambient life */
+  let portrait = false;
+  const setLayout = (next: boolean) => {
+    portrait = next;
+    cars.forEach(car => {
+      const place = portrait ? car.spec.portrait : car.spec;
+      car.group.position.set(place.x, 0, place.z);
+      car.group.rotation.y = place.angle;
+      car.group.updateMatrixWorld(true);
+    });
+  };
+  setLayout(false);
+
+  let flickerUntil = 0, nextFlicker = 3000, lightningAt = 9000, lightning = 0;
+  /** Ambient animation: sign flicker, a failing street lamp, distant lightning and drifting dust. */
+  const update = (time: number, dt: number, still: boolean) => {
+    jokerShadow.position.set(joker.position.x, .03, joker.position.z + .1);
+    if (still) return;
+    signMaterials[0].color.setScalar(Math.sin(time / 90) * Math.sin(time / 1300) > .95 ? .35 : 1);
+    signGlows[0].opacity = signMaterials[0].color.r * .4;
+    if (time > nextFlicker) { flickerUntil = time + 160 + Math.random() * 380; nextFlicker = time + 4000 + Math.random() * 7000; }
+    const flicker = time < flickerUntil ? (Math.sin(time / 23) > 0 ? .15 : .8) : 1;
+    lampLight.intensity = 34 * flicker;
+    lampBulb.color.setScalar(.3 + flicker * .7);
+    lampPool.opacity = .3 * flicker;
+    if (time > lightningAt) { lightning = 1; lightningAt = time + 14000 + Math.random() * 16000; }
+    lightning = Math.max(0, lightning - dt / 260);
+    const strobe = lightning > .55 || (lightning > .2 && lightning < .35) ? lightning : 0;
+    hemi.intensity = .95 + strobe * 1.6;
+    skylineMaterial.color.setScalar(1 + strobe * 1.5);
+    dust.rotation.y = time / 60000;
+    dust.position.y = Math.sin(time / 4000) * .2;
+  };
+
+  return {
+    cars, spawns, enemies, joker: jokerRig, signMaterials, dust, moon,
+    carSolids: cars.flatMap(car => car.solids),
+    ground,
+    setLayout,
+    get portrait() { return portrait; },
+    update,
+    /** Draw stats helper: how many meshes the street was reduced to. */
+    meshCount() { let n = 0; scene.traverse(o => { if ((o as THREE.Mesh).isMesh) n++; }); return n; },
+    dispose() {
+      geometries.forEach(g => g.dispose());
+      materials.forEach(m => m.dispose());
+      textures.forEach(t => t.dispose());
+      envTarget.dispose();
+      scene.environment = null;
+      scene.background = null;
+    },
+  };
+}
+
+export type World = ReturnType<typeof buildWorld>;

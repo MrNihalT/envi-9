@@ -1,3 +1,4 @@
+import { isJokerGameOpen, openJokerGame } from "../game/signal";
 import { useEffect, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -1607,6 +1608,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         card.querySelector("[data-name]")!.textContent = sponsor.name;
         card.querySelector("[data-url]")!.textContent = sponsor.url!;
       }
+      card.querySelector("[data-hint]")!.textContent = sponsorHover.pointerType === "touch" ? "Tap again to visit" : "Click to visit";
       sponsorHover.index = index;
       card.hidden = false;
       // Beside the pointer, flipped to the other side near the right or bottom edge.
@@ -1642,6 +1644,21 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       model.wings.setActive("hall");
       if (gallery.current.wing !== "hall") gallery.current.onWingChange("hall");
     };
+    /* The archive cinema is built and its shaders compiled during idle time once the visitor nears the room
+       selector, so the walk into the room does not stall on first entry. */
+    let wingsPrepared = false, prepareHandle = 0;
+    const prepareWings = () => {
+      if (wingsPrepared) return;
+      wingsPrepared = true;
+      const run = () => {
+        if (disposed) return;
+        model.wings.prepare();
+        // Without parallel compilation (e.g. Firefox), compileAsync only adds a console warning; compile directly instead.
+        if (renderer.extensions.has("KHR_parallel_shader_compile")) void renderer.compileAsync(scene, camera).catch(() => undefined);
+        else renderer.compile(scene, camera);
+      };
+      prepareHandle = "requestIdleCallback" in window ? window.requestIdleCallback(run, { timeout: 1500 }) : window.setTimeout(run, 200);
+    };
     let renderFrame = 0;
     const draw = () => {
       renderFrame = 0;
@@ -1668,6 +1685,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         exteriorPlate.style.transform = `scale(${1 + .15 * exteriorFade})`;
       }
       element.classList.toggle("asylum-world-interactive", progress > .98);
+      if (progress > .9) prepareWings();
       const next = Math.min(path.length - 2, Math.max(0, path.findIndex((stop, i) => i < path.length - 1 && progress >= stop.at && progress <= path[i + 1].at)));
       const a = path[next], b = path[next + 1];
       const t = THREE.MathUtils.smoothstep((progress - a.at) / (b.at - a.at), 0, 1);
@@ -1748,11 +1766,11 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     let lastWingFrame = 0;
     const tick = (time: number, deltaMs: number) => {
       const roomBounds = element.getBoundingClientRect();
-      model.wings.setVisible(sceneVisible && !document.hidden && roomBounds.bottom > 0 && roomBounds.top < innerHeight);
-      if (!sceneVisible || document.hidden) return;
+      model.wings.setVisible(sceneVisible && !document.hidden && !isJokerGameOpen() && roomBounds.bottom > 0 && roomBounds.top < innerHeight);
+      if (!sceneVisible || document.hidden || isJokerGameOpen()) return;
       tickClock(time);
       // Flickering wing lights need continuous frames, but only while a wing is on screen (about 30 fps).
-      if (inWing() && time - lastWingFrame > .033) {
+      if (inWing() && time - lastWingFrame >= 1 / 30 - .006) {
         lastWingFrame = time;
         model.wings.animate(time * 1000);
         const bounds = element.getBoundingClientRect();
@@ -1790,6 +1808,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       sponsorHover.pointerType = event.pointerType || "mouse";
       sponsorHover.x = event.clientX; sponsorHover.y = event.clientY; sponsorHover.inside = true;
       if (event.type === "pointermove" && sponsorHover.pointerType !== "touch") showSponsorCard(sponsorAt(event.clientX, event.clientY), event.clientX, event.clientY);
+      if (event.type === "pointermove" && sponsorHover.pointerType !== "touch" && tour.at === "archive") surface.style.cursor = secretCardAt(event.clientX, event.clientY) ? "pointer" : "";
       if (event.type === "pointermove" && sponsorHover.pointerType !== "touch") {
         let index = -1;
         if (state.progress >= .98 && !inWing()) {
@@ -1816,7 +1835,24 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       hideSponsorCard();
       window.open(sponsors[index].url, "_blank", "noopener,noreferrer");
     };
+    const secretCardAt = (x: number, y: number) => {
+      const card = tour.at === "archive" && !tour.active ? model.wings.secretCard() : undefined;
+      if (!card) return false;
+      const bounds = surface.getBoundingClientRect();
+      pointer.set(((x - bounds.left) / bounds.width) * 2 - 1, -((y - bounds.top) / bounds.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      return raycaster.intersectObject(card, false).length > 0;
+    };
+    // Three quick taps on the worn Joker card in the archive open the hidden game.
+    const secretTaps = { count: 0, last: 0 };
     const selectPoster = (event: MouseEvent) => {
+      if (secretCardAt(event.clientX, event.clientY)) {
+        const now = performance.now();
+        secretTaps.count = now - secretTaps.last < 900 ? secretTaps.count + 1 : 1;
+        secretTaps.last = now;
+        if (secretTaps.count >= 3) { secretTaps.count = 0; openJokerGame(); }
+        return;
+      }
       if (spinning() && state.progress >= .98) { openSponsor(event); return; }
       if (state.progress < .98 || inWing()) return;
       const bounds = surface.getBoundingClientRect();
@@ -1912,6 +1948,10 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       tour.tween?.kill();
       disposed = true;
       cancelAnimationFrame(renderFrame);
+      if (prepareHandle) {
+        if ("cancelIdleCallback" in window) window.cancelIdleCallback(prepareHandle);
+        else clearTimeout(prepareHandle);
+      }
       observer.disconnect();
       visibilityObserver.disconnect();
       gsap.ticker.remove(tick);
@@ -1936,7 +1976,9 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     <div ref={hoverCard} className="sponsor-hover-card" hidden>
       <span className="sponsor-hover-kicker">ENVI 9 sponsor</span>
       <strong data-name />
+      <span className="sponsor-hover-note">This will redirect to the sponsor site:</span>
       <span className="sponsor-hover-url" data-url />
+      <span className="sponsor-hover-hint" data-hint />
     </div>
   </div>;
 }

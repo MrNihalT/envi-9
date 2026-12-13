@@ -6,11 +6,9 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   const group = new THREE.Group();
   group.name = "ENVI midnight picture house";
   scene.add(group);
-  const screening = createArchiveScreening(mobile);
   const screenScale = mobile ? .62 : 1;
-  const material = new THREE.MeshBasicMaterial({ map: screening.texture, toneMapped: false });
-  const geometry = new THREE.PlaneGeometry(10.764 * screenScale, 5.9202 * screenScale);
-  const display = new THREE.Mesh(geometry, material);
+  const screening = createArchiveScreening(mobile, 10.764 * screenScale, 5.9202 * screenScale);
+  const display = screening.group;
   display.position.set(-33.8, 5.2, -89);
   display.rotation.y = Math.PI / 2;
   group.add(display);
@@ -60,12 +58,23 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   };
   // Walnut surround, brass corners and a long exhibition ledge.
   // Pleated green velvet, proscenium and brass footlights frame the old screen.
+  // Each pleat is a rounded fold; alternating depth and shade read as heavy velvet under the stage light.
   for (const side of [-1, 1]) {
-    for (let fold = 0; fold < 9; fold++) {
-      part(props, [-33.5 + (fold % 2) * .12, 5.1, -89 + side * (5.7 * screenScale + fold * .24)], [.35, 8.1 - Math.sin(fold * .5) * .15, .3], fold % 2 ? 0x09251b : 0x143b2c);
+    for (let fold = 0; fold < 11; fold++) {
+      const depth = fold % 2 ? .14 : 0;
+      part(reels, [-33.5 + depth, 5.1, -89 + side * (5.7 * screenScale + fold * .22)], [.17, 8.1 - Math.sin(fold * .5) * .15, .13 + (fold % 3) * .015], fold % 2 ? 0x0b2a1e : 0x15402f);
     }
     part(props, [-33.3, 8.4, -89 + side * 5], [.6, .5, 10], 0x0a2319);
-    part(props, [-32.9, 1.08, -89 + side * 5], [.35, .12, 3.5], 0x84794d);
+  }
+  // Brass footlight trough centred under the screen; the bulbs are a separate glowing batch below.
+  const footlightSpan = 10.2 * screenScale;
+  part(props, [-32.95, 1.27, -89], [.32, .1, footlightSpan + .5], 0x84794d);
+  const bulbs: THREE.Matrix4[] = [];
+  const bulbCount = mobile ? 11 : 17;
+  for (let bulb = 0; bulb < bulbCount; bulb++) {
+    const z = -89 - footlightSpan / 2 + footlightSpan * bulb / (bulbCount - 1);
+    part(props, [-32.95, 1.36, z], [.2, .07, .16], 0x9d8b57);
+    bulbs.push(new THREE.Matrix4().compose(new THREE.Vector3(-32.98, 1.43, z), new THREE.Quaternion(), new THREE.Vector3(.07, .05, .07)));
   }
   // A classic vented metal body, switch, leather handle, and a stepped lens barrel.
   for (let vent = 0; vent < 7; vent++) part(props, [-24.414, 1.87 + vent * .055, -89], [.016, .02, .5], 0x0a1510);
@@ -83,6 +92,15 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   for (const z of [-90.76, -87.24]) part(props, [-25.6, .15, z], [15.2, .012, .045], 0xa39465);
   for (const x of [-31.5, -29.5, -27.5, -23.5, -21.5, -19.5]) {
     part(props, [x, .16, -89], [.18, .015, .18], 0xb4a071, new THREE.Euler(0, Math.PI / 4, 0));
+  }
+  // A few drawers left pulled open, folders standing inside. Cabinet fronts face the room at z -81.35 and -96.65.
+  for (const [x, y, front, dir, out] of [[-32.43, 1.35, -81.35, -1, .34], [-28.47, 3.15, -81.35, -1, .4], [-20.83, 2.25, -96.65, 1, .38], [-17.53, .9, -96.65, 1, .3]] as const) {
+    part(props, [x, y, front + dir * out / 2], [1.06, .5, out], 0x2a332d);
+    part(props, [x, y + .03, front + dir * out / 2], [.98, .46, out - .04], 0x161d19);
+    part(props, [x, y + .1, front + dir * (out + .02)], [.3, .05, .04], 0xa48f5c);
+    for (let sheet = 0; sheet < 5; sheet++) {
+      part(props, [x - .36 + sheet * .17, y + .2, front + dir * out * .5], [.025, .36 + (sheet % 3) * .04, out * .7], sheet % 2 ? 0xc9b98f : 0xb9a57a, new THREE.Euler(0, 0, (sheet - 2) * .06));
+    }
   }
   // Small projector with two metal reels and a brass lens, facing the memory wall.
   // Rear access plate, edge mouldings, rubber feet, and an engraved maker's badge.
@@ -143,13 +161,52 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
     group.add(mesh);
     return mesh;
   });
+  // Glowing pieces (footlight bulbs and the projector lens) share one unlit batch.
+  const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xffc58a, toneMapped: false });
+  const glowGeometry = new THREE.SphereGeometry(1, mobile ? 8 : 12, mobile ? 6 : 8);
+  bulbs.push(new THREE.Matrix4().compose(new THREE.Vector3(-25.87, 2.12, -89), new THREE.Quaternion(), new THREE.Vector3(.02, .11, .11)));
+  const glows = new THREE.InstancedMesh(glowGeometry, glowMaterial, bulbs.length);
+  bulbs.forEach((matrix, index) => glows.setMatrixAt(index, matrix));
+  glows.computeBoundingSphere();
+  group.add(glows);
+  // A worn Joker card left on the reading table: the hidden way into "Joker's Last Laugh".
+  const cardCanvas = document.createElement("canvas");
+  cardCanvas.width = 128; cardCanvas.height = 184;
+  const face = cardCanvas.getContext("2d")!;
+  face.fillStyle = "#d9d0bc"; face.fillRect(0, 0, 128, 184);
+  face.strokeStyle = "#2a1f16"; face.lineWidth = 4; face.strokeRect(6, 6, 116, 172);
+  face.fillStyle = "#5a1f8a"; face.font = "700 28px Georgia"; face.fillText("J", 14, 36);
+  face.save(); face.translate(114, 148); face.rotate(Math.PI); face.fillText("J", 0, 0); face.restore();
+  face.strokeStyle = "#2f7d32"; face.lineWidth = 5;
+  face.beginPath(); face.ellipse(64, 86, 30, 26, 0, .15, Math.PI - .15); face.stroke();
+  face.fillStyle = "#8c1020"; face.beginPath(); face.arc(52, 74, 4, 0, Math.PI * 2); face.arc(76, 74, 4, 0, Math.PI * 2); face.fill();
+  face.fillStyle = "#3a2a1c"; face.font = "italic 11px Georgia"; face.textAlign = "center"; face.fillText("WILD", 64, 140);
+  face.fillStyle = "#0000001a"; for (let i = 0; i < 40; i++) face.fillRect((i * 37) % 128, (i * 53) % 184, 3, 2);
+  const cardMap = new THREE.CanvasTexture(cardCanvas); cardMap.colorSpace = THREE.SRGBColorSpace;
+  const cardMaterial = new THREE.MeshStandardMaterial({ map: cardMap, roughness: .8, emissive: 0x2a1a10, emissiveIntensity: .35 });
+  const cardGeometry = new THREE.PlaneGeometry(.5, .72);
+  const secretCard = new THREE.Mesh(cardGeometry, cardMaterial);
+  secretCard.name = "joker-secret-card";
+  // Propped up beside the projector, facing the doorway, half lost among the case folders.
+  secretCard.position.set(-26.3, 1.95, -87.8);
+  secretCard.rotation.set(0, Math.PI / 2, 0); secretCard.rotateX(-.3); secretCard.rotateZ(.16);
+  group.add(secretCard);
+  const dimGlow = new THREE.Color(0x5a4630), litGlow = new THREE.Color(0xffc58a);
   let active = false;
+  /** The beam, lens and footlights are lit only while the picture house is showing. */
+  const setLit = (lit: boolean) => {
+    beam.visible = lit;
+    glowMaterial.color.copy(lit ? litGlow : dimGlow);
+  };
+  setLit(false);
   return {
-    setActive(value: boolean) { active = value; screening.setActive(value); },
+    secretCard,
+    setActive(value: boolean) { active = value; screening.setActive(value); setLit(screening.running); },
     update(time: number) {
       if (!active) return;
       // Travel tweens and GSAP's ticker have different clock origins. Media uses one wall clock.
       screening.update(performance.now());
+      setLit(screening.running);
       if (!screening.running) return;
       // Rotate just the two seven-part reel assemblies in their existing instance batch.
       for (let reel = 0; reel < 2; reel++) {
@@ -162,12 +219,13 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
       batches[1].instanceMatrix.needsUpdate = true;
     },
     dispose() {
-
       screening.dispose();
       scene.remove(group);
       batches.forEach(mesh => mesh.dispose());
-      geometry.dispose(); boxGeometry.dispose(); reelGeometry.dispose();
-      material.dispose(); solid.dispose(); beamGeometry.dispose(); beamMaterial.dispose();
+      boxGeometry.dispose(); reelGeometry.dispose();
+      glows.dispose(); glowMaterial.dispose(); glowGeometry.dispose();
+      solid.dispose(); beamGeometry.dispose(); beamMaterial.dispose();
+      cardMap.dispose(); cardMaterial.dispose(); cardGeometry.dispose();
       backdropMap.dispose(); backdropMaterial.dispose(); backdropGeometry.dispose(); darkMaterial.dispose(); sideGeometry.dispose(); floorGeometry.dispose();
     },
   };

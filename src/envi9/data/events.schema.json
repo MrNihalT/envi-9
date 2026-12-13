@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "ENVI 9 events",
-  "description": "Every ENVI 9 event, read by the hall posters, event directory, detail dialog, schedule and the /comic pages. Empty strings and \"TBA\" are shown as pending.",
+  "description": "Every ENVI 9 event and its images, read by the 3D hall posters, event directory, detail dialog, schedule and the /comic pages. Empty strings and \"TBA\" are shown as pending.",
   "type": "object",
   "required": ["postersConfirmed", "events"],
   "additionalProperties": false,
@@ -36,6 +36,31 @@
           "type": "object", "required": ["src", "focus"], "additionalProperties": false,
           "description": "Playing-card art on the festival info cards.",
           "properties": { "src": { "type": "string" }, "focus": { "type": "string", "description": "CSS object-position, e.g. \"50% 30%\"." } }
+        },
+        "hallPosters": {
+          "type": "array",
+          "description": "Full organizer posters (public/envi9/posters) shown on the 3D event hall wall and in the event dialog, first one on the wall. Empty to use the eventPoster crop.",
+          "items": {
+            "type": "object", "required": ["src", "label", "width", "height"], "additionalProperties": false,
+            "properties": {
+              "src": { "type": "string" },
+              "label": { "type": "string", "description": "Alt text and viewer caption." },
+              "width": { "type": "integer", "minimum": 1 },
+              "height": { "type": "integer", "minimum": 1 },
+              "visibleFraction": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "Optional: show only this top fraction of the image." }
+            }
+          }
+        },
+        "comic": {
+          "type": "object", "additionalProperties": false,
+          "description": "Artwork for the /comic edition. Its case-file poster is eventPoster.",
+          "properties": {
+            "art": {
+              "type": "object", "required": ["src", "focus"], "additionalProperties": false,
+              "description": "Photo on the /comic event cards, panels and case-file header. Without it the card shows a cell door.",
+              "properties": { "src": { "type": "string" }, "focus": { "type": "string", "description": "CSS object-position, e.g. \"50% 30%\"." } }
+            }
+          }
         },
         "rules": { "type": "array", "items": { "type": "string" } },
         "objectives": { "type": "array", "items": { "type": "string" } },

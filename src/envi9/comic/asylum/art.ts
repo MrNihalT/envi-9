@@ -1,33 +1,21 @@
 /** Artwork from public/envi9 used on the /comic edition. Rights status: docs/envi9-image-sources.md. */
+import { events } from "../../data/events";
+import type { Envi9Event } from "../../data/types";
+
 export type Art = { src: string; pos: string };
 
-export const eventArt: Record<string, Art> = {
-  hackathon: { src: "/joker-wall-mural.webp", pos: "50% 28%" },
-  "star-of-envi": { src: "/cardImages/harley.webp", pos: "50% 38%" },
-  "escape-room": { src: "/cardImages/riddler.jpg", pos: "50% 22%" },
-  "vibe-coding": { src: "/cardImages/bane.webp", pos: "48% 30%" },
-  "ad-poster-making": { src: "/cardImages/penguin.jpg", pos: "48% 28%" },
-  debate: { src: "/cardImages/twoface.avif", pos: "80% 30%" },
-  "ui-ux": { src: "/cardImages/scarecrow.webp", pos: "50% 42%" },
-  quiz: { src: "/cardImages/constantine-web.webp", pos: "50% 34%" },
-  "efootball-tournament": { src: "/cardImages/quinn.jpg", pos: "50% 24%" },
-  "ctf-last-laugh": { src: "/joker-cinema.webp", pos: "60% 26%" },
-};
+/** Event artwork per id, from each record's `comic.art` in src/envi9/data/events.json. */
+export const eventArt: Record<string, Art> = Object.fromEntries(
+  (events as Envi9Event[]).filter(event => event.comic?.art).map(event => [event.id, { src: event.comic!.art!.src, pos: event.comic!.art!.focus }]),
+);
 
 /**
- * Organizer posters (public/envi9/posters/*.svg, 1200×1600). The site uses 900×1200 JPEG copies in posters/web
- * because the SVGs embed 2.5–11 MB of raster art. They are shown whole on the case-file evidence page.
+ * Organizer posters per id, from each record's `eventPoster` in events.json: 900×1200 JPEG copies in posters/web
+ * (the original SVGs embed 2.5–11 MB of raster art). They are shown on the case-file evidence page.
  */
-export const eventPoster: Record<string, string> = {
-  hackathon: "/posters/web/hackathon.jpg",
-  "star-of-envi": "/posters/web/star-of-envi.jpg",
-  "escape-room": "/posters/web/escape-room.jpg",
-  "vibe-coding": "/posters/web/vibe-coding.jpg",
-  "ad-poster-making": "/posters/web/ad-poster-making.jpg",
-  debate: "/posters/web/debate.jpg",
-  "ui-ux": "/posters/web/ui-ux-design.jpg",
-  quiz: "/posters/web/quiz.jpg",
-};
+export const eventPoster: Record<string, string> = Object.fromEntries(
+  (events as Envi9Event[]).filter(event => event.eventPoster).map(event => [event.id, event.eventPoster!]),
+);
 
 /** The organizers' original vector posters, opened full size from the poster viewer. */
 export const posterOriginal = (web: string) => web.replace("/posters/web/", "/posters/").replace(/\.jpg$/, "-poster.svg");

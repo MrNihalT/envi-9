@@ -1,0 +1,108 @@
+/**
+ * Original synthesized sound effects for the game (no audio files). The context is created only from a
+ * user gesture (Start), every cue is short, and overlapping repeats of the same cue are rate limited.
+ */
+export type Cue = "shoot" | "hit" | "perfect" | "miss" | "emerge" | "retreat" | "combo" | "warning" | "lifeLost" | "laugh" | "gameOver" | "button";
+
+export function createGameAudio() {
+  let context: AudioContext | null = null;
+  let master: GainNode | null = null;
+  let noise: AudioBuffer | null = null;
+  let muted = false;
+  const lastPlayed = new Map<Cue, number>();
+  const minGap: Partial<Record<Cue, number>> = { shoot: 60, emerge: 120, retreat: 120, miss: 80, warning: 400 };
+
+  const ensure = () => {
+    if (context || typeof window.AudioContext !== "function") return context;
+    context = new AudioContext();
+    master = context.createGain();
+    master.gain.value = muted ? 0 : .55;
+    master.connect(context.destination);
+    noise = context.createBuffer(1, context.sampleRate * .5, context.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return context;
+  };
+
+  const tone = (type: OscillatorType, from: number, to: number, start: number, length: number, level: number) => {
+    const audio = context!, out = master!;
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, start);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), start + length);
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.linearRampToValueAtTime(level, start + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + length);
+    osc.connect(gain).connect(out);
+    osc.start(start); osc.stop(start + length + .02);
+  };
+  const hiss = (filterFrom: number, filterTo: number, start: number, length: number, level: number, type: BiquadFilterType = "bandpass") => {
+    const audio = context!, out = master!;
+    const source = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+    source.buffer = noise;
+    filter.type = type; filter.Q.value = 1.2;
+    filter.frequency.setValueAtTime(filterFrom, start);
+    filter.frequency.exponentialRampToValueAtTime(filterTo, start + length);
+    gain.gain.setValueAtTime(level, start);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + length);
+    source.connect(filter).connect(gain).connect(out);
+    source.start(start, Math.random() * .3, length + .02);
+  };
+  /** A short "ha" syllable: a buzzy source through two vowel formants. */
+  const ha = (start: number, pitch: number, level: number) => {
+    const audio = context!, out = master!;
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(pitch * 1.15, start);
+    osc.frequency.exponentialRampToValueAtTime(pitch * .85, start + .16);
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.linearRampToValueAtTime(level, start + .02);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + .17);
+    for (const [frequency, q] of [[800, 6], [1200, 8]] as const) {
+      const formant = audio.createBiquadFilter();
+      formant.type = "bandpass"; formant.frequency.value = frequency; formant.Q.value = q;
+      osc.connect(formant).connect(gain);
+    }
+    gain.connect(out);
+    osc.start(start); osc.stop(start + .2);
+    hiss(2600, 1800, start, .05, level * .6);
+  };
+
+  const play = (cue: Cue) => {
+    if (muted) return;
+    const audio = ensure();
+    if (!audio || audio.state !== "running") return;
+    const now = performance.now();
+    const gap = minGap[cue];
+    if (gap && now - (lastPlayed.get(cue) ?? 0) < gap) return;
+    lastPlayed.set(cue, now);
+    const t = audio.currentTime;
+    switch (cue) {
+      case "shoot": hiss(3200, 600, t, .09, .5); tone("square", 220, 70, t, .07, .18); break;
+      case "hit": tone("triangle", 520, 980, t, .09, .32); hiss(1800, 400, t, .12, .35); break;
+      case "perfect": tone("triangle", 660, 1320, t, .1, .3); tone("triangle", 990, 1980, t + .06, .12, .25); break;
+      case "miss": tone("sine", 160, 60, t, .12, .25); break;
+      case "emerge": hiss(500, 2400, t, .16, .12); break;
+      case "retreat": hiss(2400, 400, t, .14, .1); break;
+      case "combo": [0, .07, .14].forEach((delay, i) => tone("square", 440 * 2 ** (i * 4 / 12), 440 * 2 ** (i * 4 / 12), t + delay, .08, .12)); break;
+      case "warning": tone("square", 880, 880, t, .06, .1); break;
+      case "lifeLost": tone("sawtooth", 300, 90, t, .35, .2); break;
+      case "laugh": [0, .19, .37, .54, .7].forEach((delay, i) => ha(t + delay, 190 - i * 9, .5)); break;
+      case "gameOver": tone("triangle", 392, 392, t, .2, .22); tone("triangle", 311, 311, t + .22, .2, .22); tone("triangle", 233, 233, t + .44, .45, .25); break;
+      case "button": tone("sine", 660, 880, t, .05, .12); break;
+    }
+  };
+
+  return {
+    /** Call from a user gesture before the first cue. */
+    unlock() { const audio = ensure(); if (audio?.state === "suspended") void audio.resume(); },
+    play,
+    get muted() { return muted; },
+    setMuted(value: boolean) { muted = value; if (master && context) master.gain.setTargetAtTime(value ? 0 : .55, context.currentTime, .02); },
+    suspend() { if (context?.state === "running") void context.suspend(); },
+    resume() { if (context?.state === "suspended" && !muted) void context.resume(); },
+    dispose() { const audio = context; context = null; master = null; if (audio && audio.state !== "closed") void audio.close(); },
+  };
+}
+
+export type GameAudio = ReturnType<typeof createGameAudio>;

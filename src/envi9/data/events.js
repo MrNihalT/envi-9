@@ -1,5 +1,5 @@
 /**
- * Loads src/envi9/data/events.json, the single place to manage ENVI 9 events (shape: events.schema.json
+ * Loads src/envi9/data/events.json, the single place to manage ENVI 9 events and their images (shape: events.schema.json
  * and types.ts). The hall posters, event directory, detail dialog, schedule and /comic pages all read it.
  * Optional text fields left empty ("") are dropped here so the pages show them as pending.
  */

@@ -14,6 +14,10 @@ export interface Envi9Event {
   preview?: boolean;
   /** Playing-card art for the festival info cards; focus is a CSS object-position. */
   card?: { src: string; focus: string };
+  /** Full organizer posters for the 3D event hall wall (first one) and the event dialog. */
+  hallPosters?: { src: string; label: string; width: number; height: number; visibleFraction?: number }[];
+  /** /comic artwork for event cards, panels and case-file headers; focus is a CSS object-position. */
+  comic?: { art?: { src: string; focus: string } };
   rules: string[];
   objectives?: string[];
   eligibility?: string;

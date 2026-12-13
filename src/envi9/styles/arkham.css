@@ -570,15 +570,23 @@
   .footer-event-grid > li:last-child:nth-child(2n) .footer-event-photo img { object-position:50% 28%; }
 }
 
-/* Fixed tracks keep titles legible while a pointer moves between neighboring cards. */
-.footer-event-grid > li { min-width:0; }
+/* Focus grid (EventFiles). JS writes fr track lists and a fixed height. Cards keep their cells and order;
+   only track sizes change, so the hovered card grows in place. */
+.footer-event-grid[data-focus-grid] { transition:grid-template-columns .45s cubic-bezier(.22,.8,.24,1),grid-template-rows .45s cubic-bezier(.22,.8,.24,1); }
+.footer-event-grid[data-focus-grid] > li { min-width:0; min-height:0; }
+.footer-event-grid[data-focus-grid] .footer-event-card { min-height:0; }
+.footer-event-more { display:block; max-width:36ch; max-height:0; margin-top:0; overflow:hidden; opacity:0; color:#d6dccb; font:400 .95rem/1.45 "Barlow",Arial,sans-serif; transform:translateY(6px); transition:opacity .25s ease,transform .25s ease; }
+.footer-event-grid > li[data-expanded] .footer-event-more { max-height:none; margin-top:.45rem; opacity:1; transform:none; transition-delay:.15s; }
+@media (prefers-reduced-motion:reduce) { .footer-event-grid[data-focus-grid],.footer-event-more { transition:none; } }
 
 /* Sponsors rotunda: side card beside the pointer, naming the site a click opens. Positioned by transform only. */
 .sponsor-hover-card { position:absolute; top:0; left:0; z-index:3; display:grid; gap:.3rem; width:min(17.5rem,calc(100% - 16px)); padding:.8rem .95rem .85rem; border:1px solid #eaf0dd68; border-radius:16px; background:linear-gradient(165deg,#34443ef7,#151c20f7 75%); box-shadow:inset 0 1px 1px #fff4,0 10px 30px #000a; color:#eef1e4; font:500 .82rem/1.35 "Barlow",sans-serif; pointer-events:none; transform:translate3d(-999px,-999px,0); }
 .sponsor-hover-card[hidden] { display:none; }
 .sponsor-hover-kicker { color:#c4d694; font:700 .64rem/1.2 "Barlow",sans-serif; letter-spacing:.16em; text-transform:uppercase; }
 .sponsor-hover-card strong { font:700 1.05rem/1.2 "Cinzel",Georgia,serif; color:#f6f2e4; }
+.sponsor-hover-note { color:#cbd3c2; }
 .sponsor-hover-url { overflow-wrap:anywhere; padding:.3rem .5rem; border-radius:8px; background:#0b1210cc; color:#f0dcaa; font:600 .78rem/1.3 ui-monospace,SFMono-Regular,Consolas,monospace; }
+.sponsor-hover-hint { margin-top:.1rem; color:#9fb09a; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; }
 @media (prefers-reduced-motion: no-preference) {
   .sponsor-hover-card:not([hidden]) { animation:sponsor-card-in .16s ease-out; }
 }

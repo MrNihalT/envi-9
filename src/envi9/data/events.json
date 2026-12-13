@@ -16,6 +16,13 @@
       "fee": "TBA",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/hackathon.jpg",
+      "hallPosters": [],
+      "comic": {
+        "art": {
+          "src": "/joker-wall-mural.webp",
+          "focus": "50% 28%"
+        }
+      },
       "rules": [
         "Rules will be announced by the organizers."
       ],
@@ -48,6 +55,26 @@
       "card": {
         "src": "/cardImages/harley.webp",
         "focus": "50% 38%"
+      },
+      "hallPosters": [
+        {
+          "src": "/posters/star-of-envi-poster.jpeg",
+          "label": "Star of ENVI poster",
+          "width": 1080,
+          "height": 1350
+        },
+        {
+          "src": "/posters/star-of-envi-rules.jpeg",
+          "label": "Star of ENVI rules and guidelines",
+          "width": 1080,
+          "height": 1350
+        }
+      ],
+      "comic": {
+        "art": {
+          "src": "/cardImages/harley.webp",
+          "focus": "50% 38%"
+        }
       },
       "rules": [
         "Individual participation only.",
@@ -86,6 +113,20 @@
       "card": {
         "src": "/cardImages/riddler.jpg",
         "focus": "50% 22%"
+      },
+      "hallPosters": [
+        {
+          "src": "/posters/escape-room-poster.jpeg",
+          "label": "Jester’s Judgement poster",
+          "width": 1131,
+          "height": 1600
+        }
+      ],
+      "comic": {
+        "art": {
+          "src": "/cardImages/riddler.jpg",
+          "focus": "50% 22%"
+        }
       },
       "rules": [
         "Each team must consist of exactly three members.",
@@ -129,6 +170,13 @@
         "src": "/cardImages/bane.webp",
         "focus": "48% 30%"
       },
+      "hallPosters": [],
+      "comic": {
+        "art": {
+          "src": "/cardImages/bane.webp",
+          "focus": "48% 30%"
+        }
+      },
       "rules": [
         "Team Composition: Participants may compete individually or in teams of 2.",
         "Eligibility: Registration is open to all University/College students (UG and PG).",
@@ -168,6 +216,13 @@
       "card": {
         "src": "/cardImages/penguin.jpg",
         "focus": "48% 28%"
+      },
+      "hallPosters": [],
+      "comic": {
+        "art": {
+          "src": "/cardImages/penguin.jpg",
+          "focus": "48% 28%"
+        }
       },
       "rules": [
         "Open to UG and PG students of any year.",
@@ -215,6 +270,20 @@
         "src": "/cardImages/twoface.avif",
         "focus": "80% 30%"
       },
+      "hallPosters": [
+        {
+          "src": "/posters/debate-poster.jpeg",
+          "label": "Glitch in Gotham debate poster",
+          "width": 1131,
+          "height": 1600
+        }
+      ],
+      "comic": {
+        "art": {
+          "src": "/cardImages/twoface.avif",
+          "focus": "80% 30%"
+        }
+      },
       "rules": [
         "Open to all undergraduate (UG) and postgraduate (PG) college students.",
         "All participants must carry a valid college ID card.",
@@ -255,6 +324,13 @@
       "card": {
         "src": "/cardImages/scarecrow.webp",
         "focus": "50% 42%"
+      },
+      "hallPosters": [],
+      "comic": {
+        "art": {
+          "src": "/cardImages/scarecrow.webp",
+          "focus": "50% 42%"
+        }
       },
       "rules": [
         "Individual participation only.",
@@ -300,6 +376,13 @@
         "src": "/cardImages/constantine-web.webp",
         "focus": "50% 34%"
       },
+      "hallPosters": [],
+      "comic": {
+        "art": {
+          "src": "/cardImages/constantine-web.webp",
+          "focus": "50% 34%"
+        }
+      },
       "rules": [
         "Rules will be announced by the organizers."
       ],
@@ -331,6 +414,20 @@
       "card": {
         "src": "/cardImages/efootball-messi.jpg",
         "focus": "75% 40%"
+      },
+      "hallPosters": [
+        {
+          "src": "/posters/efootball-poster.jpeg",
+          "label": "Efootball Tournament poster",
+          "width": 1131,
+          "height": 1600
+        }
+      ],
+      "comic": {
+        "art": {
+          "src": "/cardImages/quinn.jpg",
+          "focus": "50% 24%"
+        }
       },
       "rules": [
         "Event Mode: Online.",
@@ -373,6 +470,13 @@
       "card": {
         "src": "/joker-cinema.webp",
         "focus": "60% 26%"
+      },
+      "hallPosters": [],
+      "comic": {
+        "art": {
+          "src": "/joker-cinema.webp",
+          "focus": "60% 26%"
+        }
       },
       "rules": [
         "Each team must consist of exactly 2 students.",

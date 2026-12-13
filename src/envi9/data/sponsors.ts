@@ -6,9 +6,8 @@
  */
 import data from "virtual:sponsors";
 
-export type Sponsor = { name: string; logo: string; tier?: string; url?: string; confirmed?: boolean };
-// Keep confirmed partner names visible without requesting their logo images yet.
-export const sponsorLogosVisible = false;
+export type Sponsor = { name: string; logo: string; tier?: string; url?: string };
+// Show each sponsor's logo from public/envi9/sponsors in the marquee and the 3D sponsors room.
+export const sponsorLogosVisible = true;
 
-// The archived list is kept for reference. Only explicitly confirmed ENVI 9 sponsors appear publicly.
-export const sponsors: Sponsor[] = (data as Sponsor[]).filter(sponsor => sponsor.confirmed === true && sponsor.name && sponsor.logo);
+export const sponsors: Sponsor[] = (data as Sponsor[]).filter(sponsor => sponsor.name && sponsor.logo);

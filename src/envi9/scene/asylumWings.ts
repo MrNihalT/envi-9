@@ -45,10 +45,12 @@ export const ROTUNDA_SPIN = { viewportsPerTurn: 2.5 };
 
 /** Lights moved into the wing being visited. One small pool serves every wing, so the shader light count never changes. */
 const WING_LIGHTS: Record<RoomId, LightPreset[]> = {
+  // Warm pool from the two pendant lamps over the table, cool moonlight from the north window, and a low
+  // warm wash from the footlights onto the curtains (phones get the first two).
   archive: [
-    { position: [-25, 5.4, -89], color: 0x92bc87, intensity: 6, distance: 15, mode: "steady" },
-    { position: [-25, 7, -97.5], color: 0x527b68, intensity: 4, distance: 14, mode: "steady" },
-    { position: [-32, 6, -82], color: 0x9eac77, intensity: 3, distance: 9, mode: "steady" },
+    { position: [-26.2, 5.6, -89], color: 0xf0c98e, intensity: 6, distance: 13, mode: "steady" },
+    { position: [-25, 7, -97.5], color: 0x86a9c4, intensity: 4.5, distance: 14, mode: "steady" },
+    { position: [-31.6, 2, -89], color: 0xffb877, intensity: 3, distance: 7.5, mode: "steady" },
   ],
   rotunda: [
     // Warm light over the dais, reaching the sponsor frames all round the drum.
@@ -255,7 +257,9 @@ export function buildWings(kit: WingKit) {
   };
   const folderMatrices: THREE.Matrix4[] = [];
   const folder = (x: number, y: number, z: number, angle: number, tilt = 0) =>
-    folderMatrices.push(new THREE.Matrix4().compose(v(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, angle, 0)), v(1, 1, 1)));
+    folderMatrices.push(new THREE.Matrix4().compose(v(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, angle, 0)), v(1, 1 + (folderMatrices.length * 7 % 4) * .4, 1)));
+  /** Manila, buff, faded green and faded red folder stock, picked by index. */
+  const folderTints = [0xffffff, 0xe9dcc0, 0xc8d3b5, 0xe7c3ae, 0xf4ead2].map(hex => new THREE.Color(hex));
   /** Units whose +z and -z faces carry a front texture (cabinets, bookcases). */
   const unitBatches: { geometry: THREE.BoxGeometry; side: THREE.Material; front: THREE.Material; matrices: THREE.Matrix4[] }[] = [];
   const unitBatch = (w: number, h: number, d: number, side: THREE.Material, front: THREE.Material) => {
@@ -406,10 +410,8 @@ export function buildWings(kit: WingKit) {
     oculus.rotation.x = Math.PI / 2; oculus.position.set(cx, height + radius - .35, zc); scene.add(oculus);
     lightShaft(v(cx, height + radius - .4, zc), v(cx, .3, zc), 1.2, 3, moonShaft);
 
-    // Keep the framed paper panels blank until current sponsors are confirmed.
-    const sponsorCards = sponsors.length
-      ? sponsors.map(sponsor => track(sponsorCardTexture(sponsor.name, sponsorLogosVisible ? sponsor.logo : "", mobile)))
-      : [track(sponsorCardTexture("", "", mobile))];
+    // One paper card per sponsor for the wall frames.
+    const sponsorCards = sponsors.map(sponsor => track(sponsorCardTexture(sponsor.name, sponsorLogosVisible ? sponsor.logo : "", mobile)));
     const wallCards = sponsorCards.map(map => own(new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .42, roughness: .7 })));
     const cardPlane = (w: number, h: number) => addGeometry(new THREE.PlaneGeometry(w, h));
 
@@ -435,11 +437,9 @@ export function buildWings(kit: WingKit) {
       const rail = box(0, 0, 0, 1.72, .08, .2, mats.brass); rail.position.copy(at(.25, 1.66)); rail.rotation.y = turn;
       const card = new THREE.Mesh(wallCard, wallCards[rank % wallCards.length]);
       card.position.copy(at(.3, 2.55)); card.rotation.y = turn; scene.add(card);
-      if (sponsors.length) {
-        // Hover and click targets exist only for confirmed sponsors.
-        card.userData.sponsorIndex = rank % wallCards.length;
-        sponsorMeshes.push(card);
-      }
+      // Hover and click targets: the scene reads the sponsor (and its url) from this index.
+      card.userData.sponsorIndex = rank % wallCards.length;
+      sponsorMeshes.push(card);
     });
     const gallery = new THREE.Mesh(addGeometry(new THREE.RingGeometry(radius - 1.6, radius - .05, 64)), own(new THREE.MeshStandardMaterial({ map: mahoganyMap, roughness: .6, side: THREE.DoubleSide })));
     gallery.rotation.x = -Math.PI / 2; gallery.position.set(cx, galleryY, zc); scene.add(gallery);
@@ -483,10 +483,11 @@ export function buildWings(kit: WingKit) {
 
   /* ---------------------------------------------------------------- commit instanced batches */
   const instanced: THREE.InstancedMesh[] = [];
-  const commit = (geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], matrices: THREE.Matrix4[], castShadow = false) => {
+  const commit = (geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], matrices: THREE.Matrix4[], castShadow = false, tints?: THREE.Color[]) => {
     if (!matrices.length) return;
     const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
     matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    if (tints) matrices.forEach((_, index) => mesh.setColorAt(index, tints[index * 3 % tints.length]));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.castShadow = castShadow;
     mesh.receiveShadow = !mobile;
@@ -497,7 +498,7 @@ export function buildWings(kit: WingKit) {
   // Bars use plain dark iron: a texture would stretch with each bar's height scale.
   commit(addGeometry(new THREE.CylinderGeometry(.045, .045, 1, 6)), mats.iron, barMatrices, !mobile);
   commit(addGeometry(new THREE.IcosahedronGeometry(.16, 0)), mats.corridorTrim, rubbleMatrices);
-  commit(addGeometry(new THREE.BoxGeometry(.34, .02, .44)), paper, folderMatrices);
+  commit(addGeometry(new THREE.BoxGeometry(.34, .02, .44)), paper, folderMatrices, false, folderTints);
   // BoxGeometry face order: +x, -x, +y, -y, +z, -z. Fronts (±z) carry the drawer or spine texture.
   for (const batch of unitBatches) commit(batch.geometry, [batch.side, batch.side, batch.side, batch.side, batch.front, batch.front], batch.matrices, !mobile);
 
@@ -510,6 +511,11 @@ export function buildWings(kit: WingKit) {
   let active: RoomId | null = null;
   let presets: LightPreset[] = [];
 
+  /** Builds the archive cinema (inactive) if it does not exist yet. Safe to call repeatedly. */
+  const prepare = () => {
+    if (!archiveExhibit) archiveExhibit = buildArchiveExhibit(scene, mobile);
+  };
+
   /** Moves the pooled lights into a wing (or switches them off for the hall). */
   const setActive = (id: WingId) => {
     if (id === "hall") {
@@ -518,7 +524,7 @@ export function buildWings(kit: WingKit) {
       return;
     }
     if (id === active) return;
-    if (id === "archive" && !archiveExhibit) archiveExhibit = buildArchiveExhibit(scene, mobile);
+    if (id === "archive") prepare();
     active = id;
     archiveExhibit?.setActive(id === "archive");
     presets = WING_LIGHTS[id].slice(0, pool.length);
@@ -549,9 +555,12 @@ export function buildWings(kit: WingKit) {
 
   return {
     setActive,
+    prepare,
     setVisible: (visible: boolean) => archiveExhibit?.setActive(visible && active === "archive"),
     animate,
     sponsorMeshes,
+    /** The hidden Joker card in the archive, once the room has been built. */
+    secretCard: () => archiveExhibit?.secretCard,
     dispose: () => {
       archiveExhibit?.dispose();
       textures.forEach(texture => texture.dispose());
