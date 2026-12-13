@@ -23,6 +23,24 @@ export const GAME_CONFIG = {
   timerWarning: 10_000,
 } as const;
 
+/**
+ * The Joker's second gun. A blast hits every exposed goon whose centre is within `radius` world units of the
+ * aim line (up to `maxKills`, nearest first), as long as a car isn't in the way. Shells are limited per round;
+ * one comes back every `refillEvery` ms of play while the gun is below `shells`.
+ */
+export const SHOTGUN = {
+  shells: 6,
+  refillEvery: 30_000,
+  maxKills: 3,
+  radius: 3,
+  /** Pump time between blasts. */
+  cooldown: 650,
+  /** Extra points for each goon after the first in one blast. */
+  multiKillBonus: 150,
+} as const;
+
+export type Weapon = "pistol" | "shotgun";
+
 export type EnemyKind = "lookout" | "sneaky" | "showoff";
 
 export type EnemyType = {

@@ -1,133 +1,156 @@
-import type { CSSProperties } from "react";
-import { ChevronLeft, ChevronRight, Mail, Phone, Spade } from "lucide-react";
-import { useSideScroll } from "../components/useSideScroll";
-import { contacts, emailParts, firstNameOf, initialsOf, telOf } from "../data/contacts";
+import { useId, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useLenis } from "lenis/react";
+import { Mail, Phone, Search, Spade, X } from "lucide-react";
+import { emailParts, telOf } from "../data/contacts";
+import { deskById, desks, generalDesk, searchPeople, whatsappLink, whatsappNumber, type Desk, type Person } from "../data/supportDirectory";
 
 /**
- * Card styling cycles through the deck: each suit has its own colour, so neighbours never match, and every
- * other card is printed in reverse (dark face, paper footer, mirrored tilt). People come from
- * public/envi9/contactAndSupport/contactAndSupport.json.
+ * Contact and support, event first: pick an event tile to open its coordinators, or search everyone at once.
+ * Tiles reuse the crew palettes (sage, crimson, rose, gold, plum, teal, midnight, ember) and suit patterns.
+ * Data: events.json `coordinators` + public/envi9/contactAndSupport/contactAndSupport.json (see supportDirectory.ts).
  */
-const deck = [
-  { suit: "♠", accent: "sage", rank: "K" },
-  { suit: "♥", accent: "crimson", rank: "Q" },
-  { suit: "♦", accent: "rose", rank: "J" },
-  { suit: "♣", accent: "gold", rank: "A" },
-];
+const palettes = ["sage", "crimson", "rose", "gold", "plum", "teal", "midnight", "ember"];
+const paletteOf = (desk: Desk) => (desk.general ? "gold" : desk.website ? "plum" : palettes[desks.indexOf(desk) % palettes.length]);
+const countLabel = (count: number) => (count ? `${count} ${count === 1 ? "contact" : "contacts"}` : "Crew to be announced");
 
-/** Original vector engravings stay sharp on phones without image downloads. */
-function CrewEngraving({ accent, initials }: { accent: string; initials: string }) {
+/** A chat bubble with a handset: marks a number that opens WhatsApp. */
+function ChatIcon() {
+  return <svg className="support-chat-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3.5 20.5l1.3-4.1A8.6 8.6 0 1 1 8 19.4z" />
+    <path d="M9.2 8.4c.2-.5.5-.6.9-.6h.4l.9 2.1-.7.8c.5 1 1.3 1.8 2.3 2.3l.8-.7 2.1.9v.4c0 .4-.1.7-.6.9-.6.3-1.4.4-2.3 0a7.4 7.4 0 0 1-3.8-3.8c-.4-.9-.3-1.7 0-2.3z" fill="currentColor" stroke="none" />
+  </svg>;
+}
+
+/** `desk` is the event this row is shown under; it decides what the WhatsApp message asks about. */
+function PersonRow({ person, desk, showDesks }: { person: Person; desk: Desk | undefined; showDesks?: boolean }) {
+  const whatsapp = whatsappLink(person, desk);
+  // Dial the full international number when it is known, so a local number also works from abroad.
+  const number = person.phone ? whatsappNumber(person.phone) : null;
+  const tel = person.phone ? (number ? `+${number}` : telOf(person.phone)) : null;
   return (
-    <svg className="coordinator-engraving" viewBox="0 0 320 340" fill="none" aria-hidden="true">
-      <ellipse cx="160" cy="164" rx="109" ry="130" stroke="currentColor" strokeWidth=".8" />
-      <ellipse cx="160" cy="164" rx="99" ry="120" stroke="currentColor" strokeWidth=".6" strokeDasharray="2 5" />
-      <g stroke="currentColor" strokeWidth=".8" opacity=".6">
-        {Array.from({ length: 24 }, (_, i) => (
-          <path key={i} d="M160 19v19m-3-11h6" transform={`rotate(${i * 15} 160 164)`} />
-        ))}
-      </g>
-      <g stroke="currentColor" strokeWidth="1.2" strokeLinecap="round">
-        <path d="M72 260C27 204 47 129 78 95M248 260c45-56 25-131-6-165" />
-        <path d="M55 214c-27-3-29-25-23-37 15 4 23 17 23 37Zm-3-39c-20-11-17-31-8-40 12 9 15 22 8 40Zm8-38c-12-15-7-32 5-38 8 11 6 25-5 38Zm205 77c27-3 29-25 23-37-15 4-23 17-23 37Zm3-39c20-11 17-31 8-40-12 9-15 22-8 40Zm-8-38c12-15 7-32-5-38-8 11-6 25 5 38Z" fill="currentColor" fillOpacity=".12" />
-      </g>
-      {accent === "sage" && (
-        <g className="coordinator-emblem">
-          <path d="M160 83c-20 27-64 43-64 77 0 28 36 42 58 15-1 24-7 34-20 42h52c-13-8-19-18-20-42 22 27 58 13 58-15 0-34-44-50-64-77Z" fill="currentColor" />
-          <path d="m131 79-12-28 28 12 13-25 13 25 28-12-12 28Z" stroke="currentColor" strokeWidth="2" />
-          <path d="M160 107v75m-5-57-29 34m39-34 29 34" stroke="var(--team-ink)" strokeWidth="1.3" />
-        </g>
-      )}
-      {accent === "rose" && (
-        <g className="coordinator-emblem">
-          <path d="m160 74 66 78-66 80-66-80Z" fill="currentColor" />
-          <path d="m160 90 51 62-51 64-51-64Z" stroke="var(--team-ink)" />
-          <path d="m160 90-18 62 18 64 18-64Zm-51 62h102" stroke="var(--team-ink)" />
-          <path d="M125 70c-21-37-44-13-27 2m97-2c21-37 44-13 27 2M160 44v17m-8-8h16" stroke="currentColor" strokeWidth="2" />
-        </g>
-      )}
-      {accent === "gold" && (
-        <g className="coordinator-emblem">
-          <path d="M160 87c-34 0-42 36-22 52-35-22-65 5-49 32 12 21 41 17 60-1-1 23-7 37-20 47h62c-13-10-19-24-20-47 19 18 48 22 60 1 16-27-14-54-49-32 20-16 12-52-22-52Z" fill="currentColor" />
-          <path d="M160 107v88m-5-40-36 7m46-7 36 7" stroke="var(--team-ink)" strokeWidth="1.3" />
-          <path d="m160 47 6 12 13 2-10 9 2 13-11-6-11 6 2-13-10-9 13-2Z" stroke="currentColor" strokeWidth="1.5" />
-        </g>
-      )}
-      <path d="m79 239 19 10-4 38 66-8 66 8-4-38 19-10-81 8Z" fill="var(--team-ink)" stroke="currentColor" strokeWidth="1.5" />
-      <path d="m103 255 57-5 57 5m-111 24 54-6 54 6" stroke="currentColor" strokeOpacity=".5" />
-      <text x="160" y="272" textAnchor="middle" fill="currentColor" className="coordinator-engraving-initials">{initials}</text>
-      <path d="m145 309 15-8 15 8-15 8Z" stroke="currentColor" />
-    </svg>
+    <li className="support-person">
+      <div className="support-person-id">
+        <h4>{person.name}</h4>
+        {person.role && <p>{person.role}</p>}
+        {showDesks && <p className="support-person-desks">{person.desks.map(id => deskById.get(id)?.title).filter(Boolean).join(" · ")}</p>}
+      </div>
+      <ul className="support-actions" aria-label={`Contact ${person.name}`}>
+        {tel && <li><a className="support-action support-action-call" href={`tel:${tel}`}>
+          <Phone size={18} aria-hidden="true" /><span className="sr-only">Call {person.name} on </span>
+          <span className="support-action-text"><span>{person.phone}</span><small aria-hidden="true">Phone call</small></span>
+        </a></li>}
+        {whatsapp && <li><a className="support-action support-action-chat" href={whatsapp} target="_blank" rel="noopener noreferrer">
+          <ChatIcon /><span className="sr-only">Message {person.name} on </span>
+          <span className="support-action-text"><span>WhatsApp</span><small aria-hidden="true">Message ready</small></span>
+          <span className="sr-only"> (opens WhatsApp with a message ready to send)</span>
+        </a></li>}
+        {person.email && <li><a className="support-action support-action-mail" href={`mailto:${person.email}`}>
+          <Mail size={17} aria-hidden="true" /><span className="sr-only">Email {person.name} at </span><span>{emailParts(person.email)[0]}<wbr />{emailParts(person.email)[1]}</span>
+        </a></li>}
+        {!person.phone && !person.email && <li className="support-action-none">Details coming soon</li>}
+      </ul>
+    </li>
   );
 }
 
 export function Coordinators() {
-  const { ref: deckRef, state, step } = useSideScroll<HTMLDivElement>();
-  if (!contacts.length) return null;
+  const [selected, setSelected] = useState(generalDesk.id);
+  const [query, setQuery] = useState("");
+  const reduce = useReducedMotion();
+  const lenis = useLenis();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const uid = useId();
+  const panelId = `${uid}-panel`;
+  const searching = query.trim().length > 0;
+  const results = searching ? searchPeople(query) : [];
+  const desk = deskById.get(selected) ?? generalDesk;
+
+  const choose = (id: string) => {
+    setSelected(id);
+    setQuery("");
+    // On the stacked (narrow) layout the panel sits below the grid: bring it into view.
+    const panel = panelRef.current;
+    if (!panel || !window.matchMedia("(max-width: 1099px)").matches) return;
+    requestAnimationFrame(() => {
+      const top = panel.getBoundingClientRect().top;
+      if (top < 60 || top > window.innerHeight * .55) {
+        if (lenis) lenis.scrollTo(panel, { offset: -72, immediate: !!reduce });
+        else panel.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      }
+    });
+  };
+
+  const fade = reduce ? {} : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: .18, ease: "easeOut" as const } };
+
   return (
     <section id="coordinators" className="coordinators" aria-labelledby="coordinators-title">
       <div className="wrap">
-        <div className="coordinator-heading">
+        <div className="support-heading">
           <div>
-            <p className="kicker"><Spade size={14} fill="currentColor" aria-hidden="true" /> THE PEOPLE BEHIND ENVI</p>
-            <h2 id="coordinators-title">The wild card <em>crew.</em></h2>
+            <p className="kicker"><Spade size={14} fill="currentColor" aria-hidden="true" /> CONTACT AND SUPPORT</p>
+            <h2 id="coordinators-title">Lost? Find <em>your crew.</em></h2>
           </div>
-          <div className="coordinator-intro">
-            <p>Different hands.{" "}<br />One unforgettable show.</p>
-            <span>Contact and support for ENVI 9.</span>
+          <p className="support-intro">Pick your event to see who runs it, or search any name. Call them, or message them on WhatsApp.</p>
+        </div>
+
+        <div className="support-search">
+          <label htmlFor={`${uid}-search`} className="sr-only">Search coordinators by name, role or event</label>
+          <Search size={20} aria-hidden="true" />
+          <input id={`${uid}-search`} type="search" value={query} onChange={change => setQuery(change.target.value)}
+            placeholder="Search a name, role or event" autoComplete="off" enterKeyHint="search" aria-controls={panelId} />
+          {searching && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={18} aria-hidden="true" /></button>}
+        </div>
+
+        <div className="support-layout">
+          <nav className="support-directory" aria-label="Events">
+            <ul role="list">
+              {desks.map(item => (
+                <li key={item.id}>
+                  <button type="button" className="support-tile" data-accent={paletteOf(item)} data-desk={item.general ? "general" : item.website ? "website" : undefined}
+                    aria-pressed={!searching && item.id === desk.id} aria-controls={panelId} onClick={() => choose(item.id)}>
+                    <span className="support-tile-suit" aria-hidden="true">{item.suit}</span>
+                    <span className="support-tile-kind">{item.general ? "Everything else" : item.website ? "Website trouble" : item.kind}</span>
+                    <strong>{item.title}</strong>
+                    <span className="support-tile-count" data-empty={item.people.length ? undefined : ""}>{countLabel(item.people.length)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div ref={panelRef} id={panelId} className="support-panel" data-accent={searching ? "midnight" : paletteOf(desk)}
+            role="region" aria-live="polite" aria-labelledby={`${uid}-panel-title`}>
+            <AnimatePresence mode="wait" initial={false}>
+              {searching ? (
+                <motion.div key="search" {...fade}>
+                  <header className="support-panel-head">
+                    <span className="support-panel-suit" aria-hidden="true">✦</span>
+                    <p className="support-panel-kind">Search results</p>
+                    <h3 id={`${uid}-panel-title`}>{results.length ? `${results.length} ${results.length === 1 ? "match" : "matches"}` : "No one found"}</h3>
+                    <p className="support-panel-text">for “{query.trim()}”</p>
+                  </header>
+                  {results.length
+                    ? <ul className="support-people" role="list">{results.map(person => <PersonRow key={person.id} person={person} desk={deskById.get(person.desks[0])} showDesks />)}</ul>
+                    : <p className="support-empty">Try a first name or an event such as “debate”, or ask <button type="button" onClick={() => choose(generalDesk.id)}>General support</button>.</p>}
+                </motion.div>
+              ) : (
+                <motion.div key={desk.id} {...fade}>
+                  <header className="support-panel-head">
+                    <span className="support-panel-suit" aria-hidden="true">{desk.suit}</span>
+                    <p className="support-panel-kind">{desk.kind}</p>
+                    <h3 id={`${uid}-panel-title`}>{desk.title}</h3>
+                    {desk.description && <p className="support-panel-text">{desk.description}</p>}
+                    <p className="support-panel-count">{countLabel(desk.people.length)}</p>
+                  </header>
+                  {desk.people.length
+                    ? <ul className="support-people" role="list">{desk.people.map(person => <PersonRow key={person.id} person={person} desk={desk} />)}</ul>
+                    : <p className="support-empty">Coordinators for {desk.title} will be listed here soon. Until then, <button type="button" onClick={() => choose(generalDesk.id)}>General support</button> can help.</p>}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
-        {/* More than four people always form a hand that scrolls sideways; fewer only do so below 1280px. */}
-        <div className="coordinator-deck-bar" hidden={!state.scrollable}>
-          <p className="coordinator-deck-hint" aria-hidden="true"><span>♠</span> Swipe through the deck <span>→</span></p>
-          <div className="coordinator-deck-buttons">
-            <button type="button" onClick={() => step(-1)} disabled={state.start} aria-label="Previous card"><ChevronLeft size={20} aria-hidden="true" /></button>
-            <button type="button" onClick={() => step(1)} disabled={state.end} aria-label="Next card"><ChevronRight size={20} aria-hidden="true" /></button>
-          </div>
-        </div>
-        <div ref={deckRef} className={`coordinator-deck${contacts.length > 4 ? " coordinator-deck-always" : ""}`} role="region" aria-label="Contact and support cards" tabIndex={0}>
-        <ul className="coordinator-grid" role="list" style={{ "--crew-count": Math.min(contacts.length, 4) } as CSSProperties}>
-          {contacts.map((person, index) => {
-            const card = deck[index % deck.length];
-            const initials = initialsOf(person.name);
-            const autograph = person.name === "Muhammed Anas O." ? "Anas" : firstNameOf(person.name);
-            const titleId = `crew-${index}`;
-            return (
-              <li key={`${person.name}-${index}`}>
-                <article className="coordinator-card" data-accent={card.accent} data-face={index % 2 ? "ink" : "paper"} aria-labelledby={titleId}>
-                  <div className="coordinator-art">
-                    <div className="coordinator-filehead" aria-hidden="true"><span>ENVI / NINE</span><span>THE CREW COLLECTION</span></div>
-                    <div className="coordinator-print">
-                      <span className="coordinator-corner" aria-hidden="true">{card.rank}<i>{card.suit}</i></span>
-                      <span className="coordinator-corner coordinator-corner-end" aria-hidden="true">{card.rank}<i>{card.suit}</i></span>
-                      {person.image
-                        ? <img className="coordinator-photo" src={person.image} alt={`Portrait of ${person.name}`} loading="lazy" decoding="async" width={500} height={600} />
-                        : <CrewEngraving accent={card.accent} initials={initials} />}
-                    </div>
-                    <span className="coordinator-side-note" aria-hidden="true">A LITTLE CHAOS. A LOT OF CARE.</span>
-                    <span className="coordinator-autograph" data-long={autograph.length > 7 || undefined} aria-hidden="true">{autograph}<i>✳</i></span>
-                  </div>
-                  <div className="coordinator-profile">
-                    {person.role && <p className="coordinator-role"><span aria-hidden="true">{card.suit}</span>{person.role}</p>}
-                    <h3 id={titleId}>{person.name}</h3>
-                    {(person.email || person.phone) && (
-                      <ul className="coordinator-links">
-                        {person.email && <li><a href={`mailto:${person.email}`}><Mail size={15} aria-hidden="true" /><span className="sr-only">Email {person.name}: </span>{emailParts(person.email)[0]}<wbr />{emailParts(person.email)[1]}</a></li>}
-                        {person.phone && <li><a href={`tel:${telOf(person.phone)}`}><Phone size={15} aria-hidden="true" /><span className="sr-only">Call {person.name}: </span>{person.phone}</a></li>}
-                      </ul>
-                    )}
-                    <span className="coordinator-paper-suit" aria-hidden="true">{card.suit}</span>
-                  </div>
-                  <div className="coordinator-contact">
-                    <span>{person.email || person.phone ? "Reach out for help with ENVI 9" : "Contact details coming soon"}</span>
-                    <span className="coordinator-seal" aria-hidden="true">E<span>9</span></span>
-                  </div>
-                </article>
-              </li>
-            );
-          })}
-        </ul>
-        </div>
-        <p className="coordinator-colophon"><span aria-hidden="true">♠ &nbsp; ♦</span> The people make the magic. <span aria-hidden="true">♣ &nbsp; ♥</span></p>
       </div>
     </section>
   );

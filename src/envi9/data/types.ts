@@ -29,6 +29,8 @@ export interface Envi9Event {
   registrationUrl?: string;
   organizer?: string;
   contact?: string;
+  /** Event coordinators with a phone number each (shown in the event dialog and the /comic case file). */
+  coordinators?: { name: string; phone: string }[];
   payment?: {
     qrSrc: string;
     upiId: string;

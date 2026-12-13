@@ -188,7 +188,7 @@ export function shutter(rnd: Rand) {
   const [canvas, c] = make(256, 256);
   for (let y = 0; y < 256; y += 8) { c.fillStyle = (y / 8) % 2 ? "#4a4652" : "#3b3742"; c.fillRect(0, y, 256, 8); c.fillStyle = "rgba(255,255,255,.07)"; c.fillRect(0, y, 256, 1); }
   grain(c, 256, 256, 22, rnd);
-  c.font = "italic 900 64px Impact, sans-serif"; c.fillStyle = "rgba(171,93,238,.75)"; c.textAlign = "center"; c.fillText("HA!", 128, 150);
+  c.font = "400 68px Bangers, Impact, sans-serif"; c.fillStyle = "rgba(171,93,238,.75)"; c.textAlign = "center"; c.fillText("HA!", 128, 150);
   const g = c.createLinearGradient(0, 160, 0, 256); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.45)");
   c.fillStyle = g; c.fillRect(0, 160, 256, 96);
   return canvas;
@@ -223,7 +223,7 @@ export function carPaint(rnd: Rand, spec: PaintSpec, wheelU: [number, number]) {
   for (const u of spec.seams) { c.fillStyle = "#14121a"; c.fillRect(u * w + 14, vy(spec.belt - .12), 22, 5); c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(u * w + 14, vy(spec.belt - .12), 22, 1.5); }
   if (spec.tag) {
     c.save(); c.translate(w * .55, vy(.78)); c.rotate(-.08);
-    c.font = "italic 900 54px Impact, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.font = "400 58px Bangers, Impact, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
     c.shadowColor = "#1ddd33"; c.shadowBlur = 10; c.fillStyle = "rgba(29,221,51,.85)"; c.fillText(spec.tag, 0, 0);
     c.restore();
   }
@@ -339,7 +339,7 @@ export function neon(text: string, color: string) {
   c.strokeStyle = "#1c1822"; c.lineWidth = 2; for (let y = 8; y < 160; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke(); }
   c.lineJoin = "round";
   c.shadowColor = color; c.shadowBlur = 22; c.strokeStyle = color; c.lineWidth = 7; c.strokeRect(12, 12, 488, 136);
-  c.font = "italic 800 86px 'Barlow Condensed', Impact, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.font = "400 90px Bangers, Impact, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
   c.shadowBlur = 28; c.fillStyle = color; c.fillText(text, 256, 84);
   c.shadowBlur = 0; c.fillStyle = "rgba(255,255,255,.85)"; c.fillText(text, 256, 84);
   c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = 2; c.strokeRect(12, 12, 488, 136);
@@ -351,7 +351,7 @@ export function label(text: string, background: string, foreground: string, w = 
   const [canvas, c] = make(w, h);
   c.fillStyle = background; c.fillRect(0, 0, w, h);
   c.strokeStyle = "#0d0d0d"; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
-  c.font = `italic 800 ${Math.round(h * .6)}px 'Barlow Condensed', Impact, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+  c.font = `400 ${Math.round(h * .62)}px Bangers, Impact, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
   c.fillStyle = foreground; c.fillText(text, w / 2, h * .54);
   return canvas;
 }
@@ -364,6 +364,6 @@ export function manhole(rnd: Rand) {
   for (let r = 14; r < 60; r += 12) { c.beginPath(); c.arc(64, 64, r, 0, Math.PI * 2); c.stroke(); }
   for (let i = 0; i < 8; i++) { c.save(); c.translate(64, 64); c.rotate(i * Math.PI / 4); c.beginPath(); c.moveTo(0, 14); c.lineTo(0, 58); c.stroke(); c.restore(); }
   grain(c, 128, 128, 20, rnd);
-  c.font = "800 13px Barlow, sans-serif"; c.fillStyle = "#4a4452"; c.textAlign = "center"; c.fillText("GOTHAM", 64, 68);
+  c.font = "700 12px 'Space Mono', monospace"; c.fillStyle = "#4a4452"; c.textAlign = "center"; c.fillText("GOTHAM", 64, 68);
   return canvas;
 }

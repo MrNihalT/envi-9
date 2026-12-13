@@ -36,6 +36,16 @@
       "registrationUrl": "",
       "organizer": "",
       "contact": "",
+      "coordinators": [
+        {
+          "name": "Gifty Merin Joy",
+          "phone": "+91 94474 75264"
+        },
+        {
+          "name": "Kavya Krishna",
+          "phone": "+91 85904 19658"
+        }
+      ],
       "payment": null
     },
     {
@@ -94,6 +104,16 @@
       "registrationUrl": "",
       "organizer": "",
       "contact": "",
+      "coordinators": [
+        {
+          "name": "Haryendra M",
+          "phone": "+91 90370 89754"
+        },
+        {
+          "name": "Sian Julian",
+          "phone": "+91 97784 73889"
+        }
+      ],
       "payment": null
     },
     {
@@ -250,6 +270,16 @@
       "registrationUrl": "",
       "organizer": "",
       "contact": "",
+      "coordinators": [
+        {
+          "name": "Roshan",
+          "phone": "+91 87148 45349"
+        },
+        {
+          "name": "Shivani",
+          "phone": "+91 79079 93635"
+        }
+      ],
       "payment": null
     },
     {
@@ -305,6 +335,16 @@
       "registrationUrl": "",
       "organizer": "",
       "contact": "",
+      "coordinators": [
+        {
+          "name": "Aqsa Amina",
+          "phone": "+91 80894 61909"
+        },
+        {
+          "name": "Nuha Mariyam",
+          "phone": "+91 81293 67512"
+        }
+      ],
       "payment": null
     },
     {
@@ -356,6 +396,16 @@
       "registrationUrl": "",
       "organizer": "",
       "contact": "",
+      "coordinators": [
+        {
+          "name": "Adithya Ganesh",
+          "phone": "+91 62383 73987"
+        },
+        {
+          "name": "Binsona",
+          "phone": "+91 62354 24533"
+        }
+      ],
       "payment": null
     },
     {
@@ -499,6 +549,16 @@
       "registrationUrl": "",
       "organizer": "",
       "contact": "",
+      "coordinators": [
+        {
+          "name": "Suryajith",
+          "phone": "+91 81379 45234"
+        },
+        {
+          "name": "Alfa",
+          "phone": "+91 88480 21130"
+        }
+      ],
       "payment": null
     }
   ]

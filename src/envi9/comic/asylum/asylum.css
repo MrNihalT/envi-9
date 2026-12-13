@@ -496,3 +496,7 @@ a.asy-plaque:hover, a.asy-plaque:focus-visible { transform:rotate(-1.5deg) trans
 .asy-lightbox-poster .asy-lightbox-frame figcaption { max-width:calc((100dvh - 11rem) * .75); }
 .asy-lightbox-original { margin-left:auto; font:700 .78rem/1 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--purple-deep); text-decoration:underline; text-underline-offset:3px; min-height:32px; display:inline-flex; align-items:center; }
 @media (max-width:600px) { .asy-lightbox-poster .asy-lightbox-frame img { width:100%; height:auto; } .asy-lightbox-poster .asy-lightbox-frame figcaption { max-width:none; } }
+
+/* Case file: one coordinator per line, number tappable. */
+.asy-coordinators { margin:0; padding:0; list-style:none; display:grid; gap:.15rem; }
+.asy-coordinators a { color:inherit; text-decoration:underline; text-underline-offset:2px; white-space:nowrap; }

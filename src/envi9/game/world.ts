@@ -41,6 +41,9 @@ export type JokerRig = {
   gun: THREE.Group;
   leftArm: THREE.Group;
   muzzle: THREE.Object3D;
+  /** The shotgun (hidden until selected) and its muzzle. */
+  shotgun: THREE.Group;
+  shotgunMuzzle: THREE.Object3D;
   flag: THREE.Mesh;
 };
 
@@ -189,7 +192,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     const g = c.getContext("2d")!;
     g.fillStyle = "#f5f5f5"; g.strokeStyle = "#0d0d0d"; g.lineWidth = 9;
     g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = "#e3102b"; g.font = "900 86px Impact, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 64, 70);
+    g.fillStyle = "#e3102b"; g.font = "400 90px Bangers, Impact, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("!", 64, 70);
     return tex(c, { wrap: false });
   })();
   const blobMaterial = keepM(new THREE.MeshBasicMaterial({ color: 0x000000, map: blobTexture, transparent: true, depthWrite: false, opacity: .85, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -653,12 +656,21 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   const flagMaterial = keepM(new THREE.MeshBasicMaterial({ map: flagTexture, side: THREE.DoubleSide, toneMapped: false }));
   const flag = new THREE.Mesh(keepG(new THREE.PlaneGeometry(.62, .31)), flagMaterial);
   flag.position.set(0, .3, -1.6); flag.rotation.y = Math.PI / 2; flag.scale.setScalar(.001); flag.userData.keep = true; gun.add(flag);
+  // Shotgun: twin barrels over a green pump, a stubby stock against the forearm. Same pivot as the revolver.
+  const shotgun = new THREE.Group(); shoulder.add(shotgun);
+  part(shotgun, box, toon(PALETTE.deepPurple), v(0, .04, -1.0), v(.16, .18, .5));
+  for (const sx of [-.048, .048]) part(shotgun, can, toon(0x3a3640), v(sx, .12, -1.38), v(.075, .8, .075), new THREE.Euler(Math.PI / 2, 0, 0), .02);
+  part(shotgun, box, toon(PALETTE.toxic), v(0, .0, -1.36), v(.18, .12, .3));
+  part(shotgun, box, toon(0x2a1240), v(0, -.04, -.66), v(.13, .2, .3), new THREE.Euler(-.25, 0, 0));
+  part(shotgun, box, toon(PALETTE.lightPurple), v(0, .14, -.8), v(.05, .05, .14));
+  const shotgunMuzzle = new THREE.Object3D(); shotgunMuzzle.position.set(0, .12, -1.8); shotgun.add(shotgunMuzzle);
   const leftArm = new THREE.Group(); leftArm.position.set(-.46, 1.0, 0); torso.add(leftArm);
   part(leftArm, capsule, suit, v(0, -.4, 0), v(.21, .38, .21));
   part(leftArm, ball, glove, v(0, -.84, 0), v(.23, .23, .23));
   bake(joker, { cast: quality.shadows, receive: false });
   const jokerShadow = blob(scene, 0, 0, 1.6, 1.3, .03);
-  const jokerRig: JokerRig = { root: joker, torso, head, shoulder, gun, leftArm, muzzle, flag };
+  shotgun.visible = false;
+  const jokerRig: JokerRig = { root: joker, torso, head, shoulder, gun, leftArm, muzzle, flag, shotgun, shotgunMuzzle };
 
   /* ---------------------------------------------------------------- drifting dust */
   const dustCount = quality.dust;

@@ -1,16 +1,21 @@
+import gunShotUrl from "./gun_shot.mp3?url";
+import shotgunUrl from "./shot_gun.mp3?url";
+
 /**
- * Original synthesized sound effects for the game (no audio files). The context is created only from a
- * user gesture (Start), every cue is short, and overlapping repeats of the same cue are rate limited.
+ * Sound effects for the game: the Joker's two guns are recorded samples (gun_shot.mp3 for the pistol,
+ * shot_gun.mp3 for the shotgun); every other cue is synthesized. The context is created only from a user gesture (Start), every cue is short, and overlapping
+ * repeats of the same cue are rate limited. Until a sample has decoded (or if it fails) that shot is synthesized.
  */
-export type Cue = "shoot" | "hit" | "perfect" | "miss" | "emerge" | "retreat" | "combo" | "warning" | "lifeLost" | "laugh" | "gameOver" | "button";
+export type Cue = "shoot" | "blast" | "reload" | "empty" | "hit" | "perfect" | "miss" | "emerge" | "retreat" | "combo" | "warning" | "lifeLost" | "laugh" | "gameOver" | "button";
 
 export function createGameAudio() {
   let context: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let muted = false;
+  const samples: Partial<Record<"shoot" | "blast", AudioBuffer>> = {};
   const lastPlayed = new Map<Cue, number>();
-  const minGap: Partial<Record<Cue, number>> = { shoot: 60, emerge: 120, retreat: 120, miss: 80, warning: 400 };
+  const minGap: Partial<Record<Cue, number>> = { shoot: 60, blast: 300, empty: 200, emerge: 120, retreat: 120, miss: 80, warning: 400 };
 
   const ensure = () => {
     if (context || typeof window.AudioContext !== "function") return context;
@@ -21,7 +26,26 @@ export function createGameAudio() {
     noise = context.createBuffer(1, context.sampleRate * .5, context.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    // Fetch and decode both gunshots once per context; they are ~8-10 KB, so ready long before the first shot.
+    const owner = context;
+    for (const [cue, url] of [["shoot", gunShotUrl], ["blast", shotgunUrl]] as const) {
+      fetch(url)
+        .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.arrayBuffer(); })
+        .then(bytes => owner.decodeAudioData(bytes))
+        .then(buffer => { if (context === owner) samples[cue] = buffer; })
+        .catch(error => { if (import.meta.env.DEV) console.info(`Joker game: ${cue} sample unavailable, using a synthesized shot.`, error); });
+    }
     return context;
+  };
+  /** The recorded shot, with a little pitch and level variation so rapid fire doesn't sound like a loop. */
+  const sample = (buffer: AudioBuffer, start: number) => {
+    const audio = context!, out = master!;
+    const source = audio.createBufferSource(), gain = audio.createGain();
+    source.buffer = buffer;
+    source.playbackRate.value = .94 + Math.random() * .12;
+    gain.gain.value = .85 + Math.random() * .15;
+    source.connect(gain).connect(out);
+    source.start(start);
   };
 
   const tone = (type: OscillatorType, from: number, to: number, start: number, length: number, level: number) => {
@@ -78,7 +102,16 @@ export function createGameAudio() {
     lastPlayed.set(cue, now);
     const t = audio.currentTime;
     switch (cue) {
-      case "shoot": hiss(3200, 600, t, .09, .5); tone("square", 220, 70, t, .07, .18); break;
+      case "shoot":
+        if (samples.shoot) sample(samples.shoot, t);
+        else { hiss(3200, 600, t, .09, .5); tone("square", 220, 70, t, .07, .18); }
+        break;
+      case "blast":
+        if (samples.blast) sample(samples.blast, t);
+        else { hiss(2400, 300, t, .22, .7); tone("square", 140, 45, t, .16, .25); }
+        break;
+      case "reload": tone("square", 1400, 900, t, .03, .1); tone("square", 900, 600, t + .09, .04, .12); break;
+      case "empty": tone("square", 2200, 2000, t, .02, .08); break;
       case "hit": tone("triangle", 520, 980, t, .09, .32); hiss(1800, 400, t, .12, .35); break;
       case "perfect": tone("triangle", 660, 1320, t, .1, .3); tone("triangle", 990, 1980, t + .06, .12, .25); break;
       case "miss": tone("sine", 160, 60, t, .12, .25); break;
@@ -101,7 +134,7 @@ export function createGameAudio() {
     setMuted(value: boolean) { muted = value; if (master && context) master.gain.setTargetAtTime(value ? 0 : .55, context.currentTime, .02); },
     suspend() { if (context?.state === "running") void context.suspend(); },
     resume() { if (context?.state === "suspended" && !muted) void context.resume(); },
-    dispose() { const audio = context; context = null; master = null; if (audio && audio.state !== "closed") void audio.close(); },
+    dispose() { const audio = context; context = null; master = null; delete samples.shoot; delete samples.blast; if (audio && audio.state !== "closed") void audio.close(); },
   };
 }
 

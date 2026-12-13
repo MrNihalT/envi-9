@@ -73,6 +73,14 @@
         "registrationUrl": { "type": "string", "description": "Only set once registrations are open. Registration actions stay hidden while preview is true." },
         "organizer": { "type": "string" },
         "contact": { "type": "string" },
+        "coordinators": {
+          "description": "Event coordinators shown in the event dialog and the /comic case file, each with a phone number to call.",
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["name", "phone"], "additionalProperties": false,
+            "properties": { "name": { "type": "string", "minLength": 1 }, "phone": { "type": "string", "minLength": 1 } }
+          }
+        },
         "payment": {
           "description": "UPI details. Leave null until verified; payment is shown only when preview is false and fee, QR, UPI ID and payee are all set.",
           "oneOf": [

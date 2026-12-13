@@ -4,7 +4,12 @@ import { useLenis } from "lenis/react";
 import { GAME_OPEN_FLAG, OPEN_GAME_EVENT } from "./signal";
 
 // The game (Three.js scene, engine and styles) downloads only when someone finds the secret card.
-const JokerGame = lazy(() => import("./JokerGame").then(module => ({ default: module.JokerGame })));
+// The game's 3D signs are painted onto canvases once, so its comic fonts must be ready first (capped at 1.5 s).
+const fontsReady = () => Promise.race([
+  Promise.all(["48px Bangers", "700 16px 'Comic Neue'", "700 16px 'Space Mono'"].map(font => document.fonts.load(font))).catch(() => undefined),
+  new Promise(resolve => setTimeout(resolve, 1500)),
+]);
+const JokerGame = lazy(() => import("./JokerGame").then(async module => { await fontsReady(); return { default: module.JokerGame }; }));
 
 // The game stylesheet arrives with the game chunk, so the loading card styles itself.
 const loadingStyle = { position: "fixed", inset: 0, zIndex: 200, display: "grid", placeItems: "center", background: "#150c22", color: "#1ddd33", font: "italic 800 1.6rem Barlow, sans-serif", letterSpacing: ".04em", textTransform: "uppercase" } as const;

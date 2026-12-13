@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createJokerGame, type FeedbackEvent, type Hud, type JokerGame as Engine, type Phase, type Results } from "./engine";
-import { GAME_CONFIG } from "./config";
+import { GAME_CONFIG, SHOTGUN } from "./config";
+import "@fontsource/bangers/latin-400.css";
+import "@fontsource/comic-neue/latin-400.css";
+import "@fontsource/comic-neue/latin-700.css";
+import "@fontsource/space-mono/latin-700.css";
 import "./game.css";
 
 type Feedback = FeedbackEvent & { id: number };
 const MUTE_KEY = "envi9-joker-muted";
-const initialHud: Hud = { score: 0, seconds: GAME_CONFIG.roundDuration / 1000, lives: GAME_CONFIG.startingLives, combo: 0, multiplier: 1, level: 1, warning: false };
+const initialHud: Hud = { score: 0, seconds: GAME_CONFIG.roundDuration / 1000, lives: GAME_CONFIG.startingLives, combo: 0, multiplier: 1, level: 1, warning: false, weapon: "pistol", shells: SHOTGUN.shells, refill: 0 };
 
 /** "Joker's Last Laugh": the hidden arcade game. React owns screens and HUD; the engine owns the scene. */
 export function JokerGame({ onExit }: { onExit(): void }) {
@@ -36,11 +40,13 @@ export function JokerGame({ onExit }: { onExit(): void }) {
       onHud: setHud,
       onResults: setResults,
       onOffscreen: (left, right) => setEdges({ left, right }),
-      onReticle(x, y, onTarget) {
+      onReticle(x, y, onTarget, spread) {
         const reticle = reticleRef.current;
         if (!reticle) return;
         reticle.style.transform = `translate3d(${x}px, ${y}px, 0)`;
         reticle.dataset.target = onTarget ? "on" : "off";
+        if (spread > 0) { reticle.dataset.spread = ""; reticle.style.setProperty("--jg-spread", `${Math.round(spread)}px`); }
+        else delete reticle.dataset.spread;
       },
       onFeedback(event) {
         if (event.type === "quip") {
@@ -127,10 +133,18 @@ export function JokerGame({ onExit }: { onExit(): void }) {
             {/* Kept in place while paused (the pause card has its own Exit) so the other buttons never shift. */}
             <button type="button" className="jg-icon jg-exit" onClick={exit} aria-label="Exit game" style={phase === "playing" || phase === "ending" ? undefined : { visibility: "hidden" }}>✕</button>
           </div>
+          <button type="button" className="jg-weapon" data-coarse={coarse ? "" : undefined} aria-pressed={hud.weapon === "shotgun"} disabled={phase !== "playing" || (hud.shells === 0 && hud.weapon === "pistol")}
+            onPointerDown={event => { if (event.pointerType === "touch") event.preventDefault(); }}
+            onClick={() => engineRef.current?.toggleWeapon()}
+            aria-label={`Shotgun, ${hud.shells} of ${SHOTGUN.shells} shells${hud.refill ? `, next shell in ${hud.refill} seconds` : ""}. ${hud.weapon === "shotgun" ? "In hand; press to switch back to the pistol." : "Press to switch."}`}>
+            <span className="jg-weapon-name">Shotgun{!coarse && <kbd>Q</kbd>}</span>
+            <span className="jg-shells" aria-hidden="true">{Array.from({ length: SHOTGUN.shells }, (_, i) => <i key={i} data-spent={i >= hud.shells ? "" : undefined} />)}</span>
+            <span className="jg-refill" aria-hidden="true">{hud.refill ? `+1 in ${hud.refill}s` : "Full"}</span>
+          </button>
           {hud.combo >= 2 && <div key={hud.multiplier} className="jg-combo" data-level={hud.multiplier}><strong>{hud.combo} HIT COMBO</strong>{hud.multiplier > 1 && <span>×{hud.multiplier}</span>}</div>}
         </div>
       )}
-      <p className="sr-only" aria-live="polite">{phase === "playing" ? `Score ${hud.score}. ${hud.lives} lives.` : ""}</p>
+      <p className="sr-only" aria-live="polite">{phase === "playing" ? `Score ${hud.score}. ${hud.lives} lives. ${hud.weapon === "shotgun" ? "Shotgun" : "Pistol"} in hand, ${hud.shells} shells.` : ""}</p>
 
       {phase === "playing" && <div ref={reticleRef} className="jg-reticle" aria-hidden="true"><i /></div>}
       {phase !== "playing" && <div ref={reticleRef} hidden />}
@@ -141,6 +155,7 @@ export function JokerGame({ onExit }: { onExit(): void }) {
           if (item.type === "popup") return <span key={item.id} className="jg-popup" style={{ left: item.x, top: item.y }}>{item.text}</span>;
           if (item.type === "tooSlow") return <span key={item.id} className="jg-slow" style={{ left: item.x, top: item.y }}>TOO SLOW!</span>;
           if (item.type === "miss") return <span key={item.id} className="jg-miss" style={{ left: item.x, top: item.y }} />;
+          if (item.type === "blast") return <span key={item.id} className="jg-blast" style={{ left: item.x, top: item.y, width: item.r * 2, height: item.r * 2 }} />;
           return null;
         })}
       </div>
@@ -159,7 +174,8 @@ export function JokerGame({ onExit }: { onExit(): void }) {
           onPointerCancel={() => fireRef.current?.removeAttribute("data-pressed")}
           onPointerLeave={() => fireRef.current?.removeAttribute("data-pressed")}
           onClick={event => { if (event.detail === 0) engineRef.current?.fire(); }}
-        >FIRE</button>
+          data-weapon={hud.weapon}
+        >{hud.weapon === "shotgun" ? "BLAST" : "FIRE"}</button>
       )}
 
       {phase === "title" && (
@@ -172,6 +188,7 @@ export function JokerGame({ onExit }: { onExit(): void }) {
             <li>{coarse ? <><b>Tap</b> a goon to shoot, or <b>drag</b> to aim and hit FIRE.</> : <><b>Move</b> to aim, <b>click</b> to shoot. Keyboard: arrows + Space.</>}</li>
             <li>Hit goons <b>before they duck</b> behind the cars. A <b>!</b> means they're about to run.</li>
             <li>Every one that gets away costs a <b>♥</b>. Streaks multiply your score.</li>
+            <li>{coarse ? <>The <b>shotgun</b> button swaps guns</> : <><b>Q</b> or <b>right-click</b> for the <b>shotgun</b></>}: {SHOTGUN.shells} shells, each blast takes down up to {SHOTGUN.maxKills} goons in the ring. One shell back every {SHOTGUN.refillEvery / 1000} s.</li>
           </ul>
           {coarse && portrait && <p className="jg-tip">Built for portrait. Turn your phone sideways for a wider street.</p>}
           <div className="jg-actions">

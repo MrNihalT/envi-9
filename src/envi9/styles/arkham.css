@@ -659,3 +659,13 @@
 .envi9 .footer-event-card:focus-visible::after { opacity:1; }
 .envi9 .footer-event-card:hover .footer-event-watermark { opacity:.07; }
 .envi9 .footer-event-card:hover .footer-event-photo img { transform:scale(1.02); }
+
+/* Event coordinators in the event dialog: name, then a tap-to-call number (44px targets). */
+.evd-coordinators ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1rem; margin:0; padding:0; list-style:none; border-top:1px solid #e4e9cf2b; }
+.evd-coordinators li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.1rem .75rem; padding:.2rem 0; border-bottom:1px solid #e4e9cf1f; }
+.evd-coordinators li > span { font:600 .92rem/1.3 "Barlow",sans-serif; }
+.evd-coordinators a { display:inline-flex; align-items:center; gap:.4rem; min-height:44px; color:inherit; font:600 .88rem/1.2 "Barlow",sans-serif; text-decoration:underline; text-decoration-color:color-mix(in srgb,currentColor 40%,transparent); text-underline-offset:3px; white-space:nowrap; }
+.evd-coordinators a:hover { text-decoration-color:currentColor; }
+.evd-coordinators a:focus-visible { outline:3px solid currentColor; outline-offset:2px; border-radius:3px; }
+.evd-coordinators svg { color:#caddac; flex:none; }
+@media (max-width:640px) { .evd-coordinators ul { grid-template-columns:1fr; } }

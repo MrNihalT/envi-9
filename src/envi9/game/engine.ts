@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createGameAudio, type Cue } from "./audio";
-import { BURST_WORDS, ENEMY_TYPES, GAME_CONFIG as C, comboMultiplier, maxActiveEnemies, type EnemyKind } from "./config";
+import { BURST_WORDS, ENEMY_TYPES, GAME_CONFIG as C, SHOTGUN, comboMultiplier, maxActiveEnemies, type EnemyKind, type Weapon } from "./config";
 import { detectQuality } from "./quality";
 import { buildWorld, type EnemyRig, type SpawnPoint } from "./world";
 
@@ -13,12 +13,15 @@ import { buildWorld, type EnemyRig, type SpawnPoint } from "./world";
  */
 
 export type Phase = "title" | "playing" | "paused" | "ending" | "over";
-export type Hud = { score: number; seconds: number; lives: number; combo: number; multiplier: number; level: number; warning: boolean };
+/** `refill`: whole seconds until the next shotgun shell (0 when the gun is full). */
+export type Hud = { score: number; seconds: number; lives: number; combo: number; multiplier: number; level: number; warning: boolean; weapon: Weapon; shells: number; refill: number };
 export type Results = { score: number; bestCombo: number; hits: number; shots: number; accuracy: number; escaped: number; won: boolean; best: number; newBest: boolean };
 export type FeedbackEvent =
   | { type: "burst"; x: number; y: number; text: string; big: boolean }
   | { type: "popup"; x: number; y: number; text: string }
   | { type: "miss"; x: number; y: number }
+  /** Shotgun blast ring: centre and radius in CSS pixels. */
+  | { type: "blast"; x: number; y: number; r: number }
   | { type: "tooSlow"; x: number; y: number }
   | { type: "quip"; text: string }
   | { type: "lifeLost" };
@@ -30,8 +33,8 @@ export type GameCallbacks = {
   onResults(results: Results): void;
   /** Exposed goons beyond the left/right edge. */
   onOffscreen(left: boolean, right: boolean): void;
-  /** Reticle position in CSS pixels, relative to the canvas. */
-  onReticle(x: number, y: number, onTarget: boolean): void;
+  /** Reticle position in CSS pixels, relative to the canvas; `spread` is the shotgun's radius there (0 for the pistol). */
+  onReticle(x: number, y: number, onTarget: boolean, spread: number): void;
 };
 
 type EnemyState = "hidden" | "emerging" | "exposed" | "hit" | "retreating" | "cooldown";
@@ -114,11 +117,13 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const muzzleLight = quality.muzzleLight ? new THREE.PointLight(0xffc860, 0, 7, 2) : null;
   if (muzzleLight) world.joker.muzzle.add(muzzleLight);
   const tracerGeometry = new THREE.BufferGeometry();
-  tracerGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+  // One segment per line of fire: the pistol uses one, a shotgun blast one per goon it hits (plus the aim line).
+  const TRACERS = SHOTGUN.maxKills + 1;
+  tracerGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRACERS * 6), 3));
   const tracerMaterial = new THREE.LineBasicMaterial({ color: 0x1ddd33, transparent: true, toneMapped: false });
-  const tracer = new THREE.Line(tracerGeometry, tracerMaterial);
+  const tracer = new THREE.LineSegments(tracerGeometry, tracerMaterial);
   tracer.frustumCulled = false; tracer.visible = false; scene.add(tracer);
-  let flashUntil = 0, tracerUntil = 0;
+  let flashUntil = 0, tracerUntil = 0, flashSize = .7;
 
   /* ---------------------------------------------------------------- state */
   let phase: Phase = "title";
@@ -126,13 +131,16 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   let vt = 0;             // visual milliseconds, frozen while paused
   let remaining: number = C.roundDuration;
   let lives: number = C.startingLives;
-  let score = 0, combo = 0, bestCombo = 0, hits = 0, shots = 0, escaped = 0, missStreak = 0;
+  let score = 0, combo = 0, bestCombo = 0, hits = 0, shots = 0, landed = 0, escaped = 0, missStreak = 0;
+  let weapon: Weapon = "pistol";
+  let shells: number = SHOTGUN.shells;
+  let refillAt = -1;      // gameplay time of the next shell, or -1 while the shotgun is full
   let nextSpawn = 0, lastShot = -1e9, endAt = 0;
   let lastHud = "";
   let shake = 0, kick = 0;
   const aim = { x: .5, y: .45 };
   const pan = { x: 0 };
-  const jokerAnim = { shootT: -1e9, cheerT: -1e9, sulkT: -1e9, final: "" as "" | "win" | "lose" };
+  const jokerAnim = { shootT: -1e9, cheerT: -1e9, sulkT: -1e9, heavy: false, final: "" as "" | "win" | "lose" };
 
   const enemies: Enemy[] = world.enemies.map(rig => ({ rig, kind: rig.kind, state: "hidden", spawn: null, t: 0, exposure: 0, hops: 0, wobble: Math.random() * 10, look: 0, lookTarget: 0, lookAt: 0 }));
   const busy = new Set<string>();
@@ -141,7 +149,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const level = () => Math.min(C.maxLevel, Math.floor((C.roundDuration - remaining) / C.difficultyIncreaseInterval));
 
   const emitHud = () => {
-    const hud: Hud = { score, seconds: Math.ceil(remaining / 1000), lives, combo, multiplier: comboMultiplier(combo), level: level() + 1, warning: remaining <= C.timerWarning };
+    const hud: Hud = { score, seconds: Math.ceil(remaining / 1000), lives, combo, multiplier: comboMultiplier(combo), level: level() + 1, warning: remaining <= C.timerWarning,
+      weapon, shells, refill: refillAt < 0 ? 0 : Math.ceil((refillAt - clock) / 1000) };
     const key = JSON.stringify(hud);
     if (key !== lastHud) { lastHud = key; callbacks.onHud(hud); }
   };
@@ -443,55 +452,148 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     aimPoint.copy(ray.origin).addScaledVector(ray.direction, t);
   };
 
-  const shoot = (reach: boolean) => {
-    if (phase !== "playing" || clock - lastShot < 140) return;
+  /** Draws one tracer segment per line of fire from the muzzle; unused segments collapse to a point. */
+  const drawTracers = (from: THREE.Vector3, ends: THREE.Vector3[]) => {
+    const positions = tracerGeometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < TRACERS; i++) {
+      const end = ends[i] ?? from;
+      positions.setXYZ(i * 2, from.x, from.y, from.z); positions.setXYZ(i * 2 + 1, end.x, end.y, end.z);
+    }
+    positions.needsUpdate = true;
+    tracer.visible = true; tracerMaterial.opacity = 1; tracerUntil = clock + 90;
+  };
+  const fireEffects = (muzzle: THREE.Object3D, size: number) => {
+    jokerAnim.shootT = clock;
+    muzzle.getWorldPosition(tmp);
+    flashSize = size;
+    muzzleFlash.position.copy(tmp); muzzleFlash.material.rotation = Math.random() * Math.PI; muzzleFlash.visible = true; flashUntil = clock + 55;
+    if (muzzleLight) { muzzle.add(muzzleLight); muzzleLight.intensity = size > 1 ? 40 : 22; }
+    return tmp.clone();
+  };
+  /** Scores one goon taken down; `perfect` only applies to aimed pistol shots. */
+  const takeDown = (enemy: Enemy, perfect: boolean, bonus: number) => {
+    combo++; hits++; missStreak = 0;
+    bestCombo = Math.max(bestCombo, combo);
+    const multiplier = comboMultiplier(combo);
+    let gained = ENEMY_TYPES[enemy.kind].points * multiplier + bonus;
+    if (combo >= 2) gained += C.comboBonus;
+    if (perfect) gained += C.perfectBonus;
+    score += gained;
+    enemy.state = "hit"; enemy.t = 0; enemy.rig.alert.visible = false;
+    if (multiplier > comboMultiplier(combo - 1)) play("combo");
+    enemy.rig.hitbox.getWorldPosition(tmp3);
+    const at = toScreen(tmp3);
+    return { at, gained, multiplier };
+  };
+  const cheer = () => {
+    if (combo > 0 && combo % 5 === 0) { jokerAnim.cheerT = clock; callbacks.onFeedback({ type: "quip", text: pick(QUIPS.streak) }); }
+    else jokerAnim.cheerT = clock;
+  };
+  const missed = (hit: THREE.Intersection | undefined) => {
+    combo = 0; missStreak++;
+    play("miss");
+    // A shot that lands just as an enemy ducks away.
+    const closeCall = enemies.some(e => e.state === "retreating" && e.t < C.closeCallWindow && e.spawn && (() => {
+      e.rig.hitbox.getWorldPosition(tmp3); const s = toScreen(tmp3);
+      return Math.hypot(s.x - aim.x * size.w, s.y - aim.y * size.h) < 60;
+    })());
+    const at = hit ? toScreen(hit.point) : { x: aim.x * size.w, y: aim.y * size.h };
+    callbacks.onFeedback(closeCall ? { type: "tooSlow", x: aim.x * size.w, y: aim.y * size.h } : { type: "miss", ...at });
+    if (missStreak === 4) { jokerAnim.sulkT = clock; callbacks.onFeedback({ type: "quip", text: pick(QUIPS.misses) }); }
+  };
+
+  const shootPistol = (reach: boolean) => {
+    if (clock - lastShot < 140) return;
     lastShot = clock;
     shots++;
     play("shoot");
-    jokerAnim.shootT = clock;
+    jokerAnim.heavy = false;
     kick = 1;
-    world.joker.muzzle.getWorldPosition(tmp);
-    muzzleFlash.position.copy(tmp); muzzleFlash.material.rotation = Math.random() * Math.PI; muzzleFlash.visible = true; flashUntil = clock + 55;
-    if (muzzleLight) muzzleLight.intensity = 22;
+    const from = fireEffects(world.joker.muzzle, .7);
     const { hit, enemy } = shotAt(aim.x, aim.y, reach);
-    // Tracer from the muzzle to whatever was hit (or far down the aim ray).
-    const end = hit ? hit.point : raycaster.ray.at(40, tmp2.clone());
-    const positions = tracerGeometry.attributes.position as THREE.BufferAttribute;
-    positions.setXYZ(0, tmp.x, tmp.y, tmp.z); positions.setXYZ(1, end.x, end.y, end.z); positions.needsUpdate = true;
-    tracer.visible = true; tracerMaterial.opacity = 1; tracerUntil = clock + 90;
-
+    drawTracers(from, [hit ? hit.point : raycaster.ray.at(40, new THREE.Vector3())]);
     if (enemy && hit) {
+      landed++;
       const local = enemy.rig.hitbox.worldToLocal(hit.point.clone());
       const perfect = Math.abs(local.x) < C.perfectZone / 2 && Math.abs(local.y) < C.perfectZone / 2;
-      combo++; hits++; missStreak = 0;
-      bestCombo = Math.max(bestCombo, combo);
-      const multiplier = comboMultiplier(combo);
-      let gained = ENEMY_TYPES[enemy.kind].points * multiplier;
-      if (combo >= 2) gained += C.comboBonus;
-      if (perfect) gained += C.perfectBonus;
-      score += gained;
-      enemy.state = "hit"; enemy.t = 0; enemy.rig.alert.visible = false;
+      const { at, gained } = takeDown(enemy, perfect, 0);
       shake = Math.max(shake, perfect ? .16 : .1);
       play(perfect ? "perfect" : "hit");
-      if (multiplier > comboMultiplier(combo - 1)) play("combo");
-      enemy.rig.hitbox.getWorldPosition(tmp);
-      const at = toScreen(tmp);
       callbacks.onFeedback({ type: "burst", x: at.x, y: at.y, text: perfect ? "BULLSEYE!" : pick(BURST_WORDS), big: perfect || combo >= 5 });
       callbacks.onFeedback({ type: "popup", x: at.x, y: at.y - 40, text: `+${gained}${perfect ? " PERFECT" : ""}` });
-      if (combo > 0 && combo % 5 === 0) { jokerAnim.cheerT = clock; callbacks.onFeedback({ type: "quip", text: pick(QUIPS.streak) }); }
-      else jokerAnim.cheerT = clock;
-    } else {
-      combo = 0; missStreak++;
-      play("miss");
-      // A shot that lands just as an enemy ducks away.
-      const closeCall = enemies.some(e => e.state === "retreating" && e.t < C.closeCallWindow && e.spawn && (() => {
-        e.rig.hitbox.getWorldPosition(tmp); const s = toScreen(tmp);
-        return Math.hypot(s.x - aim.x * size.w, s.y - aim.y * size.h) < 60;
-      })());
-      const at = hit ? toScreen(hit.point) : { x: aim.x * size.w, y: aim.y * size.h };
-      callbacks.onFeedback(closeCall ? { type: "tooSlow", x: aim.x * size.w, y: aim.y * size.h } : { type: "miss", ...at });
-      if (missStreak === 4) { jokerAnim.sulkT = clock; callbacks.onFeedback({ type: "quip", text: pick(QUIPS.misses) }); }
+      cheer();
+    } else missed(hit);
+  };
+
+  /** Screen radius (CSS px) of the shotgun's world-space spread around the current aim point. */
+  const spreadPixels = () => {
+    const centre = toScreen(aimPoint);
+    tmp3.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(SHOTGUN.radius).add(aimPoint);
+    const edge = toScreen(tmp3);
+    return { x: centre.x, y: centre.y, r: Math.hypot(edge.x - centre.x, edge.y - centre.y) };
+  };
+  /**
+   * Goons a blast would take down: exposed, centre within SHOTGUN.radius of the aim line, and visible (a car
+   * isn't in front of both its chest and its head). Nearest the aim line first, at most SHOTGUN.maxKills.
+   */
+  const blastTargets = () => {
+    rayAt(aim.x, aim.y);
+    const line = raycaster.ray.clone();
+    const found: { enemy: Enemy; d: number; point: THREE.Vector3 }[] = [];
+    for (const enemy of targetable()) {
+      const centre = enemy.rig.hitbox.getWorldPosition(new THREE.Vector3());
+      const d = line.distanceToPoint(centre);
+      if (d > SHOTGUN.radius) continue;
+      const head = centre.clone().add(tmp2.set(0, enemy.rig.box.height * .35, 0));
+      const visible = [centre, head].find(point => { const s = toScreen(point); return castAt(s.x / size.w, s.y / size.h).enemy === enemy; });
+      if (visible) found.push({ enemy, d, point: visible });
     }
+    rayAt(aim.x, aim.y);
+    return found.sort((a, b) => a.d - b.d).slice(0, SHOTGUN.maxKills);
+  };
+  const shootShotgun = () => {
+    if (shells <= 0) { play("empty"); return; }
+    if (clock - lastShot < SHOTGUN.cooldown) return;
+    lastShot = clock;
+    shots++; shells--;
+    if (refillAt < 0) refillAt = clock + SHOTGUN.refillEvery;
+    play("blast");
+    jokerAnim.heavy = true;
+    kick = 1.8;
+    shake = Math.max(shake, .14);
+    const from = fireEffects(world.joker.shotgunMuzzle, 1.25);
+    const ring = spreadPixels();
+    callbacks.onFeedback({ type: "blast", ...ring });
+    const targets = blastTargets();
+    const aimHit = castAt(aim.x, aim.y).hit;
+    drawTracers(from, [aimHit ? aimHit.point : raycaster.ray.at(40, new THREE.Vector3()), ...targets.map(t => t.point)]);
+    if (targets.length) {
+      landed++;
+      targets.forEach((target, i) => {
+        const bonus = i > 0 ? SHOTGUN.multiKillBonus : 0;
+        const { at, gained } = takeDown(target.enemy, false, bonus);
+        callbacks.onFeedback({ type: "burst", x: at.x, y: at.y, text: pick(BURST_WORDS), big: targets.length > 1 });
+        callbacks.onFeedback({ type: "popup", x: at.x, y: at.y - 40, text: `+${gained}` });
+      });
+      play(targets.length > 1 ? "perfect" : "hit");
+      shake = Math.max(shake, .14 + targets.length * .04);
+      if (targets.length > 1) callbacks.onFeedback({ type: "quip", text: targets.length === 3 ? "TRIPLE TROUBLE! HAHAHA!" : "Two for the price of one!" });
+      cheer();
+    } else missed(aimHit);
+    if (shells === 0) { setWeapon("pistol"); callbacks.onFeedback({ type: "quip", text: "Out of shells! Back to the classics." }); }
+  };
+
+  const shoot = (reach: boolean, use: Weapon = weapon) => {
+    if (phase !== "playing") return;
+    if (use === "shotgun") shootShotgun(); else shootPistol(reach);
+    emitHud();
+  };
+  const setWeapon = (next: Weapon) => {
+    if (next === weapon || (next === "shotgun" && shells <= 0)) { if (next === "shotgun" && shells <= 0) play("empty"); return; }
+    weapon = next;
+    world.joker.gun.visible = next === "pistol";
+    world.joker.shotgun.visible = next === "shotgun";
+    if (phase === "playing") play("reload");
     emitHud();
   };
 
@@ -523,11 +625,11 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const restPitch = jokerAnim.final === "win" ? 1.2 : -1.1;
     j.shoulder.rotation.x = damp(j.shoulder.rotation.x, resting ? restPitch : pitch, resting ? 5 : 22, k);
     // Recoil is layered on top of the aim so it never fights the damping.
-    j.gun.position.z = .09 * r;
-    j.gun.rotation.x = .38 * r;
+    const heavy = jokerAnim.heavy ? 1.7 : 1;
+    for (const held of [j.gun, j.shotgun]) { held.position.z = .09 * r * heavy; held.rotation.x = .38 * r * heavy; }
     // Toy flag pops out of the barrel on every shot.
     const flagT = clamp01(since / 420);
-    j.flag.scale.setScalar(phase === "playing" && since < 420 ? Math.max(.001, Math.sin(flagT * Math.PI) * 1.1) : .001);
+    j.flag.scale.setScalar(phase === "playing" && !jokerAnim.heavy && since < 420 ? Math.max(.001, Math.sin(flagT * Math.PI) * 1.1) : .001);
     const sinceCheer = clock - jokerAnim.cheerT, sinceSulk = clock - jokerAnim.sulkT;
     let leftArm = -.15, leftReach = 0, headTilt = 0, headTurn = 0, lean = 0, bob = 0;
     if (!still) { bob = Math.sin(s * 2.1) * .018; headTurn = Math.sin(s * .41) * .07; }
@@ -554,7 +656,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     enemies.forEach(e => { free(e); e.state = "hidden"; e.t = 0; });
     busy.clear(); restUntil.clear();
     clock = 0; remaining = C.roundDuration; lives = C.startingLives;
-    score = combo = bestCombo = hits = shots = escaped = missStreak = 0;
+    score = combo = bestCombo = hits = shots = landed = escaped = missStreak = 0;
+    shells = SHOTGUN.shells; refillAt = -1; jokerAnim.heavy = false;
+    weapon = "pistol"; world.joker.gun.visible = true; world.joker.shotgun.visible = false;
     lastShot = -1e9; jokerAnim.final = ""; jokerAnim.cheerT = jokerAnim.sulkT = jokerAnim.shootT = -1e9;
     nextSpawn = 900; lastHud = "";
     emitHud();
@@ -573,7 +677,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage may be blocked */ }
     const newBest = score > best;
     if (newBest) { best = score; try { localStorage.setItem(BEST_KEY, String(score)); } catch { /* ignore */ } }
-    callbacks.onResults({ score, bestCombo, hits, shots, accuracy: shots ? Math.round((hits / shots) * 100) : 0, escaped, won: jokerAnim.final === "win", best, newBest });
+    callbacks.onResults({ score, bestCombo, hits, shots, accuracy: shots ? Math.round((landed / shots) * 100) : 0, escaped, won: jokerAnim.final === "win", best, newBest });
     setPhase("over");
   };
 
@@ -611,6 +715,13 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       const before = Math.ceil((remaining + dt) / 1000);
       if (remaining <= C.timerWarning && Math.ceil(remaining / 1000) !== before) play("warning");
       if (clock >= nextSpawn) { spawnEnemy(); scheduleSpawn(); }
+      // One shotgun shell back every SHOTGUN.refillEvery of play while below full.
+      if (refillAt >= 0 && clock >= refillAt) {
+        shells = Math.min(SHOTGUN.shells, shells + 1);
+        refillAt = shells < SHOTGUN.shells ? clock + SHOTGUN.refillEvery : -1;
+        play("reload");
+        callbacks.onFeedback({ type: "quip", text: `Fresh shell! ${shells} in the shotgun.` });
+      }
       updateEnemies(dt);
       if (remaining <= 0) finish(lives > 0);
       emitHud();
@@ -628,7 +739,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     animateJoker(dt);
     world.update(vt, dt, options.reducedMotion);
     muzzleFlash.visible = clock < flashUntil;
-    if (muzzleFlash.visible) muzzleFlash.scale.setScalar(.55 + (flashUntil - clock) / 55 * .3);
+    if (muzzleFlash.visible) muzzleFlash.scale.setScalar((.55 + (flashUntil - clock) / 55 * .3) * flashSize / .7);
     if (muzzleLight) muzzleLight.intensity *= Math.exp(-dt / 30);
     if (tracer.visible) { tracerMaterial.opacity = clamp01((tracerUntil - clock) / 90); tracer.visible = clock < tracerUntil; }
     // Edge arrows for goons outside the view.
@@ -641,7 +752,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     }
     if (left !== offscreen.left || right !== offscreen.right) { offscreen.left = left; offscreen.right = right; callbacks.onOffscreen(left, right); }
     // Keep the reticle's "on target" cue honest: it lights only when a shot from here would hit.
-    if (phase === "playing") callbacks.onReticle(aim.x * size.w, aim.y * size.h, !!shotAt(aim.x, aim.y, coarse).enemy);
+    if (phase === "playing") {
+      const shotgun = weapon === "shotgun";
+      callbacks.onReticle(aim.x * size.w, aim.y * size.h, shotgun ? blastTargets().length > 0 : !!shotAt(aim.x, aim.y, coarse).enemy, shotgun ? spreadPixels().r : 0);
+    }
     const t1 = performance.now();
     renderer.render(scene, camera);
     // Rolling CPU cost per frame (test hook only; two clock reads a frame).
@@ -656,7 +770,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const setAim = (x: number, y: number) => {
     aim.x = THREE.MathUtils.clamp(x, AIM_BOUNDS.x[0], AIM_BOUNDS.x[1]);
     aim.y = THREE.MathUtils.clamp(y, AIM_BOUNDS.y[0], AIM_BOUNDS.y[1]);
-    callbacks.onReticle(aim.x * size.w, aim.y * size.h, false);
+    callbacks.onReticle(aim.x * size.w, aim.y * size.h, false, weapon === "shotgun" ? spreadPixels().r : 0);
   };
   const fromEvent = (event: PointerEvent) => {
     const rect = canvas.getBoundingClientRect();
@@ -689,10 +803,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       Object.assign(touch, { id: event.pointerId, x: event.clientX, y: event.clientY, at: performance.now(), moved: false, aimX: aim.x, aimY: aim.y });
       return;
     }
-    if (event.button !== 0) return;
+    if (event.button !== 0 && event.button !== 2) return;
     const p = fromEvent(event);
     setAim(p.x, p.y);
-    shoot(false);
+    shoot(false, event.button === 2 ? "shotgun" : weapon);
   };
   const endTouch = (event: PointerEvent) => {
     if (event.pointerType !== "touch" || event.pointerId !== touch.id) return;
@@ -711,11 +825,16 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     else if (event.key === "ArrowUp") setAim(aim.x, aim.y - step);
     else if (event.key === "ArrowDown") setAim(aim.x, aim.y + step);
     else if (event.key === " " || event.key === "f" || event.key === "F") { if (!event.repeat) shoot(false); }
+    else if (event.key === "1") setWeapon("pistol");
+    else if (event.key === "2") setWeapon("shotgun");
+    else if (event.key === "q" || event.key === "Q") setWeapon(weapon === "pistol" ? "shotgun" : "pistol");
     else return;
     event.preventDefault();
   };
+  const onContextMenu = (event: Event) => event.preventDefault();
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("contextmenu", onContextMenu);
   canvas.addEventListener("pointerup", endTouch);
   canvas.addEventListener("pointercancel", endTouch);
   canvas.addEventListener("lostpointercapture", endTouch);
@@ -740,6 +859,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     resume() { if (phase !== "paused") return; last = 0; audio.resume(); setPhase("playing"); },
     /** Fires at the reticle (used by the on-screen FIRE button). */
     fire() { shoot(coarse); },
+    /** Switches guns (the shotgun only while it has shells). */
+    setWeapon(next: Weapon) { if (phase === "playing" || phase === "paused") setWeapon(next); },
+    toggleWeapon() { if (phase === "playing" || phase === "paused") setWeapon(weapon === "pistol" ? "shotgun" : "pistol"); },
     setMuted(value: boolean) { audio.setMuted(value); },
     button() { play("button"); },
     /** The quality tier in use (for the HUD and tests). */
@@ -748,6 +870,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       stop();
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("contextmenu", onContextMenu);
       canvas.removeEventListener("pointerup", endTouch);
       canvas.removeEventListener("pointercancel", endTouch);
       canvas.removeEventListener("lostpointercapture", endTouch);
@@ -764,7 +887,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     /** Test hook: current gameplay snapshot (no side effects). */
     debug() {
       return {
-        phase, score, lives, combo, remaining, level: level(), shots, hits, aim: { x: aim.x, y: aim.y }, tier: quality.tier,
+        phase, score, lives, combo, remaining, level: level(), shots, hits, landed, weapon, shells, refillAt, clock, aim: { x: aim.x, y: aim.y }, tier: quality.tier,
         enemies: enemies.filter(e => e.spawn).map(e => {
           e.rig.hitbox.getWorldPosition(tmp);
           const at = toScreen(tmp);
@@ -799,6 +922,38 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     },
     /** Test hook: end the round now (used to reach the results screen quickly). */
     debugFinish() { if (phase === "playing") remaining = 0; },
+    /** Test hook: hold goons exposed at the given spawn points (other spawns paused) to test the shotgun. */
+    debugExpose(ids: string[]) {
+      if (phase !== "playing") return;
+      nextSpawn = clock + 60_000;
+      for (const id of ids) {
+        const spawn = world.spawns.find(s => s.id === id), enemy = enemies.find(e => e.state === "hidden");
+        if (!spawn || !enemy || busy.has(id)) continue;
+        place(enemy, spawn);
+        enemy.state = "exposed"; enemy.t = 0; enemy.exposure = 60_000;
+      }
+    },
+    /** Test hook: every exposed goon's distance from the aim line and whether a blast could see it. */
+    blastPreview() {
+      rayAt(aim.x, aim.y);
+      const line = raycaster.ray.clone();
+      const chosen = blastTargets().map(t => t.enemy);
+      return targetable().map(enemy => {
+        const centre = enemy.rig.hitbox.getWorldPosition(new THREE.Vector3());
+        return { spawn: enemy.spawn!.id, distance: +line.distanceToPoint(centre).toFixed(2), chosen: chosen.includes(enemy) };
+      });
+    },
+    /** Test hook: each spawn's exposed chest point in world space. */
+    spawnPoints() {
+      const box = world.enemies[0].box;
+      return world.spawns.filter(s => !blocked.has(s.id)).map(spawn => {
+        const p = world.cars[spawn.car].group.localToWorld(new THREE.Vector3(spawn.exposed.position.x, spawn.exposed.position.y + box.centerY, spawn.exposed.position.z));
+        const sc = toScreen(p);
+        return { id: spawn.id, car: spawn.car, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), sx: sc.x / size.w, sy: sc.y / size.h };
+      });
+    },
+    /** Test hook: jump the gameplay clock (to check shell refills without waiting 30 s). */
+    debugAdvance(ms: number) { if (phase === "playing") { clock += ms; remaining = Math.max(1, remaining - ms); nextSpawn = clock + 400; } },
   };
   setPhase("title");
   emitHud();

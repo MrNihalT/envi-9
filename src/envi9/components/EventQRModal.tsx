@@ -2,10 +2,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
-import { ArrowLeft, CalendarDays, Clock, ExternalLink, IndianRupee, MapPin, Maximize2, Ticket, Trophy, Users, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock, ExternalLink, IndianRupee, MapPin, Maximize2, Phone, Ticket, Trophy, Users, X } from "lucide-react";
 import type { Envi9Event } from "../data/types";
 import { categorySuits, dialogArt, displayPoster, displayPosterSize, fileNumber, known, posterDetailsConfirmed, posterOriginal, type EventDetails } from "../data/eventMeta";
 import { hallPosters, type HallPoster } from "../data/hallPosters";
+import { telOf } from "../data/contacts";
 
 interface EventQRModalProps {
   event: Envi9Event | null;
@@ -61,6 +62,8 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
       value: [details.teamSize, details.maxParticipants ? `Max ${details.maxParticipants}` : null].filter(Boolean).join(" · "),
     }] : []),
   ].filter(item => Boolean(item.value));
+  // Coordinators are confirmed contacts, so they show even while the rest of a preview event is pending.
+  const coordinators = (event.coordinators ?? []).filter(person => person.name.trim() && person.phone.trim());
   const extraFacts: [string, string][] = event.preview ? [] : [
     ...(details.eligibility && !rules.some(rule => rule.toLowerCase().includes(details.eligibility!.toLowerCase()))
       ? [["Eligibility", details.eligibility] as [string, string]] : []),
@@ -189,6 +192,14 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                 {extraFacts.length > 0 && <section className="evd-facts-wrap" aria-label="Additional details">
                   <h3>More information</h3>
                   <dl className="evd-facts">{extraFacts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+                </section>}
+
+                {coordinators.length > 0 && <section className="evd-facts-wrap evd-coordinators" aria-labelledby={`${titleId}-coordinators`}>
+                  <h3 id={`${titleId}-coordinators`}>Event coordinators</h3>
+                  <ul>{coordinators.map(person => <li key={person.name}>
+                    <span>{person.name}</span>
+                    <a href={`tel:${telOf(person.phone)}`}><Phone aria-hidden="true" size={15} /><span className="sr-only">Call {person.name}: </span>{person.phone}</a>
+                  </li>)}</ul>
                 </section>}
 
                 {(poster || fullPosters) && <section className="evd-side" aria-label={`${event.title} event poster`}>

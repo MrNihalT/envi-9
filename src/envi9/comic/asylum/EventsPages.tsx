@@ -16,6 +16,7 @@ import { EventPanel } from "./EventPanel";
 import { flowLayout } from "./eventLayouts";
 import { ComicProgress } from "./ComicNav";
 import { useComicMotion, useLenisRef } from "./comicHooks";
+import { telOf } from "../../data/contacts";
 import "./comic-book.css";
 
 type Sort = "date" | "alpha" | "category";
@@ -235,7 +236,9 @@ export function EventCaseFile({ slug }: { slug: string }) {
         <h2 id="asy-case-contact" className="cb-panel-title">Organizer and contact</h2>
         <dl className="asy-address">
           <div><dt>Organizer</dt><dd>{file.organizer ?? <Pending />}</dd></div>
-          <div><dt>Contact</dt><dd>{file.contact ?? <Pending />}</dd></div>
+          <div><dt>Contact</dt><dd>{file.coordinators?.length
+            ? <ul className="asy-coordinators">{file.coordinators.map(person => <li key={person.name}>{person.name}: <a href={`tel:${telOf(person.phone)}`}>{person.phone}</a></li>)}</ul>
+            : file.contact?.trim() || <Pending />}</dd></div>
         </dl>
         <PageLink className="asy-inline-link" to={homeSection("asy-contact")}>General contact center</PageLink>
       </Panel>

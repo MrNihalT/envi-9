@@ -47,5 +47,89 @@
     "email": "shamiltp073@gmail.com",
     "phone": "7902786927",
     "image": "/contactAndSupport/Shamil-T-P.jpg"
+  },
+  {
+    "name": "Aqsa Amina",
+    "role": "Debate Coordinator",
+    "email": "",
+    "phone": "+91 80894 61909",
+    "image": ""
+  },
+  {
+    "name": "Nuha Mariyam",
+    "role": "Debate Coordinator",
+    "email": "",
+    "phone": "+91 81293 67512",
+    "image": ""
+  },
+  {
+    "name": "Suryajith",
+    "role": "CTF Coordinator",
+    "email": "",
+    "phone": "+91 81379 45234",
+    "image": ""
+  },
+  {
+    "name": "Alfa",
+    "role": "CTF Coordinator",
+    "email": "",
+    "phone": "+91 88480 21130",
+    "image": ""
+  },
+  {
+    "name": "Roshan",
+    "role": "Ad Making Coordinator",
+    "email": "",
+    "phone": "+91 87148 45349",
+    "image": ""
+  },
+  {
+    "name": "Shivani",
+    "role": "Ad Making Coordinator",
+    "email": "",
+    "phone": "+91 79079 93635",
+    "image": ""
+  },
+  {
+    "name": "Adithya Ganesh",
+    "role": "UI/UX Design Coordinator",
+    "email": "",
+    "phone": "+91 62383 73987",
+    "image": ""
+  },
+  {
+    "name": "Binsona",
+    "role": "UI/UX Design Coordinator",
+    "email": "",
+    "phone": "+91 62354 24533",
+    "image": ""
+  },
+  {
+    "name": "Gifty Merin Joy",
+    "role": "Hackathon Coordinator",
+    "email": "",
+    "phone": "+91 94474 75264",
+    "image": ""
+  },
+  {
+    "name": "Kavya Krishna",
+    "role": "Hackathon Coordinator",
+    "email": "",
+    "phone": "+91 85904 19658",
+    "image": ""
+  },
+  {
+    "name": "Haryendra M",
+    "role": "Star of Envi Coordinator",
+    "email": "",
+    "phone": "+91 90370 89754",
+    "image": ""
+  },
+  {
+    "name": "Sian Julian",
+    "role": "Star of Envi Coordinator",
+    "email": "",
+    "phone": "+91 97784 73889",
+    "image": ""
   }
 ]
