@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 type Part = { mesh: T.BufferGeometry; material: T.Material; transform: T.Matrix4 };
 type Pose = { time: number; motion: number; sprint: boolean; sincePop: number; reduced: boolean };
 
-/** Render the gloves and prop after the level, with their own light and depth. */
+/** The single glove and prop have their own light and depth. */
 export function createViewModel(renderer: T.WebGLRenderer) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(52, 1, .025, 5);
@@ -43,30 +43,21 @@ export function createViewModel(renderer: T.WebGLRenderer) {
     transform.updateMatrix();
     parts.push({ mesh, material, transform: transform.matrix.clone() });
   }
-  function sleeve(x: number, z: number, left: boolean) {
-    const angle = left ? -.58 : .37;
-    piece(round, velvet, [x, -.128, z], [.143, .128, .29], [.21, angle, -.12]);
-    piece(round, plum, [x + (left ? .031 : -.037), -.09, z - .046], [.036, .059, .20], [.19, angle, -.12]);
-    for (const shift of [-.041, -.018, .047]) {
-      piece(round, seams, [x + shift, -.067, z + shift * .32], [.005, .004, .154], [.21, angle, -.12]);
-    }
-    piece(round, cuff, [x + (left ? .057 : -.044), -.103, z - .109], [.137, .115, .05], [.21, angle, -.13]);
-    piece(knob, brass, [x + (left ? .023 : -.001), -.056, z - .114], [.015, .009, .014]);
+  // The wrist runs out of the bottom corner so the hallway stays clear.
+  piece(round, velvet, [.158, -.129, .198], [.137, .116, .25], [.28, .34, -.12]);
+  piece(round, plum, [.126, -.088, .152], [.033, .05, .18], [.28, .34, -.12]);
+  for (const offset of [-.038, -.017, .044]) {
+    piece(round, seams, [.158 + offset, -.067, .181 + offset * .32], [.005, .004, .144], [.28, .34, -.12]);
   }
-
-  // The right palm grips the handle; the left glove supports the brass bell.
-  sleeve(.174, .224, false);
-  sleeve(-.214, .022, true);
+  piece(round, cuff, [.129, -.100, .100], [.127, .110, .041], [.28, .34, -.13]);
+  piece(knob, brass, [.155, -.045, .099], [.014, .009, .013]);
   piece(round, bone, [.104, -.071, .045], [.113, .112, .14], [.12, .28, -.3]);
-  piece(round, bone, [-.113, -.058, -.151], [.125, .087, .142], [.03, -.39, .37]);
   for (let i = 0; i < 4; i++) {
     const y = -.103 + i * .021;
     piece(round, bone, [.057, y, -.008 + i * .004], [.104 - i * .011, .021, .043], [.05, .12, .14]);
     piece(round, crease, [.087, y + .012, .005 + i * .004], [.025, .003, .026], [0, .11, .16]);
-    piece(round, bone, [-.11 + i * .021, -.013 + i * .002, -.19 - i * .012], [.021, .047, .066 - i * .004], [.5, -.35, .18]);
   }
   piece(round, bone, [.125, -.024, -.016], [.042, .089, .064], [.52, -.4, -.62]);
-  piece(round, bone, [-.055, -.027, -.085], [.032, .056, .071], [.47, .27, -.65]);
 
   // Engraved purple toy receiver, green carnival accents, bell and a wind-up dial.
   piece(round, plum, [.03, .023, -.057], [.103, .16, .105], [-.29, 0, -.1]);
@@ -137,8 +128,8 @@ export function createViewModel(renderer: T.WebGLRenderer) {
       const pop = Math.max(0, 1 - sincePop / .28);
       rig.scale.setScalar(scale);
       rig.position.set(
-        portrait ? camera.aspect * .15 + .017 + Math.sin(pace) * sway : .215 + Math.sin(pace) * sway,
-        (portrait ? -.208 : -.226) + Math.abs(Math.cos(pace)) * sway + (reduced ? 0 : pop * .018),
+        (portrait ? camera.aspect * .13 : .208) + Math.sin(pace) * sway,
+        (portrait ? -.226 : -.245) + Math.abs(Math.cos(pace)) * sway + (reduced ? 0 : pop * .018),
         -.76 + (reduced ? 0 : pop * .057),
       );
       rig.rotation.set(.014 + (reduced ? 0 : pop * .15), -.08, -.085);

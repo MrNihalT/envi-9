@@ -6,7 +6,7 @@ const PURPLE = 0xb364dc, GOLD = 0xecba73, CYAN = 0x8ce7d3;
 const H = 3.65;
 type Block = { x: number; y: number; z: number; w: number; h: number; d: number; color: number; rotation: number };
 export function createWorld(renderer: T.WebGLRenderer) {
-  const hands = createViewModel(renderer);
+  const viewModel = createViewModel(renderer);
   const scene = new T.Scene();
   scene.background = new T.Color(0x10171e);
   scene.fog = new T.FogExp2(0x10171e, .038);
@@ -395,7 +395,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
       camera.aspect = w / h;
       camera.fov = camera.aspect < .82 ? 74 : 61;
       camera.updateProjectionMatrix();
-      hands.resize(camera.aspect);
+      viewModel.resize(camera.aspect);
     },
     draw(run: Run, reduced: boolean, dt: number, eye: boolean) {
       const bob = reduced ? 0 : Math.sin(run.time * (run.sprint ? 13 : 9)) * Math.min(.035, run.motion * .011);
@@ -420,10 +420,10 @@ export function createWorld(renderer: T.WebGLRenderer) {
       }
       dust.position.y = reduced ? 0 : Math.sin(run.time * .34) * .22;
       renderer.render(scene, camera);
-      hands.draw({ time: run.time, motion: run.motion, sprint: run.sprint, sincePop: pulse, reduced });
+      viewModel.draw({ time: run.time, motion: run.motion, sprint: run.sprint, sincePop: pulse, reduced });
     },
     dispose() {
-      hands.dispose();
+      viewModel.dispose();
       instances.forEach(value => value.dispose());
       geometries.forEach(value => value.dispose()); materials.forEach(value => value.dispose()); textures.forEach(value => value.dispose());
       scene.clear();

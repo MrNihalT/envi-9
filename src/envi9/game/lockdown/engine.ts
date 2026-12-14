@@ -1,11 +1,12 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
 import { clamp, distance, getScore, gadget, interact, makeRun, step, stepPractice, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
+import { createCapture } from "./capture";
 
 export type Lesson = "move" | "look" | "decoy" | "ready" | null;
-export function view(run: Run, torch = true, lesson: Lesson = null) {
+export function view(run: Run, torch = true, lesson: Lesson = null, capturing = false) {
   return {
-    phase: run.phase, time: lesson ? run.limit : Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, lesson,
+    phase: run.phase, time: lesson ? run.limit : Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, lesson, capturing,
     alarm: Math.round(run.alert * 100), seen: run.visible, power: run.power, key: run.key,
     rescued: run.rescued, cards: run.cards, charges: run.charges, torch,
     decoyReady: run.charges > 0 && run.time - run.gadgetTime >= 1.2,
@@ -24,6 +25,8 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.32;
   const world = createWorld(renderer);
+  let bookingRoom: ReturnType<typeof createCapture> | null = null;
+  let captureStart = 0, captureProgress = 0, captureFrame = -1, capturing = false;
   let run = makeRun(contract), input = idle, torch = true;
   let lesson: Lesson = practice ? "move" : null;
   let startPosition = { ...run.player }, lookStart = { yaw: 0, pitch: 0 };
@@ -32,8 +35,14 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   let touchYaw = 0, touchPitch = 0;
   let audio: AudioContext | null = null;
   let audible = false;
-  const redraw = (dt: number) => world.draw(run, reduced.matches, dt, torch);
-  const emit = () => onHud(view(run, torch, lesson));
+  const redraw = (dt: number) => {
+    if (run.phase === "caught" && bookingRoom) {
+      bookingRoom.draw(captureProgress, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)), reduced.matches);
+    } else {
+      world.draw(run, reduced.matches, dt, torch);
+    }
+  };
+  const emit = () => onHud(view(run, torch, lesson, capturing));
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -53,6 +62,40 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     cancelAnimationFrame(frame);
     frame = 0; last = 0; debt = 0; input = idle; lookX = 0; lookY = 0; touchYaw = 0; touchPitch = 0;
   }
+  function finishCapture() {
+    if (!capturing) return;
+    stop();
+    capturing = false;
+    captureProgress = 1;
+    redraw(0);
+    emit();
+  }
+  function playCapture(now: number) {
+    if (!capturing) return;
+    const duration = reduced.matches ? 1800 : 4200;
+    captureProgress = clamp((now - captureStart) / duration, 0, 1);
+    if (captureProgress >= 1) { finishCapture(); return; }
+    if (!reduced.matches && now - captureFrame >= (phone ? 30 : 12)) {
+      redraw(0);
+      captureFrame = now;
+    }
+    frame = requestAnimationFrame(playCapture);
+  }
+  function finishRun(now: number) {
+    stop();
+    if (run.phase === "caught") {
+      try { bookingRoom ??= createCapture(renderer); }
+      catch { emit(); return; }
+      captureStart = now;
+      captureFrame = now;
+      captureProgress = 0;
+      capturing = true;
+      tone(170, 45, .10, .4);
+      frame = requestAnimationFrame(playCapture);
+    }
+    redraw(0);
+    emit();
+  }
   function loop(now: number) {
     if (run.phase !== "playing") return;
     const raw = last ? (now - last) / 1000 : 0;
@@ -71,6 +114,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       else step(run, input, 1 / 60);
       debt -= 1 / 60;
     }
+    if (run.phase !== "playing") { finishRun(now); return; }
     if (lesson === "move" && distance(startPosition, run.player) > .6) {
       lookStart = { yaw: run.yaw, pitch: run.pitch };
       lesson = "look"; emit();
@@ -82,18 +126,22 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       tone(76, 30, run.sprint ? .069 : .036, .09);
       nextStep = run.time + (run.sprint ? .29 : .43);
     }
-    if (now - lastDraw >= (phone || dynScale < .8 ? 30 : 12) || run.phase !== "playing") {
+    if (now - lastDraw >= (phone || dynScale < .8 ? 30 : 12)) {
       redraw(lastDraw ? Math.min(.1, (now - lastDraw) / 1000) : dt);
       lastDraw = now;
     }
-    if (now - lastHud > 83 || run.phase !== "playing") { emit(); lastHud = now; }
-    if (run.phase === "playing") frame = requestAnimationFrame(loop); else stop();
+    if (now - lastHud > 83) { emit(); lastHud = now; }
+    frame = requestAnimationFrame(loop);
   }
   function pause() {
     if (run.phase !== "playing") return;
     stop(); run.motion = 0; run.phase = "paused"; emit();
   }
-  function visibility() { if (document.hidden) pause(); }
+  function visibility() {
+    if (!document.hidden) return;
+    if (capturing) finishCapture();
+    else pause();
+  }
   function lost(event: Event) { event.preventDefault(); stop(); onLost(); }
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
@@ -140,12 +188,14 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       try { audio ??= new AudioContext(); void audio.resume().catch(() => undefined); } catch { /* Sound is optional. */ }
     },
     pause,
+    skipCapture: finishCapture,
     resume() {
       if (run.phase !== "paused") return;
       run.phase = "playing"; emit(); frame = requestAnimationFrame(loop);
     },
     restart(train = false) {
       stop(); run = makeRun(contract); nextStep = 0;
+      capturing = false;
       lesson = train ? "move" : null;
       startPosition = { ...run.player };
       redraw(1); emit(); frame = requestAnimationFrame(loop);
@@ -156,7 +206,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", lost);
       if (audio) void audio.close().catch(() => undefined);
-      world.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      bookingRoom?.dispose(); world.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
 }

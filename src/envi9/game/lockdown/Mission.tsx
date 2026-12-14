@@ -59,6 +59,7 @@ const LESSONS = {
 
 export default function Mission({ contract, onBriefing }: { contract: Contract; onBriefing: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), ui = useRef<HTMLDivElement>(null);
+  const skipCapture = useRef<HTMLButtonElement>(null), primaryAction = useRef<HTMLButtonElement>(null);
   const stick = useRef<HTMLDivElement>(null);
   const game = useRef<ReturnType<typeof launch> | null>(null);
   const controls = useRef(new Set<string>());
@@ -76,6 +77,9 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
   const [best, setBest] = useState(() => readBest(contract));
   const active = hud.phase === "playing" && !error;
   const won = hud.phase === "won";
+  const capturing = hud.capturing && !error;
+  const booked = hud.phase === "caught" && !error;
+  const danger = active && !hud.lesson && hud.seen;
   useEffect(() => {
     const element = canvas.current!;
     let engine: ReturnType<typeof launch> | undefined;
@@ -112,9 +116,9 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
       setSprinting(false);
       game.current?.move(clearInput);
       game.current?.turn(0, 0);
-      document.querySelector<HTMLElement>(".ld-panel .ld-primary")?.focus({ preventScroll: true });
+      (capturing ? skipCapture.current : primaryAction.current)?.focus({ preventScroll: true });
     }
-  }, [active]);
+  }, [active, capturing]);
   useEffect(() => {
     if (!won || written.current) return;
     written.current = true;
@@ -136,7 +140,9 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
     if (key === "escape" || key === "p") {
       event.preventDefault();
       if (event.repeat || error) return;
-      if (active) game.current?.pause(); else if (hud.phase === "paused") game.current?.resume();
+      if (capturing) game.current?.skipCapture();
+      else if (active) game.current?.pause();
+      else if (hud.phase === "paused") game.current?.resume();
       return;
     }
     if (!active || event.altKey || event.metaKey || event.ctrlKey) return;
@@ -192,13 +198,13 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
   const next = nextObjective(hud);
 
   return (
-    <main className="ld-game" data-alert={hud.seen || undefined} onKeyDown={keyDown} onKeyUp={keyUp}>
+    <main className="ld-game" data-alert={danger || undefined} data-booked={booked || undefined} onKeyDown={keyDown} onKeyUp={keyUp}>
       <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, arrow keys look, E interacts, Q shoots a decoy, F toggles the flashlight, M opens the map.">
         <canvas className="ld-canvas" ref={canvas}
           onPointerDown={event => {
             if (!active || event.button !== 0) return;
             if (locked) { game.current?.fire(); return; }
-            if (drag.current.id !== -1 || event.button !== 0) return;
+            if (drag.current.id !== -1) return;
             drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
@@ -217,7 +223,7 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
         <header className="ld-hud-top">
           <div className="ld-timer"><span>{hud.lesson ? "PRACTICE" : contract === "story" ? "STORY" : "BLACKOUT"}</span><strong>{hud.lesson ? "—" : format(hud.time)}</strong></div>
           <div className="ld-suspicion" data-alert={hud.seen || undefined}>
-            <span>{hud.seen ? "BATMAN SEES YOU" : "SUSPICION"}</span>
+            <span>{hud.seen ? "BATMAN SEES YOU" : hud.alarm ? "LOSING SIGHT" : "SUSPICION"}</span>
             <div role="meter" aria-label="Batman’s suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.alarm}><i style={{ transform: `scaleX(${hud.alarm / 100})` }} /></div>
           </div>
           <div className="ld-tools">
@@ -243,7 +249,9 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
         </aside>}
         <div className="ld-feedback">
           {hud.prompt && <p className="ld-target"><kbd>E</kbd>{hud.prompt}</p>}
-          {hud.message && <p className="ld-message" role="status">{hud.message}</p>}
+          {danger ? <p className="ld-message ld-warning" role="status">
+            <b>Get behind cover</b><span>{hud.decoyReady ? "Turn a corner or fire a decoy." : "Turn a corner to break Batman’s line of sight."}</span>
+          </p> : hud.message && <p className="ld-message" role="status">{hud.message}</p>}
         </div>
         <footer className="ld-input">
           <div className="ld-stick" ref={stick} aria-hidden="true" data-cue={hud.lesson === "move" || undefined}
@@ -284,11 +292,20 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
           </div>
         </footer>
       </div>
-      {!active && <div className="ld-curtain">
+      {capturing && <section className="ld-booking" aria-labelledby="ld-busted" aria-describedby="ld-capture-detail">
+        <header><span>ARKHAM SECURITY</span><span>BOOKING / 09</span></header>
+        <div className="ld-capture-title">
+          <p>The Joker</p>
+          <h1 id="ld-busted">Busted.</h1>
+          <p id="ld-capture-detail" role="status">Batman caught Joker.</p>
+        </div>
+        <button className="ld-capture-skip" type="button" ref={skipCapture} onClick={() => game.current?.skipCapture()}>Skip to results <span aria-hidden="true">↗</span></button>
+      </section>}
+      {!active && !capturing && <div className="ld-curtain" data-booked={booked || undefined}>
         <section className="ld-panel" aria-labelledby="ld-result">
           <p className="ld-eyebrow">{contract === "story" ? "Arkham / Story" : "Arkham / Blackout"}</p>
-          <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Batman got you."}</h1>
-          <p>{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}.` : hud.phase === "timeout" ? "The garage sealed before you reached it." : "Watch the patrol light and break line of sight around a corner."}</p>
+          <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
+          <p>{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}.` : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Turn a corner to break his line of sight, or fire a decoy to lead him away.`}</p>
           {won && <dl className="ld-score"><div><dt>Score</dt><dd>{hud.score.total}</dd></div><div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div><div><dt>Local best</dt><dd>{best}</dd></div></dl>}
           {hud.phase === "paused" && !error && <ul className="ld-pause-help">
             <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look.</li>
@@ -296,8 +313,8 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
             <li>Interact when the prompt appears. Decoys draw Batman away.</li>
             <li>Use Map for directions. Sprinting can draw Batman’s attention.</li>
           </ul>}
-          <button type="button" className="ld-primary" onClick={error ? onBriefing : hud.phase === "paused" ? () => game.current?.resume() : () => restart()}>
-            {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : "Play again"}
+          <button type="button" className="ld-primary" ref={primaryAction} onClick={error ? onBriefing : hud.phase === "paused" ? () => game.current?.resume() : () => restart()}>
+            {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? "Play again" : "Retry rescue"}
           </button>
           <div className="ld-panel-options">
             {!error && <button type="button" onClick={() => restart(true)}><Sparkles aria-hidden="true" size={14}/> Practice controls</button>}
