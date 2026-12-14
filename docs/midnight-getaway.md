@@ -1,5 +1,7 @@
 # Joker's Last Laugh: Midnight Getaway
 
+This documents the previous rooftop runner. The archive now opens **The Backstage Job**, a 3D stealth game with two maps and a daily challenge. Its gameplay lives in `caperModel.ts`, `caperEngine.ts`, and `caperWorld.ts`. Run `node --experimental-strip-types --test tests/caper-model.test.mjs` to check the mission rules and maps.
+
 Hidden ENVI archive mini-game. Keep the existing three-tap Joker-card entrance;
 there is no new public route, navigation item, or eager game preload.
 

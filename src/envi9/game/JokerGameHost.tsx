@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useLenis } from "lenis/react";
 import { GAME_OPEN_FLAG, OPEN_GAME_EVENT } from "./signal";
 
-// Canvas game, art, styles and fonts arrive only after the secret card is activated.
+// The stealth game, art, styles and fonts arrive only after the secret card is activated.
 // Cached comic lettering needs the display fonts before its first paint (capped at 1.5 s).
 const fontsReady = () => Promise.race([
   Promise.all(["48px Bangers", "700 16px 'Comic Neue'"].map(font => document.fonts.load(font))).catch(() => undefined),
@@ -30,21 +30,32 @@ class GameBoundary extends Component<{ children: ReactNode; onExit(): void }, { 
 export function JokerGameHost() {
   const [open, setOpen] = useState(false);
   const lenis = useLenis();
+  const openRef = useRef(false);
   const saved = useRef({ scroll: 0, focus: null as HTMLElement | null, pushed: false });
 
   const close = useCallback(() => {
-    if (saved.current.pushed && history.state?.envi9Game) { history.back(); return; }
+    if (!openRef.current) return;
+    openRef.current = false;
+    const popEntry = saved.current.pushed && history.state?.envi9Game;
+    saved.current.pushed = false;
     setOpen(false);
+    if (popEntry) history.back();
   }, []);
 
   useEffect(() => {
     const onOpen = () => {
-      if (document.documentElement.dataset[GAME_OPEN_FLAG] === "open") return;
+      if (openRef.current) return;
+      openRef.current = true;
       saved.current = { scroll: scrollY, focus: document.activeElement as HTMLElement | null, pushed: true };
       history.pushState({ ...(history.state ?? {}), envi9Game: true }, "");
       setOpen(true);
     };
-    const onPop = () => { if (document.documentElement.dataset[GAME_OPEN_FLAG] === "open") { saved.current.pushed = false; setOpen(false); } };
+    const onPop = () => {
+      if (!openRef.current) return;
+      openRef.current = false;
+      saved.current.pushed = false;
+      setOpen(false);
+    };
     window.addEventListener(OPEN_GAME_EVENT, onOpen);
     window.addEventListener("popstate", onPop);
     return () => { window.removeEventListener(OPEN_GAME_EVENT, onOpen); window.removeEventListener("popstate", onPop); };
