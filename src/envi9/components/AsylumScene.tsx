@@ -1,4 +1,4 @@
-import { isJokerGameOpen, openJokerGame } from "../game/signal";
+import { LOCKDOWN_URL } from "../game/lockdown/entry";
 import { useEffect, useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -1766,8 +1766,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     let lastWingFrame = 0;
     const tick = (time: number, deltaMs: number) => {
       const roomBounds = element.getBoundingClientRect();
-      model.wings.setVisible(sceneVisible && !document.hidden && !isJokerGameOpen() && roomBounds.bottom > 0 && roomBounds.top < innerHeight);
-      if (!sceneVisible || document.hidden || isJokerGameOpen()) return;
+      model.wings.setVisible(sceneVisible && !document.hidden && roomBounds.bottom > 0 && roomBounds.top < innerHeight);
+      if (!sceneVisible || document.hidden) return;
       tickClock(time);
       // Flickering wing lights need continuous frames, but only while a wing is on screen (about 30 fps).
       if (inWing() && time - lastWingFrame >= 1 / 30 - .006) {
@@ -1843,14 +1843,9 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       raycaster.setFromCamera(pointer, camera);
       return raycaster.intersectObject(card, false).length > 0;
     };
-    // Three quick taps on the worn Joker card in the archive open the hidden game.
-    const secretTaps = { count: 0, last: 0 };
     const selectPoster = (event: MouseEvent) => {
       if (secretCardAt(event.clientX, event.clientY)) {
-        const now = performance.now();
-        secretTaps.count = now - secretTaps.last < 900 ? secretTaps.count + 1 : 1;
-        secretTaps.last = now;
-        if (secretTaps.count >= 3) { secretTaps.count = 0; openJokerGame(); }
+        window.location.assign(LOCKDOWN_URL);
         return;
       }
       if (spinning() && state.progress >= .98) { openSponsor(event); return; }

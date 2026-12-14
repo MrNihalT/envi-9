@@ -10,7 +10,6 @@ import { PastEvents } from "./envi9/sections/PastEvents";
 import { Coordinators } from "./envi9/sections/Coordinators";
 import { Sponsors } from "./envi9/sections/Sponsors";
 import { SiteHeader } from "./envi9/components/SiteHeader";
-import { JokerGameHost } from "./envi9/game/JokerGameHost";
 import "./envi9/styles/theme.css";
 import "./envi9/styles/cinematic.css";
 import "./envi9/styles/arkham.css";
@@ -58,7 +57,6 @@ function FestivalPage() {
             <Sponsors />
           </main>
           <SiteFooter />
-          <JokerGameHost />
         </div>
         <JokerIntroLoader onReveal={() => {}} />
     </SmoothScrollWrapper>

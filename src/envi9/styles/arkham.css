@@ -669,3 +669,26 @@
 .evd-coordinators a:focus-visible { outline:3px solid currentColor; outline-offset:2px; border-radius:3px; }
 .evd-coordinators svg { color:#caddac; flex:none; }
 @media (max-width:640px) { .evd-coordinators ul { grid-template-columns:1fr; } }
+.hall-game-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .48rem;
+  width: fit-content;
+  min-height: 44px;
+  margin: 0 2px 0 0;
+  padding: 0 .65rem;
+  color: #f1e3c9;
+  background: #252033;
+  border: 1px solid #cbb1d178;
+  border-radius: 999px;
+  font: 700 .77rem/1 "Barlow", sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.hall-game-link:hover { background: #3d2b4c; }
+.hall-game-link:focus-visible { outline: 3px solid #d5eb9c; outline-offset: 2px; }
+@media (max-width: 420px) {
+  .hall-game-link { gap: .32rem; padding-inline: .55rem; }
+}

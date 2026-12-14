@@ -10,6 +10,7 @@ import { EventQRModal } from "../components/EventQRModal";
 import type { Envi9Event } from "../data/types";
 import { WINGS, type WingId } from "../scene/wings";
 import { createHallRoute, turnHallView, type HallView } from "../scene/hallTour";
+import { LOCKDOWN_URL } from "../game/lockdown/entry";
 
 gsap.registerPlugin(ScrollTrigger);
 const AsylumScene = lazy(() => import("../components/AsylumScene").then(module => ({ default: module.AsylumScene })));
@@ -81,6 +82,7 @@ export function StoryExperience() {
               <span>03 / THE EVENT WING</span>
               <p className="hall-touch-hint" hidden={!showHallGuide}>Arrows to turn. Scroll to walk.</p>
               <div className="hall-topbar-actions">
+                {wing === "archive" && <a className="hall-game-link" href={LOCKDOWN_URL}><span aria-hidden="true">♠</span> Play Lockdown <ArrowUpRight size={13} aria-hidden="true" /></a>}
                 <a className="hall-schedule-link" href="#schedule" aria-label="Schedule" title="Schedule"><CalendarDays aria-hidden="true" size={18}/></a>
                 <button type="button" className="sound-toggle hall-sound-toggle" onClick={sound.toggle} aria-pressed={sound.active} aria-label={!sound.enabled ? "Turn site sound on" : sound.active ? "Turn site sound off" : "Tap to start site sound"}>{sound.active ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button>
               </div>
