@@ -28,7 +28,7 @@ function Briefing({ onPlay }: { onPlay: (contract: Contract) => void }) {
         </div>
         <p className="ld-contract">{contract === "story" ? "2:45 · Three decoys" : "2:10 · Darker rooms, faster patrol, two decoys"}</p>
         <button className="ld-primary" type="button" onClick={() => onPlay(contract)}>Play game <span aria-hidden="true">↗</span></button>
-        <p className="ld-controls-hint"><span>Desktop · WASD + mouse</span><span>Mobile · stick + drag to look</span></p>
+        <p className="ld-controls-hint"><span>Desktop · WASD + mouse</span><span>Mobile · left stick + drag to look</span><span>First run includes a short practice round.</span></p>
       </div>
     </section>
   </main>;

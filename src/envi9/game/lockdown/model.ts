@@ -91,10 +91,16 @@ export function makeRun(contract: Contract = "story"): Run {
     harley: { x: rescuePoint.x, z: rescuePoint.z, yaw: Math.PI, path: [], goal: null, replansAt: 0 },
     patrolIndex: 1, investigate: null, investigateUntil: 0,
     charges: contract === "story" ? 3 : 2, puff: null, puffUntil: 0, gadgetTime: -5,
-    message: "Find the power relay in Maintenance.", messageUntil: 7,
+    message: "", messageUntil: 0,
   };
 }
 export const gateOpen = (run: Run) => run.key && run.power;
+export function nextObjective(run: Pick<Run, "power" | "key" | "rescued">) {
+  if (!run.power) return { kind: "F", room: "Maintenance", task: "Restore the power relay" };
+  if (!run.key) return { kind: "K", room: "Records", task: "Find the security keycard" };
+  if (!run.rescued) return { kind: "H", room: "Holding", task: "Free Harley from Cell 09" };
+  return { kind: "X", room: "Garage", task: "Get Harley to the exit" };
+}
 const forward = (yaw: number): Point => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
 function movePlayer(run: Run, input: Input, dt: number) {
   const f = forward(run.yaw);
@@ -113,6 +119,12 @@ function movePlayer(run: Run, input: Input, dt: number) {
   if (canMove(p.x + dx, p.z)) p.x += dx;
   if (canMove(p.x, p.z + dz)) p.z += dz;
   run.motion = distance(before, p) / dt;
+}
+/** The control lesson uses the same walls and motion without starting the patrol or score clock. */
+export function stepPractice(run: Run, input: Input, dt: number) {
+  run.time += dt;
+  run.sprint = input.sprint;
+  movePlayer(run, input, dt);
 }
 function walk(run: Run, actor: Walker, goal: Point, speed: number, dt: number) {
   if (run.time >= actor.replansAt && (!actor.goal || distance(actor.goal, goal) > .8 || !actor.path.length)) {

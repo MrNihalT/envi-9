@@ -1,20 +1,22 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
-import { clamp, getScore, gadget, interact, makeRun, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
+import { clamp, distance, getScore, gadget, interact, makeRun, step, stepPractice, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 
-export function view(run: Run, torch = true) {
+export type Lesson = "move" | "look" | "decoy" | "ready" | null;
+export function view(run: Run, torch = true, lesson: Lesson = null) {
   return {
-    phase: run.phase, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time,
+    phase: run.phase, time: lesson ? run.limit : Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, lesson,
     alarm: Math.round(run.alert * 100), seen: run.visible, power: run.power, key: run.key,
     rescued: run.rescued, cards: run.cards, charges: run.charges, torch,
-    prompt: targetAt(run)?.name || "", message: run.messageUntil > run.time ? run.message : "",
+    decoyReady: run.charges > 0 && run.time - run.gadgetTime >= 1.2,
+    prompt: lesson ? "" : targetAt(run)?.name || "", message: !lesson && run.messageUntil > run.time ? run.message : "",
     score: getScore(run), player: { ...run.player }, yaw: run.yaw,
   };
 }
 export type Hud = ReturnType<typeof view>;
 const idle: Input = { forward: 0, strafe: 0, sprint: false };
 
-export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hud: Hud) => void, onLost: () => void) {
+export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hud: Hud) => void, onLost: () => void, practice = false) {
   const phone = matchMedia("(pointer: coarse)").matches || innerWidth < 720;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const renderer = new WebGLRenderer({ canvas, antialias: !phone, powerPreference: "low-power" });
@@ -23,12 +25,15 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   renderer.toneMappingExposure = 1.32;
   const world = createWorld(renderer);
   let run = makeRun(contract), input = idle, torch = true;
+  let lesson: Lesson = practice ? "move" : null;
+  let startPosition = { ...run.player }, lookStart = { yaw: 0, pitch: 0 };
   let frame = 0, last = 0, debt = 0, lastDraw = 0, lastHud = 0, slow = 0, dynScale = 1;
   let lookX = 0, lookY = 0, nextStep = 0;
+  let touchYaw = 0, touchPitch = 0;
   let audio: AudioContext | null = null;
   let audible = false;
   const redraw = (dt: number) => world.draw(run, reduced.matches, dt, torch);
-  const emit = () => onHud(view(run, torch));
+  const emit = () => onHud(view(run, torch, lesson));
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -46,7 +51,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   }
   function stop() {
     cancelAnimationFrame(frame);
-    frame = 0; last = 0; debt = 0; input = idle; lookX = 0; lookY = 0;
+    frame = 0; last = 0; debt = 0; input = idle; lookX = 0; lookY = 0; touchYaw = 0; touchPitch = 0;
   }
   function loop(now: number) {
     if (run.phase !== "playing") return;
@@ -55,10 +60,23 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     if (raw > .035) slow++; else slow = Math.max(0, slow - 1);
     if (slow > 42 && dynScale > .7) { dynScale = Math.max(.7, dynScale - .12); slow = 0; resize(); }
     last = now; debt += dt;
-    run.yaw = wrapAngle(run.yaw + lookX * dt);
-    run.pitch = clamp(run.pitch + lookY * dt, -1.15, 1.15);
+    const settle = 1 - Math.exp(-44 * dt);
+    const yawStep = touchYaw * settle, pitchStep = touchPitch * settle;
+    touchYaw -= yawStep; touchPitch -= pitchStep;
+    run.yaw = wrapAngle(run.yaw + lookX * dt + yawStep);
+    run.pitch = clamp(run.pitch + lookY * dt + pitchStep, -1.15, 1.15);
     const wasSeen = run.visible;
-    while (debt >= 1 / 60) { step(run, input, 1 / 60); debt -= 1 / 60; }
+    while (debt >= 1 / 60) {
+      if (lesson) stepPractice(run, input, 1 / 60);
+      else step(run, input, 1 / 60);
+      debt -= 1 / 60;
+    }
+    if (lesson === "move" && distance(startPosition, run.player) > .6) {
+      lookStart = { yaw: run.yaw, pitch: run.pitch };
+      lesson = "look"; emit();
+    } else if (lesson === "look" && Math.hypot(wrapAngle(run.yaw - lookStart.yaw), run.pitch - lookStart.pitch) > .24) {
+      lesson = "decoy"; emit();
+    }
     if (!wasSeen && run.visible) tone(135, 58, .11, .32);
     if (run.motion > .4 && run.time >= nextStep) {
       tone(76, 30, run.sprint ? .069 : .036, .09);
@@ -86,12 +104,19 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   frame = requestAnimationFrame(loop);
   return {
     move(next: Input) { input = next; },
-    aim(dx: number, dy: number) {
+    aim(dx: number, dy: number, touch = false) {
       if (run.phase !== "playing") return;
+      if (touch) {
+        const gain = 2.35 / Math.max(308, Math.min(canvas.clientWidth, canvas.clientHeight));
+        touchYaw = clamp(touchYaw - dx * gain, -.36, .36);
+        touchPitch = clamp(touchPitch - dy * gain * .76, -.26, .26);
+        return;
+      }
       run.yaw = wrapAngle(run.yaw - dx * .0031); run.pitch = clamp(run.pitch - dy * .0031, -1.15, 1.15);
     },
     turn(x: number, y: number) { lookX = x; lookY = y; },
     use() {
+      if (lesson) return;
       const before = run.used.size;
       interact(run);
       if (run.used.size > before) tone(480, 860, .068, .22, "sine");
@@ -99,9 +124,13 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       emit();
     },
     fire() {
+      if (lesson && lesson !== "decoy") return;
       const before = run.charges;
       gadget(run);
-      if (run.charges < before) tone(350, 54, .14, .18);
+      if (run.charges < before) {
+        tone(350, 54, .14, .18);
+        if (lesson === "decoy") lesson = "ready";
+      }
       emit();
     },
     flashlight() { torch = !torch; redraw(0); emit(); },
@@ -115,8 +144,10 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       if (run.phase !== "paused") return;
       run.phase = "playing"; emit(); frame = requestAnimationFrame(loop);
     },
-    restart() {
+    restart(train = false) {
       stop(); run = makeRun(contract); nextStep = 0;
+      lesson = train ? "move" : null;
+      startPosition = { ...run.player };
       redraw(1); emit(); frame = requestAnimationFrame(loop);
     },
     dispose() {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blocked, CELL, distance, gadget, gateOpen, heading, interact, lineClear, makeRun, PLAN, route, step, TASKS } from "../src/envi9/game/lockdown/model.ts";
+import { blocked, CELL, distance, gadget, gateOpen, heading, interact, lineClear, makeRun, nextObjective, PLAN, route, step, stepPractice, TASKS } from "../src/envi9/game/lockdown/model.ts";
 
 const idle = { forward: 0, strafe: 0, sprint: false };
 const task = kind => TASKS.find(item => item.kind === kind);
@@ -52,4 +52,18 @@ test("Harley follows through walkable rooms after rescue", () => {
   run.yaw = heading(run.player, task("F"));
   for (let i = 0; i < 180 && run.phase === "playing"; i++) step(run, idle, 1 / 60);
   assert.ok(distance(run.harley, run.player) < 3);
+});
+
+test("practice moves Joker without advancing Batman's patrol or mission objectives", () => {
+  const run = makeRun();
+  const start = { ...run.player };
+  const bat = { ...run.bat };
+  for (let i = 0; i < 60; i++) stepPractice(run, { ...idle, forward: 1 }, 1 / 60);
+  assert.ok(distance(run.player, start) > 1);
+  assert.deepEqual(run.bat, bat);
+  assert.equal(run.alert, 0);
+  assert.equal(nextObjective(run).kind, "F");
+  assert.equal(nextObjective({ ...run, power: true }).kind, "K");
+  assert.equal(nextObjective({ ...run, power: true, key: true }).kind, "H");
+  assert.equal(nextObjective({ ...run, power: true, key: true, rescued: true }).kind, "X");
 });

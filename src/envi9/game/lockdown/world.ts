@@ -1,11 +1,12 @@
 import * as T from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { CELL, PLAN, TASKS, distance, gateOpen, type Run } from "./model";
+import { createViewModel } from "./viewModel";
 
 const PURPLE = 0xb364dc, GOLD = 0xecba73, CYAN = 0x8ce7d3;
 const H = 3.65;
 type Block = { x: number; y: number; z: number; w: number; h: number; d: number; color: number; rotation: number };
 export function createWorld(renderer: T.WebGLRenderer) {
+  const hands = createViewModel(renderer);
   const scene = new T.Scene();
   scene.background = new T.Color(0x10171e);
   scene.fog = new T.FogExp2(0x10171e, .038);
@@ -20,8 +21,6 @@ export function createWorld(renderer: T.WebGLRenderer) {
   const lowOrb = g(new T.IcosahedronGeometry(1, 0));
   const tile = g(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   const cylinder = g(new T.CylinderGeometry(1, 1, 1, 10));
-  const ring = g(new T.TorusGeometry(1, .14, 5, 18));
-  const rounded = g(new RoundedBoxGeometry(1, 1, 1, 2, .16));
   const black = 0x141823, brass = 0x9c744a, green = 0x39534e, wood = 0x664354;
   let seed = 82411;
   const rand = () => { seed = (Math.imul(1664525, seed) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -56,6 +55,12 @@ export function createWorld(renderer: T.WebGLRenderer) {
     for (let i = 0; i < 105; i++) {
       ctx.fillStyle = rand() < .5 ? "#1019212c" : "#b5b09821";
       ctx.fillRect(rand() * 256, rand() * 256, 1 + rand() * 16, 1 + rand() * 5);
+    }
+    for (let i = 0; i < 32; i++) {
+      const x = rand() * 256, y = rand() * 256;
+      const stain = ctx.createLinearGradient(x, y, x + 5, y + 40);
+      stain.addColorStop(0, "#36302c50"); stain.addColorStop(1, "#2b383500");
+      ctx.fillStyle = stain; ctx.fillRect(x, y, 1 + rand() * 5, 23 + rand() * 38);
     }
     distressed(ctx, 256, 28);
   });
@@ -124,6 +129,11 @@ export function createWorld(renderer: T.WebGLRenderer) {
           place(sx + dx * .19, 2.5, sz + dz * .19, dx ? .14 : .25, .30, dz ? .14 : .25, family === 1 ? PURPLE : GOLD, lit);
           pools.push({ x: sx + dx, z: sz + dz, color: family === 1 ? 0x652267 : 0x755022, size: 4 });
         }
+        if ((x + z) % 3 === 0) {
+          place(sx + dx * .02, .51, sz + dz * .02, dz ? 1.04 : .06, .45, dx ? 1.04 : .06, 0x233b38);
+          place(sx + dx * .052, .72, sz + dz * .052, dz ? 1.02 : .036, .031, dx ? 1.02 : .036, 0x71857c);
+          place(sx + dx * .051, .3, sz + dz * .051, dz ? 1.02 : .038, .026, dx ? 1.02 : .038, 0x182623);
+        }
       }
     } else {
       place(wx, -.07, wz, CELL, .13, CELL, palette[family], flooring);
@@ -172,6 +182,17 @@ export function createWorld(renderer: T.WebGLRenderer) {
     place(7 * CELL + .95, H - .38, z * CELL, .38, .36, CELL, 0x536061);
     place(7 * CELL + .95, H - .38, z * CELL + 1.12, .46, .43, .095, black);
   }
+  // The amber service stripe guides the player to the first objective at the junction.
+  for (let i = 0; i < 25; i++) {
+    const x = 3 * CELL + i * .42;
+    place(x, .013, 9 * CELL + .90, .24, .021, .07, 0xb48b53);
+  }
+  for (const z of [4, 6, 9, 11]) {
+    const wz = z * CELL;
+    for (let i = 0; i < 6; i++) {
+      place(7 * CELL + (i - 2.5) * .22, .017, wz + .44, .14, .022, .22, i % 2 ? 0x956546 : 0x203d39, metal, -.44);
+    }
+  }
 
   const transform = new T.Object3D(), color = new T.Color();
   const instances: T.InstancedMesh[] = [];
@@ -210,6 +231,11 @@ export function createWorld(renderer: T.WebGLRenderer) {
     const map = texture(512, 160, ctx => {
       ctx.fillStyle = "#151d22"; ctx.fillRect(0, 0, 512, 160);
       ctx.strokeStyle = accent; ctx.lineWidth = 4; ctx.strokeRect(5, 5, 502, 150);
+      ctx.strokeStyle = "#ae967363"; ctx.lineWidth = 1; ctx.strokeRect(10, 10, 492, 140);
+      for (const x of [21, 491]) for (const y of [21, 139]) {
+        ctx.fillStyle = "#a49066"; ctx.fillRect(x - 3, y - 3, 6, 6);
+        ctx.fillStyle = "#28201b"; ctx.fillRect(x - 2, y, 4, 1);
+      }
       ctx.fillStyle = "#eddcbd"; ctx.textAlign = "center"; ctx.font = "bold 57px Georgia, serif";
       ctx.fillText(text, 256, 78, 476);
       ctx.fillStyle = accent; ctx.font = "bold 24px monospace";
@@ -227,6 +253,38 @@ export function createWorld(renderer: T.WebGLRenderer) {
   sign("GARAGE", "EXIT  /  BOTH REQUIRED", "#89ebc4", CELL, 2.46, 13.49 * CELL);
   sign("MAINTENANCE", "←  POWER RELAY", "#eccc87", 7 * CELL, 2.8, 9 * CELL + .22);
   sign("HOLDING", "CELL 09  /  KEEP CLEAR", "#ed96d9", 7 * CELL, 2.87, 6 * CELL + .23);
+
+  function wallPrint(left: boolean, hallway: number, variant: "wanted" | "cell") {
+    const x = (left ? 6.5 : 7.5) * CELL + (left ? .028 : -.028);
+    const y = 1.85, z = hallway * CELL;
+    const frame = dynamic(scene, box, 0x594536, [x, y, z], [.065, 1.18, .87]);
+    frame.position.x += left ? -.025 : .025;
+    const paper = texture(256, 352, ctx => {
+      ctx.fillStyle = variant === "wanted" ? "#b1a383" : "#8d7789"; ctx.fillRect(0, 0, 256, 352);
+      ctx.strokeStyle = "#332c32"; ctx.lineWidth = 4; ctx.strokeRect(10, 10, 236, 332);
+      ctx.strokeStyle = "#423b3b8a"; ctx.lineWidth = 1; ctx.strokeRect(17, 17, 222, 318);
+      ctx.fillStyle = "#292330"; ctx.font = "bold 29px Georgia"; ctx.textAlign = "center";
+      ctx.fillText(variant === "wanted" ? "GOTHAM PD" : "PATIENT FILE", 128, 61, 212);
+      ctx.fillStyle = "#312832"; ctx.fillRect(32, 85, 192, 158);
+      ctx.fillStyle = variant === "wanted" ? "#b1a86b" : "#d2a5a3";
+      ctx.font = "bold 148px Georgia";
+      ctx.fillText(variant === "wanted" ? "♠" : "♦", 128, 219, 170);
+      ctx.fillStyle = "#292330"; ctx.font = "bold 23px Georgia";
+      ctx.fillText(variant === "wanted" ? "THE JOKER" : "HARLEY QUINN", 128, 277, 216);
+      ctx.font = "bold 15px monospace";
+      ctx.fillText(variant === "wanted" ? "DETAIN ON SIGHT" : "CELL 09", 128, 305, 213);
+      for (let i = 0; i < 90; i++) {
+        ctx.fillStyle = i % 2 ? "#25282a25" : "#ede0c632";
+        ctx.fillRect(rand() * 256, rand() * 352, 1 + rand() * 13, 1 + rand() * 4);
+      }
+    });
+    const panel = new T.Mesh(g(new T.PlaneGeometry(.79, 1.1)), m(new T.MeshLambertMaterial({ map: paper })));
+    panel.position.set(x + (left ? .011 : -.011), y, z);
+    panel.rotation.y = left ? Math.PI / 2 : -Math.PI / 2;
+    scene.add(panel);
+  }
+  wallPrint(true, 10, "wanted");
+  wallPrint(false, 8, "cell");
 
   const gate = new T.Group(); gate.position.set(7 * CELL, 0, 3 * CELL);
   for (let i = -5; i <= 5; i++) dynamic(gate, box, 0x485461, [i * .219, 1.65, 0], [.07, 3.3, .11]);
@@ -302,34 +360,6 @@ export function createWorld(renderer: T.WebGLRenderer) {
   eyeLamp.position.set(.27, 1.12, -.4); eyeLamp.target.position.set(0, .65, -6);
   bat.root.add(eyeLamp, eyeLamp.target);
 
-  // First-person prop is built in camera space with a purple sleeve, white glove and carnival bell.
-  const prop = new T.Group();
-  camera.add(prop);
-  dynamic(prop, rounded, 0x692f87, [.065, -.037, .208], [.117, .12, .36]).rotation.x = .18;
-  dynamic(prop, rounded, 0xcdbab3, [.059, .011, .068], [.104, .09, .133]).rotation.x = -.19;
-  for (const y of [.012, .033, .054]) dynamic(prop, rounded, 0xd3bbae, [.09, y, .003], [.054, .016, .085]);
-  dynamic(prop, rounded, 0x793b9d, [.024, .081, -.083], [.116, .106, .235]);
-  dynamic(prop, rounded, 0x402658, [.024, .024, -.027], [.084, .13, .104]).rotation.x = -.36;
-  dynamic(prop, rounded, 0x2f203b, [.024, .121, -.125], [.118, .032, .178]);
-  dynamic(prop, box, 0xb47a4e, [.084, .086, -.124], [.008, .038, .129]);
-  for (const z of [-.168, -.13, -.092]) dynamic(prop, lowOrb, 0x6b3e40, [.091, .087, z], [.012, .010, .010]);
-  dynamic(prop, cylinder, brass, [.024, .078, -.239], [.071, .115, .071]).rotation.x = Math.PI / 2;
-  dynamic(prop, ring, GOLD, [.024, .078, -.302], [.067, .067, .067]);
-  dynamic(prop, cylinder, 0x162125, [.024, .078, -.301], [.047, .016, .047]).rotation.x = Math.PI / 2;
-  dynamic(prop, rounded, 0xb3d467, [.024, .139, -.072], [.065, .017, .112], true);
-  dynamic(prop, lowOrb, PURPLE, [.09, .097, -.066], [.035, .035, .035]);
-  // A spring flag pops out briefly when the decoy is fired.
-  const flag = new T.Group();
-  prop.add(flag);
-  dynamic(flag, box, brass, [.024, .078, -.40], [.012, .012, .235]);
-  const flagMap = texture(128, 64, ctx => {
-    ctx.fillStyle = "#d4f378"; ctx.fillRect(0, 0, 128, 64);
-    ctx.strokeStyle = "#191525"; ctx.lineWidth = 4; ctx.strokeRect(3, 3, 122, 58);
-    ctx.fillStyle = "#301d42"; ctx.font = "bold 32px Georgia"; ctx.textAlign = "center"; ctx.fillText("POP!", 64, 42);
-  });
-  const paper = new T.Mesh(g(new T.PlaneGeometry(.18, .09)), m(new T.MeshBasicMaterial({ map: flagMap, side: T.DoubleSide })));
-  paper.position.set(.099, .115, -.5); flag.add(paper);
-
   const cloud = new T.Group();
   const vapor = m(new T.MeshBasicMaterial({ map: glowMap, transparent: true, color: 0xdb9bff, opacity: .57, depthWrite: false, blending: T.AdditiveBlending }));
   for (let i = 0; i < 10; i++) {
@@ -365,6 +395,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
       camera.aspect = w / h;
       camera.fov = camera.aspect < .82 ? 74 : 61;
       camera.updateProjectionMatrix();
+      hands.resize(camera.aspect);
     },
     draw(run: Run, reduced: boolean, dt: number, eye: boolean) {
       const bob = reduced ? 0 : Math.sin(run.time * (run.sprint ? 13 : 9)) * Math.min(.035, run.motion * .011);
@@ -373,10 +404,6 @@ export function createWorld(renderer: T.WebGLRenderer) {
       torch.intensity = eye ? 45 : 0;
       hemi.intensity = run.contract === "blackout" ? 1.01 : 1.42;
       const pulse = run.time - run.gadgetTime;
-      const portrait = width / height < .8;
-      prop.position.set(portrait ? .117 : .252, (portrait ? -.252 : -.228) - bob * .44, (portrait ? -.555 : -.485) + Math.max(0, .10 - pulse * .7));
-      prop.rotation.set(.02 + Math.max(0, .14 - pulse), .09, -.065);
-      flag.visible = pulse < .28;
       const gateHeight = gateOpen(run) ? 3.46 : 0;
       gate.position.y += (gateHeight - gate.position.y) * (reduced ? 1 : Math.min(1, dt * 8));
       actorPose(bat, run.bat, run.time, !!run.bat.path.length && !reduced);
@@ -393,8 +420,10 @@ export function createWorld(renderer: T.WebGLRenderer) {
       }
       dust.position.y = reduced ? 0 : Math.sin(run.time * .34) * .22;
       renderer.render(scene, camera);
+      hands.draw({ time: run.time, motion: run.motion, sprint: run.sprint, sincePop: pulse, reduced });
     },
     dispose() {
+      hands.dispose();
       instances.forEach(value => value.dispose());
       geometries.forEach(value => value.dispose()); materials.forEach(value => value.dispose()); textures.forEach(value => value.dispose());
       scene.clear();
