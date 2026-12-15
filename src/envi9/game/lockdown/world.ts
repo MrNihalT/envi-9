@@ -1,12 +1,16 @@
 import * as T from "three";
-import { CELL, PLAN, TASKS, distance, gateOpen, type Run } from "./model";
+import { CELL, PLAN, TASKS, distance, gateOpen, nextObjective, type Run } from "./model";
 import { createViewModel } from "./viewModel";
+import { createFigure } from "./figures";
+import { workshop } from "./meshWorkshop";
+import { createCellGate, createIntercom, createKey, dressWard } from "./ward";
 
 const PURPLE = 0xb364dc, GOLD = 0xecba73, CYAN = 0x8ce7d3;
 const H = 3.65;
 type Block = { x: number; y: number; z: number; w: number; h: number; d: number; color: number; rotation: number };
 export function createWorld(renderer: T.WebGLRenderer) {
   const viewModel = createViewModel(renderer);
+  const shop = workshop();
   const scene = new T.Scene();
   scene.background = new T.Color(0x10171e);
   scene.fog = new T.FogExp2(0x10171e, .038);
@@ -17,8 +21,6 @@ export function createWorld(renderer: T.WebGLRenderer) {
   const g = <G extends T.BufferGeometry>(value: G) => { geometries.add(value); return value; };
   const m = <M extends T.Material>(value: M) => { materials.add(value); return value; };
   const box = g(new T.BoxGeometry());
-  const orb = g(new T.IcosahedronGeometry(1, 1));
-  const lowOrb = g(new T.IcosahedronGeometry(1, 0));
   const tile = g(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   const cylinder = g(new T.CylinderGeometry(1, 1, 1, 10));
   const black = 0x141823, brass = 0x9c744a, green = 0x39534e, wood = 0x664354;
@@ -261,6 +263,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
     }
   }
 
+  dressWard(place, (x, z, color, size) => pools.push({ x, z, color, size }));
   const transform = new T.Object3D(), color = new T.Color();
   const instances: T.InstancedMesh[] = [];
   for (const [mat, parts] of batched) {
@@ -316,11 +319,13 @@ export function createWorld(renderer: T.WebGLRenderer) {
   sign("ARKHAM", "SECURITY WING  /  NORTH ↑",  "#9ceecc", 7 * CELL, 2.88, 11 * CELL + .23);
   sign("HOLDING", "CELL 09  /  RESTRICTED", "#ed96d9", 7 * CELL, 2.87, 3 * CELL + .23);
   sign("MAINTENANCE", "AUXILIARY POWER", "#eccc87", 3 * CELL, 2.88, 11 * CELL + .23);
-  sign("RECORDS", "EVIDENCE / KEYCARD", "#e79cfa", 11 * CELL, 2.88, 6 * CELL + .23);
-  sign("EVIDENCE", "KEYCARD  /  CELL 09", "#f9c4d9", fileWall - .53, 2.57, 4 * CELL, -Math.PI / 2, 1.78);
+  sign("RECORDS", "EVIDENCE / CELL KEY", "#e79cfa", 11 * CELL, 2.88, 6 * CELL + .23);
+  sign("EVIDENCE", "CELL 09 KEY", "#f9c4d9", fileWall - .53, 2.57, 4 * CELL, -Math.PI / 2, 1.78);
+  sign("INTERCOM", "WEST WARD CALL LINE", "#b3e3bf", 9 * CELL, 2.37, 4 * CELL - .78, 0, 1.65);
+  sign("WEST WARD", "SECURITY RESPONSE", "#e8a49a", 3 * CELL, 2.75, 5 * CELL + .32, 0, 1.63);
   sign("GARAGE", "EXIT  /  BOTH REQUIRED", "#89ebc4", CELL, 2.46, 13.49 * CELL);
   sign("MAINTENANCE", "←  POWER RELAY", "#eccc87", 7 * CELL - .64, 2.74, 9 * CELL + .22, 0, 1.19);
-  sign("RECORDS", "KEYCARD  →", "#e79cfa", 7 * CELL + .64, 2.74, 9 * CELL + .22, 0, 1.19);
+  sign("RECORDS", "CELL KEY  →", "#e79cfa", 7 * CELL + .64, 2.74, 9 * CELL + .22, 0, 1.19);
   sign("HOLDING", "CELL 09  /  KEEP CLEAR", "#ed96d9", 7 * CELL, 2.87, 6 * CELL + .23);
 
   function wallPrint(left: boolean, hallway: number, variant: "wanted" | "cell") {
@@ -355,15 +360,14 @@ export function createWorld(renderer: T.WebGLRenderer) {
   wallPrint(true, 10, "wanted");
   wallPrint(false, 8, "cell");
 
-  const gate = new T.Group(); gate.position.set(7 * CELL, 0, 3 * CELL);
-  for (let i = -5; i <= 5; i++) dynamic(gate, box, 0x485461, [i * .219, 1.65, 0], [.07, 3.3, .11]);
-  for (const y of [.23, 1.12, 2.6, 3.18]) dynamic(gate, box, brass, [0, y, .035], [2.58, .095, .145]);
-  scene.add(gate);
+  const gate = createCellGate(shop, scene);
 
   const items = TASKS.map(task => {
     const root = new T.Group(); root.position.set(task.x, 0, task.z);
     const body = new T.Group(); root.add(body);
-    const color = task.kind === "F" ? GOLD : task.kind === "K" || task.kind === "c" ? PURPLE : CYAN;
+    const color = task.kind === "F" || task.kind === "K" ? GOLD : task.kind === "c" ? PURPLE : CYAN;
+    const evidence = task.kind === "K" ? createKey(shop, body) : null;
+    const intercom = task.kind === "L" ? createIntercom(shop, body) : null;
     if (task.kind === "F") {
       dynamic(body, box, black, [0, .52, 0], [.84, 1.04, .77]);
       dynamic(body, box, 0x59766b, [0, .99, .05], [.83, .18, .70]).rotation.x = .23;
@@ -373,58 +377,22 @@ export function createWorld(renderer: T.WebGLRenderer) {
       for (const x of [-.84, .84]) dynamic(body, box, CYAN, [x, 1.27, .52], [.125, 2.54, .15], true);
       dynamic(body, box, CYAN, [0, 2.55, .52], [1.77, .14, .15], true);
       dynamic(body, box, 0x354d52, [0, 1.25, .63], [1.51, 2.49, .12]);
-    } else if (task.kind !== "H") {
+    } else if (task.kind === "c") {
       dynamic(body, box, 0x232a33, [0, .43, 0], [.61, .85, .62]);
       dynamic(body, box, brass, [0, .86, 0], [.72, .075, .67]);
-      const pickup = dynamic(body, box, task.kind === "K" ? GOLD : 0xf3c9ff, [0, 1.16, 0], [.29, .43, .067], true);
+      const pickup = dynamic(body, box, 0xf3c9ff, [0, 1.16, 0], [.29, .43, .067], true);
       pickup.rotation.z = -.21;
       dynamic(body, box, 0x5f3979, [0, 1.16, .043], [.13, .13, .02]).rotation.z = Math.PI / 4;
     }
     const beacon = new T.Sprite(m(new T.SpriteMaterial({ map: glowMap, color, transparent: true, depthWrite: false, opacity: .78, blending: T.AdditiveBlending })));
     beacon.position.y = task.kind === "H" ? 1.85 : 1.18; beacon.scale.set(1.0, 1.0, 1);
     root.add(beacon); scene.add(root);
-    return { root, beacon, task };
+    return { root, beacon, task, evidence, intercom };
   });
 
-  function character(harley: boolean) {
-    const root = new T.Group(), body = new T.Group();
-    root.add(body); scene.add(root);
-    const suit = harley ? 0x9e2444 : 0x353f59, dark = harley ? 0x252132 : 0x141e30;
-    const flesh = harley ? 0xffe0cb : 0xbda593;
-    const actor = (shape: T.BufferGeometry, tint: number, at: number[], dims: number[], emissive = false) => dynamic(body, shape, tint, at, dims, emissive);
-    actor(box, suit, [0, 1.17, 0], [.66, .73, .38]);
-    actor(box, dark, [0, .87, 0], [.61, .22, .39]);
-    actor(orb, harley ? flesh : dark, [0, 1.76, 0], [.26, .30, .23]);
-    actor(box, flesh, [0, 1.664, -.183], [.275, .14, .13]);
-    for (const sign of [-1, 1]) {
-      actor(box, harley ? black : 0xe2eef0, [sign * .097, 1.798, -.208], [.11, .033, .027], !harley);
-      if (harley) {
-        actor(orb, 0xefce94, [sign * .18, 1.94, 0], [.17, .16, .22]);
-        actor(orb, sign > 0 ? 0x81c8e0 : 0xd76c9d, [sign * .295, 1.72, .087], [.11, .24, .11]);
-      } else {
-        actor(lowOrb, dark, [sign * .173, 2.02, .02], [.105, .22, .11]);
-      }
-    }
-    actor(box, harley ? 0xb43559 : 0x745b3e, [0, 1.625, -.254], [.14, .025, .02]);
-    if (!harley) {
-      actor(box, brass, [0, .907, -.01], [.66, .079, .42]);
-      actor(box, 0x101b27, [0, 1.28, -.205], [.36, .08, .025]);
-      actor(box, dark, [0, .94, .244], [.72, 1.12, .14]).rotation.x = .18;
-    }
-    const legs: T.Group[] = [], arms: T.Group[] = [];
-    for (const sign of [-1, 1]) {
-      const leg = new T.Group(); leg.position.set(sign * .165, .83, 0); body.add(leg);
-      dynamic(leg, box, sign > 0 ? suit : dark, [0, -.33, 0], [.22, .66, .22]);
-      dynamic(leg, box, dark, [0, -.735, -.069], [.24, .19, .40]);
-      legs.push(leg);
-      const arm = new T.Group(); arm.position.set(sign * .40, 1.47, 0); body.add(arm);
-      dynamic(arm, box, sign > 0 ? suit : dark, [0, -.254, 0], [.20, .64, .23]);
-      dynamic(arm, orb, harley ? flesh : dark, [0, -.59, -.02], [.115, .13, .10]);
-      arms.push(arm);
-    }
-    return { root, body, legs, arms };
-  }
-  const bat = character(false), harley = character(true);
+  const grain = shop.finishTexture("cloth");
+  const bat = createFigure(shop, scene, "batman", grain);
+  const harley = createFigure(shop, scene, "harley", grain);
   const eyeLamp = new T.SpotLight(0xbae5ff, 25, 9, .35, .48, 1.7);
   eyeLamp.position.set(.27, 1.12, -.4); eyeLamp.target.position.set(0, .65, -6);
   bat.root.add(eyeLamp, eyeLamp.target);
@@ -438,6 +406,15 @@ export function createWorld(renderer: T.WebGLRenderer) {
   }
   const puffFloor = new T.Mesh(tile, vapor); puffFloor.position.y = .025; puffFloor.scale.set(4, 1, 4);
   cloud.add(puffFloor); scene.add(cloud);
+  const fog = new T.Group();
+  const fogFrame = m(new T.SpriteMaterial({ map: glowMap, color: 0xb1d6c6, transparent: true, opacity: .27, depthWrite: false }));
+  for (let i = 0; i < 11; i++) {
+    const mist = new T.Sprite(fogFrame);
+    mist.position.set(Math.sin(i * 2.399) * (1.15 + i * .13), .46 + (i % 4) * .22, Math.cos(i * 2.399) * (1.15 + i * .13));
+    mist.scale.set(2.42, 1.68, 1);
+    fog.add(mist);
+  }
+  scene.add(fog);
 
   const dustBuffer = new Float32Array(165 * 3);
   for (let i = 0; i < dustBuffer.length; i += 3) {
@@ -448,13 +425,6 @@ export function createWorld(renderer: T.WebGLRenderer) {
   const dust = new T.Points(g(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(dustBuffer, 3))), m(new T.PointsMaterial({ map: glowMap, color: 0xbcebd7, size: .075, opacity: .39, transparent: true, depthWrite: false })));
   scene.add(dust);
   let width = 0, height = 0, resolution = 1;
-  function actorPose(model: ReturnType<typeof character>, actor: { x: number; z: number; yaw: number }, cycle: number, anim: boolean) {
-    model.root.position.set(actor.x, 0, actor.z);
-    model.root.rotation.y = actor.yaw;
-    const stride = anim ? Math.cos(cycle) * .32 : 0;
-    model.legs.forEach((leg, i) => { leg.rotation.x = i ? stride : -stride; });
-    model.arms.forEach((arm, i) => { arm.rotation.x = i ? -stride : stride; });
-  }
   return {
     resize(w: number, h: number, quality: number) {
       if (width === w && height === h && resolution === quality) return;
@@ -473,26 +443,58 @@ export function createWorld(renderer: T.WebGLRenderer) {
       torch.intensity = eye ? 45 : 0;
       hemi.intensity = run.contract === "blackout" ? 1.01 : 1.42;
       const pulse = run.time - run.gadgetTime;
-      const gateHeight = gateOpen(run) ? 3.46 : 0;
-      gate.position.y += (gateHeight - gate.position.y) * (reduced ? 1 : Math.min(1, dt * 8));
-      actorPose(bat, run.bat, run.batTravel * Math.PI / .86, !!run.bat.path.length && !reduced);
-      actorPose(harley, run.harley, run.time * 8.4, run.rescued && distance(run.harley, run.player) > 2 && !reduced);
-      for (const { root, beacon, task } of items) {
-        root.visible = !run.used.has(task.id) && (task.kind !== "H" || gateOpen(run));
-        beacon.material.opacity = reduced ? .65 : .56 + Math.sin(run.time * 2.1 + task.id) * .15;
+      const unlocked = gateOpen(run);
+      gate.draw(unlocked, dt, reduced);
+      const distracted = run.untilLured > run.time;
+      const batWalking = run.bat.path.length > 0;
+      bat.root.position.set(run.bat.x, 0, run.bat.z);
+      bat.root.rotation.y = run.bat.yaw;
+      bat.pose({
+        mode: run.visible ? "pursue" : batWalking ? "walk" : distracted ? "search" : "idle",
+        time: run.time, stride: run.batTravel * Math.PI / .86, reduced,
+      });
+      eyeLamp.intensity = run.visible ? 38 : distracted ? 12 : 24;
+      harley.root.position.set(run.harley.x, 0, run.harley.z);
+      harley.root.rotation.y = run.harley.yaw;
+      harley.pose({
+        mode: run.rescued && distance(run.harley, run.player) > 1.55 ? "follow" : "idle",
+        time: run.time, stride: run.escort * Math.PI / .68, reduced,
+      });
+      const objective = nextObjective(run).kind;
+      for (const { root, beacon, task, evidence, intercom } of items) {
+        const collected = run.used.has(task.id);
+        root.visible = (!collected || task.kind === "K") && (task.kind !== "H" || unlocked) && (task.kind !== "F" || run.contract === "blackout");
+        beacon.visible = !collected;
+        beacon.material.opacity = objective === task.kind ? (reduced ? .82 : .66 + Math.sin(run.time * 2.1 + task.id) * .17) : .21;
+        evidence?.draw(run.time, reduced, collected);
+        intercom?.draw(run);
       }
       cloud.visible = !!run.puff && run.time < run.puffUntil;
       if (cloud.visible && run.puff) {
         cloud.position.set(run.puff.x, 0, run.puff.z);
-        cloud.scale.setScalar(reduced ? 1 : Math.min(1.2, .45 + pulse * 2.7));
-        cloud.rotation.y = reduced ? 0 : pulse * .38;
+        const age = 3.5 - (run.puffUntil - run.time);
+        cloud.scale.setScalar(reduced ? 1 : Math.min(1.2, .45 + age * 2.7));
+        cloud.rotation.y = reduced ? 0 : age * .38;
+      }
+      fog.visible = !!run.smoke && run.time < run.smokeUntil;
+      if (fog.visible && run.smoke) {
+        const remaining = run.smokeUntil - run.time;
+        const age = (run.contract === "story" ? 7 : 5.8) - remaining;
+        fog.position.set(run.smoke.x, 0, run.smoke.z);
+        fog.scale.setScalar(reduced ? 1 : Math.min(1.28, .32 + age * 1.7));
+        fog.rotation.y = reduced ? 0 : age * .16;
+        fogFrame.opacity = .29 * Math.min(1, remaining * .6);
       }
       dust.position.y = reduced ? 0 : Math.sin(run.time * .34) * .22;
       renderer.render(scene, camera);
-      viewModel.draw({ time: run.time, motion: run.motion, sprint: run.sprint, sincePop: pulse, reduced });
+      viewModel.draw({
+        time: run.time, motion: run.motion, sprint: run.sprint, sinceFire: pulse,
+        sinceSwap: run.time - run.equippedAt, kit: run.kit, lastGadget: run.lastGadget, reduced,
+      });
     },
     dispose() {
       viewModel.dispose();
+      shop.dispose();
       instances.forEach(value => value.dispose());
       geometries.forEach(value => value.dispose()); materials.forEach(value => value.dispose()); textures.forEach(value => value.dispose());
       scene.clear();

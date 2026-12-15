@@ -1,33 +1,108 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blocked, CELL, distance, gadget, gateOpen, heading, interact, lineClear, makeRun, nextObjective, patrolSense, PLAN, route, step, TASKS } from "../src/envi9/game/lockdown/model.ts";
+import { blocked, CELL, chargesLeft, distance, equipNext, falseCall, gadget, gadgetReady, gateOpen, heading,
+  interact, lineClear, makeRun, nextObjective, patrolSense, PLAN, restartRun, route, step, targetAt, TASKS } from "../src/envi9/game/lockdown/model.ts";
 
 const idle = { forward: 0, strafe: 0, sprint: false };
 const task = kind => TASKS.find(item => item.kind === kind);
+const settle = (run, seconds) => {
+  for (let i = 0; i < seconds * 60 && run.phase === "playing"; i++) step(run, idle, 1 / 60);
+};
+const useNear = (run, kind) => {
+  run.player = { ...task(kind) };
+  assert.equal(targetAt(run)?.kind, kind);
+  interact(run);
+};
+
+test("Story can be won with ordinary movement and the intercom alone", () => {
+  const run = makeRun();
+  function walkThrough(tiles) {
+    for (const [x, z] of tiles) {
+      const destination = { x: x * CELL, z: z * CELL };
+      for (let frame = 0; frame < 900 && distance(run.player, destination) > .07; frame++) {
+        assert.equal(run.phase, "playing");
+        run.yaw = heading(run.player, destination);
+        step(run, { ...idle, forward: Math.min(1, distance(run.player, destination) * 60 / 2.85) }, 1 / 60);
+      }
+      assert.ok(distance(run.player, destination) <= .07, `Reached tile ${x}, ${z}`);
+    }
+  }
+  function use(kind) {
+    run.yaw = heading(run.player, task(kind));
+    assert.equal(targetAt(run)?.kind, kind);
+    interact(run);
+  }
+  walkThrough([[7, 9], [11, 9], [11, 4], [11.5, 4]]);
+  use("K");
+  walkThrough([[9, 4]]);
+  use("L");
+  walkThrough([[7, 4], [7, 1.5]]);
+  use("H");
+  walkThrough([[7, 13], [1, 13]]);
+  settle(run, 1.3);
+  use("X");
+  assert.equal(run.phase, "won");
+  assert.equal(run.charges, 4);
+  assert.equal(run.fogCharges, 3);
+});
+
 test("the map contains one route to each objective, with the cell locked first", () => {
   assert.equal(new Set(PLAN.map(row => row.length)).size, 1);
   const run = makeRun();
-  for (const kind of ["F", "K", "X", "c"]) assert.ok(route(run.player, task(kind), false).length);
+  for (const kind of ["F", "K", "L", "X", "c"]) assert.ok(route(run.player, task(kind), false).length);
   assert.deepEqual(route(run.player, task("H"), false), []);
   assert.ok(route(run.player, task("H"), true).length);
 });
 
-test("a full clear starts with the keycard and requires Harley at the getaway", () => {
+test("Story needs the visible cell key and a false call before Harley can be rescued", () => {
   const run = makeRun();
   assert.equal(nextObjective(run).kind, "K");
-  run.player = { ...task("X") }; interact(run); assert.equal(run.phase, "playing");
-  run.player = { ...task("F") }; interact(run); assert.equal(run.power, false);
-  assert.match(run.message, /Find the keycard/);
-  run.player = { ...task("K") }; interact(run); assert.equal(run.key, true);
-  assert.equal(nextObjective(run).kind, "F");
+  useNear(run, "X"); assert.equal(run.phase, "playing");
+  useNear(run, "L"); assert.equal(run.tricked, false);
+  assert.match(run.message, /Find the Cell 09 key/);
+  useNear(run, "K"); assert.equal(run.key, true);
+  assert.equal(nextObjective(run).kind, "L");
   assert.equal(gateOpen(run), false);
-  run.player = { ...task("F") }; interact(run); assert.equal(gateOpen(run), true);
+  useNear(run, "L"); assert.equal(gateOpen(run), true);
+  assert.equal(run.lure, falseCall);
   assert.equal(nextObjective(run).kind, "H");
-  run.player = { ...task("H") }; interact(run); assert.equal(run.rescued, true);
+  useNear(run, "H"); assert.equal(run.rescued, true);
   assert.equal(nextObjective(run).kind, "X");
-  run.player = { ...task("X") }; interact(run); assert.equal(run.phase, "playing");
+  useNear(run, "X"); assert.equal(run.phase, "playing");
   run.harley.x = run.player.x - 1; run.harley.z = run.player.z;
   interact(run); assert.equal(run.phase, "won");
+});
+
+test("Blackout keeps the relay requirement and restarts without checkpoints", () => {
+  const run = makeRun("blackout");
+  useNear(run, "F");
+  assert.equal(run.power, false);
+  useNear(run, "K");
+  assert.equal(nextObjective(run).kind, "F");
+  useNear(run, "L");
+  assert.equal(run.tricked, false);
+  useNear(run, "F");
+  assert.equal(nextObjective(run).kind, "L");
+  useNear(run, "L");
+  assert.equal(gateOpen(run), true);
+  assert.equal(run.untilLured - run.time, 13);
+  run.phase = "caught";
+  const retry = restartRun(run, false);
+  assert.equal(retry.key, false);
+  assert.equal(retry.assisted, false);
+});
+
+test("the intercom draws Batman west and a decoy cannot cancel the call", () => {
+  const run = makeRun();
+  useNear(run, "K");
+  assert.ok(gadget(run));
+  useNear(run, "L");
+  const start = distance(run.bat, falseCall);
+  settle(run, 2);
+  assert.ok(distance(run.bat, falseCall) < start);
+  assert.ok(gadget(run));
+  assert.equal(run.lure, falseCall);
+  assert.ok(run.untilLured > 20);
 });
 
 test("first person movement respects walls and the decoy never passes through a wall", () => {
@@ -37,8 +112,8 @@ test("first person movement respects walls and the decoy never passes through a 
   gadget(run);
   assert.ok(!blocked(run.puff.x, run.puff.z, false));
   assert.ok(lineClear(run.player, run.puff, false));
-  assert.equal(run.charges, 2);
-  gadget(run); assert.equal(run.charges, 2);
+  assert.equal(run.charges, 3);
+  gadget(run); assert.equal(run.charges, 3);
   for (let i = 0; i < 60; i++) step(run, { ...idle, forward: 1 }, 1 / 60);
   assert.ok(run.player.z > CELL / 2);
 });
@@ -52,12 +127,49 @@ test("Batman can catch Joker, and paused simulation does not advance", () => {
 
 test("Harley follows through walkable rooms after rescue", () => {
   const run = makeRun();
-  run.power = true; run.key = true;
+  run.tricked = true; run.key = true;
   run.player = { ...task("H") }; interact(run);
   run.player = { x: 7 * CELL, z: 4 * CELL };
   run.yaw = heading(run.player, task("F"));
   for (let i = 0; i < 180 && run.phase === "playing"; i++) step(run, idle, 1 / 60);
   assert.ok(distance(run.harley, run.player) < 3);
+});
+
+test("fog is separately stocked, breaks sight, and expires without recharging", () => {
+  const run = makeRun();
+  run.bat = { ...run.bat, x: run.player.x, z: run.player.z - 3, yaw: Math.PI, replansAt: 20 };
+  run.alert = .82;
+  equipNext(run);
+  assert.equal(run.kit, "fog");
+  assert.equal(gadgetReady(run), false);
+  settle(run, .3);
+  assert.ok(gadget(run));
+  assert.equal(chargesLeft(run), 2);
+  assert.equal(run.charges, 4);
+  settle(run, .5);
+  assert.equal(run.visible, false);
+  assert.ok(run.alert < .25);
+  assert.ok(run.smokeUntil > run.time);
+  run.bat.x = 11 * CELL;
+  settle(run, 7);
+  assert.ok(run.smokeUntil < run.time);
+  assert.equal(chargesLeft(run), 2);
+});
+
+test("Story retry keeps only the key and restores a safe route through Records", () => {
+  const run = makeRun();
+  useNear(run, "K");
+  useNear(run, "L");
+  run.phase = "caught";
+  const retry = restartRun(run, false);
+  assert.equal(retry.key, true);
+  assert.equal(retry.assisted, true);
+  assert.equal(retry.tricked, false);
+  assert.equal(retry.rescued, false);
+  assert.equal(retry.used.has(task("K").id), true);
+  assert.ok(distance(retry.player, retry.bat) > 15);
+  assert.equal(nextObjective(retry).kind, "L");
+  assert.equal(restartRun(run, true).key, false);
 });
 
 test("sprint speeds up existing joystick input and can be turned off again", () => {

@@ -1,6 +1,6 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { Contract } from "./model";
+import { CONTRACTS, type Contract } from "./model";
 import "@fontsource/bangers/latin-400.css";
 import "@fontsource/barlow/latin-600.css";
 import "@fontsource/barlow-condensed/latin-800.css";
@@ -21,12 +21,17 @@ function Briefing({ onPlay }: { onPlay: (contract: Contract) => void }) {
         <p className="ld-eyebrow">Joker’s Last Laugh</p>
         <h1 id="ld-title">Lockdown</h1>
         <p className="ld-lede">Batman has Harley in an Arkham holding cell. You’re Joker. Get her out.</p>
-        <ol className="ld-brief-tasks"><li>Find the keycard in Records</li><li>Unlock the power relay in Maintenance</li><li>Free Harley and reach the garage</li></ol>
+        <ol className="ld-brief-tasks">
+          <li>Find the Cell 09 key in Records</li>
+          {contract === "blackout" && <li>Restore the power relay in Maintenance</li>}
+          <li>Use the intercom to lure Batman away</li>
+          <li>Free Harley and reach the garage</li>
+        </ol>
         <div className="ld-difficulty" role="group" aria-label="Difficulty">
           <button type="button" aria-pressed={contract === "story"} onClick={() => setContract("story")}>Story</button>
           <button type="button" aria-pressed={contract === "blackout"} onClick={() => setContract("blackout")}>Blackout</button>
         </div>
-        <p className="ld-contract">{contract === "story" ? "2:45 · Three decoys" : "2:10 · Darker rooms, faster patrol, two decoys"}</p>
+        <p className="ld-contract">{Math.floor(CONTRACTS[contract].limit / 60)}:{String(CONTRACTS[contract].limit % 60).padStart(2, "0")} · {contract === "story" ? "Checkpoint after finding the key" : "Darker rooms and a faster patrol"}</p>
         <button className="ld-primary" type="button" onClick={() => onPlay(contract)}>Play game <span aria-hidden="true">↗</span></button>
         <p className="ld-controls-hint"><span>Desktop · WASD + mouse</span><span>Mobile · left stick + drag to look</span></p>
       </div>
@@ -36,6 +41,11 @@ function Briefing({ onPlay }: { onPlay: (contract: Contract) => void }) {
 
 function LockdownPage() {
   const [game, setGame] = useState<{ contract: Contract; audio: AudioContext | null } | null>(null);
+  useEffect(() => {
+    const audio = game?.audio;
+    return () => { if (audio) void audio.close().catch(() => undefined); };
+  }, [game]);
+
   function play(contract: Contract) {
     // iOS and Android can require an active gesture. Unlock audio before the 3D import.
     let audio: AudioContext | null = null;
@@ -48,7 +58,6 @@ function LockdownPage() {
     setGame({ contract, audio });
   }
   function back() {
-    if (game?.audio) void game.audio.close().catch(() => undefined);
     setGame(null);
   }
   if (!game) return <Briefing onPlay={play}/>;
@@ -57,4 +66,6 @@ function LockdownPage() {
   </Suspense>;
 }
 
-createRoot(document.getElementById("root")!).render(<LockdownPage/>);
+const root = createRoot(document.getElementById("root")!);
+root.render(<LockdownPage/>);
+import.meta.hot?.dispose(() => root.unmount());

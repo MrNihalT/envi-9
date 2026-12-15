@@ -1,5 +1,5 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
-import { clamp, getScore, gadget, interact, makeRun, patrolSense, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
+import { chargesLeft, clamp, equipNext, getScore, gadget, gadgetReady, interact, makeRun, patrolSense, restartRun, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 import { createCapture } from "./capture";
 import { createSound } from "./sound";
@@ -8,11 +8,15 @@ export function view(run: Run, torch = true, capturing = false) {
   const sense = patrolSense(run);
   const target = targetAt(run);
   return {
-    phase: run.phase, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, capturing,
+    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, capturing,
     alarm: Math.round(run.alert * 100), seen: run.visible, power: run.power, key: run.key,
-    rescued: run.rescued, cards: run.cards, charges: run.charges, torch,
+    rescued: run.rescued, cards: run.cards, charges: chargesLeft(run), torch, tricked: run.tricked,
+    kit: run.kit, popCharges: run.charges, fogCharges: run.fogCharges, assisted: run.assisted,
+    distraction: Math.max(0, Math.ceil(run.untilLured - run.time)),
+    distractionProgress: clamp((run.untilLured - run.time) / run.lureDuration, 0, 1),
+    concealment: Math.max(0, Math.ceil(run.smokeUntil - run.time)),
     threat: sense.strength, direction: sense.direction, running: run.sprint && run.motion > 1.5,
-    decoyReady: run.charges > 0 && run.time - run.gadgetTime >= 1.2,
+    gadgetReady: gadgetReady(run),
     prompt: target?.kind === "F" && !run.key ? "Inspect the locked relay" : target?.name ?? "",
     message: run.messageUntil > run.time ? run.message : "",
     score: getScore(run), player: { ...run.player }, yaw: run.yaw,
@@ -127,7 +131,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     }
     if (now - lastHud > 83) {
       const hud = view(run, torch, capturing);
-      if (hud.threat && run.time >= pulseAt) {
+      if (!hud.distraction && hud.threat && run.time >= pulseAt) {
         sound.heartbeat(hud.threat === 2);
         pulseAt = run.time + (hud.threat === 2 ? .72 : 1.23);
       }
@@ -168,15 +172,26 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     turn(x: number, y: number) { lookX = x; lookY = y; },
     use() {
       const before = run.used.size;
+      const lureBefore = run.untilLured;
       interact(run);
       if (run.used.size > before) tone(480, 860, .068, .22, "sine");
+      if (run.untilLured !== lureBefore) {
+        tone(580, 880, .08, .18, "sine");
+        tone(420, 300, .075, .3, "triangle", .20);
+      }
       if (run.phase === "won") { stop(); sound.silence(); tone(220, 500, .085, .6); redraw(0); }
       emit();
     },
     fire() {
-      const before = run.charges;
-      gadget(run);
-      if (run.charges < before) tone(350, 54, .14, .18);
+      if (gadget(run)) {
+        if (run.kit === "pop") tone(350, 54, .14, .18);
+        else tone(590, 52, .08, .42, "triangle");
+      }
+      emit();
+    },
+    swap() {
+      equipNext(run);
+      tone(135, 230, .053, .09, "sine");
       emit();
     },
     flashlight() { torch = !torch; redraw(0); emit(); },
@@ -187,8 +202,8 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       if (run.phase !== "paused") return;
       run.phase = "playing"; emit(); frame = requestAnimationFrame(loop);
     },
-    restart() {
-      stop(); run = makeRun(contract); nextStep = 0;
+    restart(fresh = false) {
+      stop(); run = restartRun(run, fresh); nextStep = 0;
       capturing = false;
       lastBoot = 0; pulseAt = 0;
       sound.silence();
@@ -200,7 +215,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", lost);
       sound.dispose();
-      bookingRoom?.dispose(); world.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      bookingRoom?.dispose(); world.dispose(); renderer.dispose();
     },
   };
 }

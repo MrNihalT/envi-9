@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Crosshair, Flashlight, Footprints, Hand, Map as MapIcon, Pause, Volume2, VolumeX } from "lucide-react";
-import { launch, view, type Hud } from "./engine";
-import { CELL, makeRun, nextObjective, PLAN, TASKS, type Contract } from "./model";
+import { ArrowLeftRight, CloudFog, Crosshair, Flashlight, Footprints, Hand, Map as MapIcon, Pause, Volume2, VolumeX } from "lucide-react";
+import { launch, view } from "./engine";
+import { KIT, makeRun, nextObjective, type Contract } from "./model";
+import FloorPlan from "./FloorPlan";
+import ObjectivePointer from "./ObjectivePointer";
 
 const clearInput = { forward: 0, strafe: 0, sprint: false };
 const KEYS = new Set(["w", "a", "s", "d", "shift", "arrowleft", "arrowright", "arrowup", "arrowdown"]);
@@ -9,41 +11,6 @@ const format = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.f
 const recordKey = (contract: Contract) => `envi9-lockdown-best-${contract}`;
 function readBest(contract: Contract) {
   try { return Number(localStorage.getItem(recordKey(contract))) || 0; } catch { return 0; }
-}
-
-function FloorPlan({ hud }: { hud: Hud }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const { player: { x: playerX, z: playerZ }, yaw, power, key, rescued } = hud;
-  const { kind: nextKind, room } = nextObjective({ power, key, rescued });
-  useEffect(() => {
-    const ctx = canvas.current?.getContext("2d");
-    if (!ctx) return;
-    const unit = 16;
-    ctx.clearRect(0, 0, 240, 240);
-    PLAN.forEach((line, z) => [...line].forEach((tile, x) => {
-      ctx.fillStyle = tile === "#" ? "#405050" : tile === "G" && !(power && key) ? "#733e62" : "#182a2d";
-      ctx.fillRect(x * unit, z * unit, unit - .75, unit - .75);
-    }));
-    ctx.font = "bold 11px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    for (const point of TASKS) {
-      if (point.kind === "c" || point.kind === "F" && power || point.kind === "K" && key || point.kind === "H" && rescued) continue;
-      const x = (point.x / CELL + .5) * unit, z = (point.z / CELL + .5) * unit;
-      if (nextKind === point.kind) { ctx.fillStyle = "#eccd8a"; ctx.fillRect(x - 7, z - 7, 14, 14); }
-      ctx.fillStyle = nextKind === point.kind ? "#152124" : "#afa493";
-      ctx.fillText(point.kind === "F" ? "P" : point.kind, x, z);
-    }
-    ctx.save();
-    ctx.translate((playerX / CELL + .5) * unit, (playerZ / CELL + .5) * unit);
-    ctx.rotate(-yaw);
-    ctx.fillStyle = "#c9f46b";
-    ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(5, 5); ctx.lineTo(-5, 5); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }, [playerX, playerZ, yaw, power, key, rescued, nextKind]);
-  return <aside className="ld-map" aria-label="Arkham floor plan">
-    <div>FLOOR PLAN <span>N ↑</span></div>
-    <canvas width={240} height={240} ref={canvas} aria-label="Floor plan showing your position and mission locations" />
-    <p><b>{room}</b> · P Power · K Keycard · H Harley · X Exit</p>
-  </aside>;
 }
 
 export default function Mission({ contract, audioContext, onBriefing }: { contract: Contract; audioContext: AudioContext | null; onBriefing: () => void }) {
@@ -68,7 +35,9 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
   const capturing = hud.capturing && !error;
   const booked = hud.phase === "caught" && !error;
   const danger = active && hud.seen;
-  const alert = active ? (danger ? 3 : hud.threat) : 0;
+  const alert = active && !hud.distraction ? (danger ? 3 : hud.threat) : 0;
+  const checkpoint = contract === "story" && hud.key && (booked || hud.phase === "timeout");
+  const tool = KIT[hud.kit];
   useEffect(() => {
     const element = canvas.current!;
     let engine: ReturnType<typeof launch> | undefined;
@@ -109,12 +78,12 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
     }
   }, [active, capturing]);
   useEffect(() => {
-    if (!won || written.current) return;
+    if (!won || hud.assisted || written.current) return;
     written.current = true;
     const score = Math.max(readBest(contract), hud.score.total);
     try { localStorage.setItem(recordKey(contract), String(score)); } catch { /* Session score still works. */ }
     setBest(score);
-  }, [won, hud.score.total, contract]);
+  }, [won, hud.assisted, hud.score.total, contract]);
 
   function applyControls() {
     const keys = controls.current;
@@ -139,6 +108,7 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
     if (event.repeat) return;
     if (key === "e") game.current?.use();
     if (key === "q") game.current?.fire();
+    if (key === "r") game.current?.swap();
     if (key === "f") game.current?.flashlight();
     if (key === "m") setOpenMap(value => !value);
   }
@@ -182,20 +152,20 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
     setAudio(enabled);
     try { localStorage.setItem("envi9-lockdown-muted", enabled ? "0" : "1"); } catch { /* Sound still works this session. */ }
   }
-  function restart() {
+  function restart(fresh = false) {
     written.current = false;
     setOpenMap(false);
     quick.current = false;
     setSprinting(false);
-    game.current?.restart();
+    game.current?.restart(fresh);
   }
   const next = nextObjective(hud);
   const threatLocation = hud.direction ?? (alert === 2 ? "very close" : "nearby");
-  const threatAdvice = alert === 2 ? "Find cover" : sprinting || hud.running ? "Stop sprinting" : "Walk quietly";
+  const threatAdvice = alert === 2 ? "Get behind cover" : sprinting || hud.running ? "Stop sprinting" : "Walk quietly";
 
   return (
     <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-booked={booked || undefined} onKeyDown={keyDown} onKeyUp={keyUp}>
-      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, arrow keys look, E interacts, Q shoots a decoy, F toggles the flashlight, M opens the map.">
+      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, M opens the map.">
         <canvas className="ld-canvas" ref={canvas}
           onPointerDown={event => {
             if (!active || event.button !== 0) return;
@@ -222,8 +192,10 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
         <header className="ld-hud-top">
           <div className="ld-timer"><span>{contract === "story" ? "STORY" : "BLACKOUT"}</span><strong>{format(hud.time)}</strong></div>
           <div className="ld-suspicion" data-alert={hud.seen || undefined}>
-            <span>{hud.seen ? "BATMAN SEES YOU" : hud.alarm ? "LOSING SIGHT" : "SUSPICION"}</span>
-            <div role="meter" aria-label="Batman’s suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.alarm}><i style={{ transform: `scaleX(${hud.alarm / 100})` }} /></div>
+            <span>{hud.distraction ? `DISTRACTED · ${hud.distraction}S` : hud.seen ? "BATMAN SEES YOU" : hud.alarm ? "LOSING SIGHT" : "SUSPICION"}</span>
+            <div role="meter" aria-label="Batman’s suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.alarm}>
+              <i style={{ transform: `scaleX(${hud.distraction ? hud.distractionProgress : hud.alarm / 100})` }} data-safe={!!hud.distraction || undefined} />
+            </div>
           </div>
           <div className="ld-tools">
             <button type="button" onClick={() => setOpenMap(value => !value)} aria-pressed={openMap} aria-label="Floor plan"><MapIcon aria-hidden="true" size={18}/><span>Map</span></button>
@@ -234,21 +206,26 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
           </div>
         </header>
         <ol className="ld-objectives" aria-label="Objectives">
-          <li data-done={hud.key || undefined}>{hud.key ? "✓" : "◇"} Keycard</li>
-          <li data-done={hud.power || undefined}>{hud.power ? "✓" : "◇"} Power</li>
+          <li data-done={hud.key || undefined}>{hud.key ? "✓" : "◇"} Key</li>
+          {contract === "blackout" && <li data-done={hud.power || undefined}>{hud.power ? "✓" : "◇"} Power</li>}
+          <li data-done={hud.tricked || undefined}>{hud.tricked ? "✓" : "◇"} Lure</li>
           <li data-done={hud.rescued || undefined}>{hud.rescued ? "✓" : "◇"} Harley</li>
           <li>◇ Garage</li>
         </ol>
-        <p className="ld-next"><span>{next.room}</span>{next.task}</p>
+        <div className="ld-next">
+          {contract === "story" && <ObjectivePointer hud={hud} kind={next.kind} />}
+          <p role="status"><span>{next.room}</span>{next.task}</p>
+        </div>
         {alert > 0 && <p className="ld-threat-caption" role="status">
           {danger ? "Spotted · Get behind cover" : `Batman ${threatLocation} · ${threatAdvice}`}
         </p>}
+        {hud.concealment > 0 && !danger && <p className="ld-gear-status">Fog deployed</p>}
         {openMap && <FloorPlan hud={hud} />}
         {!openMap && <div className="ld-crosshair" aria-hidden="true" data-ready={!!hud.prompt || undefined} />}
         <div className="ld-feedback">
           {hud.prompt && <p className="ld-target"><kbd>E</kbd>{hud.prompt}</p>}
           {danger ? <p className="ld-message ld-warning" role="status">
-            <b>Get behind cover</b><span>{hud.decoyReady ? "Turn a corner or fire a decoy." : "Turn a corner to break Batman’s line of sight."}</span>
+            <b>Get behind cover</b><span>{hud.gadgetReady ? (hud.kit === "fog" ? "Use fog or turn a corner." : "Send a decoy down another hall.") : "Turn a corner to break Batman’s line of sight."}</span>
           </p> : hud.message && <p className="ld-message" role="status">{hud.message}</p>}
         </div>
         <footer className="ld-input">
@@ -275,6 +252,10 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
             <span>WASD move · Shift sprint · Drag or use arrows to look</span>
           </div>
           <div className="ld-actions" aria-label="Game actions">
+            <button className="ld-swap" type="button" onClick={() => game.current?.swap()} aria-label={hud.kit === "pop" ? "Equip pocket fog" : "Equip flag gun"}>
+              <ArrowLeftRight aria-hidden="true" size={17} />
+              <span><b>{tool.name}</b><small>{hud.popCharges} decoys · {hud.fogCharges} fog</small></span><kbd>R</kbd>
+            </button>
             <button className="ld-run ld-secondary-action" type="button" aria-label="Toggle sprint" aria-pressed={sprinting}
               onPointerDown={event => {
                 if (event.button !== 0) return;
@@ -290,8 +271,10 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
             <button className="ld-light ld-secondary-action" type="button" onClick={() => game.current?.flashlight()} aria-pressed={hud.torch} aria-label="Flashlight">
               <Flashlight aria-hidden="true" size={17}/><span>Light</span><kbd>F</kbd>
             </button>
-            <button className="ld-pop" type="button" onClick={() => game.current?.fire()} disabled={!hud.decoyReady} aria-label={`Fire decoy, ${hud.charges} remaining`}>
-              <Crosshair aria-hidden="true" size={23}/><span>{!hud.decoyReady && hud.charges > 0 ? "Resetting" : "Decoy"}</span><small>{hud.charges}</small><kbd>Q</kbd>
+            <button className="ld-pop" type="button" onClick={() => game.current?.fire()} disabled={!hud.gadgetReady} data-kit={hud.kit}
+              aria-label={`Use ${tool.name}, ${hud.charges} remaining`}>
+              {hud.kit === "fog" ? <CloudFog aria-hidden="true" size={23} /> : <Crosshair aria-hidden="true" size={23} />}
+              <span>{!hud.gadgetReady && hud.charges > 0 ? "Resetting" : tool.action}</span><small>{hud.charges}</small><kbd>Q</kbd>
             </button>
             <button className="ld-use" type="button" onClick={() => game.current?.use()} disabled={!hud.prompt}>
               <Hand aria-hidden="true" size={21}/><span>Interact</span><kbd>E</kbd>
@@ -312,19 +295,26 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
         <section className="ld-panel" aria-labelledby="ld-result">
           <p className="ld-eyebrow">{contract === "story" ? "Arkham / Story" : "Arkham / Blackout"}</p>
           <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
-          <p>{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}.` : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Turn a corner to break his line of sight, or fire a decoy to lead him away.`}</p>
-          {won && <dl className="ld-score"><div><dt>Score</dt><dd>{hud.score.total}</dd></div><div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div><div><dt>Local best</dt><dd>{best}</dd></div></dl>}
+          <p>{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}${hud.assisted ? " from the key checkpoint" : ""}.` : checkpoint ? "The key is secured. Retry from Records and send Batman west using the intercom." : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Use a decoy to move him or fog to break his line of sight.`}</p>
+          {won && <dl className="ld-score">
+            <div><dt>{hud.assisted ? "Checkpoint score" : "Score"}</dt><dd>{hud.score.total}</dd></div>
+            <div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div>
+            {!hud.assisted && <div><dt>Local best</dt><dd>{best}</dd></div>}
+          </dl>}
           {hud.phase === "paused" && !error && <ul className="ld-pause-help">
             <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Tap Sprint to toggle running.</li>
             <li className="ld-key-copy">WASD moves. Drag the scene or use the arrow keys to look.</li>
-            <li>Interact when the prompt appears. Decoys draw Batman away.</li>
-            <li>Use Map for directions. When you hear boots or see the edge warning, break line of sight around a corner.</li>
+            <li>Find the key, then use the intercom outside Records to lure Batman away from Harley’s cell.</li>
+            <li className="ld-touch-copy">Tap the gadget name to switch between the flag gun and pocket fog.</li>
+            <li className="ld-key-copy">Q uses your gadget. R switches between the flag gun and pocket fog.</li>
+            <li>Use Map for directions. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>
           </ul>}
           <button type="button" className="ld-primary" ref={primaryAction} onClick={error ? onBriefing : hud.phase === "paused" ? () => game.current?.resume() : () => restart()}>
-            {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? "Play again" : "Retry rescue"}
+            {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? "Play again" : checkpoint ? "Retry from Records" : "Retry rescue"}
           </button>
           <div className="ld-panel-options">
             {!error && <button type="button" onClick={onBriefing}>Briefing</button>}
+            {checkpoint && <button type="button" onClick={() => restart(true)}>Restart from the beginning</button>}
             {!error && <button type="button" aria-pressed={audio} onClick={toggleSound}>{audio ? "Sound on" : "Sound off"}</button>}
             <a href="/#hall">Exit to ENVI</a>
           </div>
