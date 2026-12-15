@@ -15,7 +15,7 @@ The old ENVI 8 README and countdown gave different dates. Only organizer-confirm
 - Use high-contrast black-on-paper and white-on-red type. Keep typography readable; glow is reserved for the intro and occasional hero detail.
 - `public/envi9/logoMain.jpeg` and `public/envi9/Logo.png` are existing ENVI 9 assets. Do not overwrite or move them without a reason. Check legibility and permission before deploying character imagery. Use semantic alt text for meaningful imagery.
 - Keep the small, contained Lego duel in the bottom-left corner with pause/resume as a decorative animation. No characters cross the page; reduced motion leaves them still. The standalone theme showcase stays unmounted; no navbar.
-- Keep the game entry in the Archive room. The worn Joker card and its keyboard-accessible link open the standalone Lockdown briefing at `/play.html`. The first-person mission loads after Play, and best scores stay in the visitor's browser.
+- Keep the game entry in the Archive room. The worn Joker card and its keyboard-accessible link open the standalone Lockdown briefing at `/play.html`. The first-person mission loads after Play, and best scores stay in the visitor's browser. The earlier arcade shooter is kept on its own unlinked `/mad-shot` route (`src/envi9/game/MadShotPage.tsx`, `MadShotGame.tsx`, `mad-shot.css`, with `engine.ts`/`world.ts`/`config.ts`); it has no navigation entry and loads lazily.
 - The homepage now uses six illustrated interactive story chapters inspired by the supplied graphic-novel reference: title entrance, walking Joker, magic hand, character cards, toy flag revolver, and final flip. An original generated shadow-waltz soundtrack, synthesized footsteps and cues, and optional browser speech are opt-in via a visible sound control. The skippable intro uses an original Joker signal graphic. Third-party character art sources and rights status are in `docs/envi9-image-sources.md`.
 - Treat the Joker and Harley Quinn theme as an art direction for typography, color, graphic shapes, and storytelling. Keep event information, payment instructions, and controls clear.
 
@@ -126,4 +126,4 @@ The local build is ready for organizer review. Confirm the programme and payment
 
 ## Routing
 
-Vite builds the festival from `index.html` and the standalone game briefing from `play.html`. The deployment fallback serves the festival page for unmatched paths.
+Vite builds the festival from `index.html` and the standalone game briefing from `play.html`. The deployment fallback serves the festival page for unmatched paths; `src/App.tsx` renders the Mad Shot game when that page is opened at `/mad-shot`.

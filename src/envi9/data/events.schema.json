@@ -70,15 +70,15 @@
         "maxParticipants": { "type": "string" },
         "prizePool": { "type": "string" },
         "registrationDeadline": { "type": "string" },
-        "registrationUrl": { "type": "string", "description": "Only set once registrations are open. Registration actions stay hidden while preview is true." },
+        "registrationUrl": { "type": "string", "description": "Only set once registrations are open. The Register link shows even while preview is true; payment stays hidden for preview events." },
         "organizer": { "type": "string" },
         "contact": { "type": "string" },
         "coordinators": {
-          "description": "Event coordinators shown in the event dialog and the /comic case file, each with a phone number to call.",
+          "description": "Event coordinators shown in the event dialog and the /comic case file, each with a phone number to call and an optional WhatsApp link.",
           "type": "array",
           "items": {
             "type": "object", "required": ["name", "phone"], "additionalProperties": false,
-            "properties": { "name": { "type": "string", "minLength": 1 }, "phone": { "type": "string", "minLength": 1 } }
+            "properties": { "name": { "type": "string", "minLength": 1 }, "phone": { "type": "string", "minLength": 1 }, "whatsapp": { "type": "string", "format": "uri", "description": "WhatsApp click-to-chat link (https://wa.me/<number>?text=...) shown beside the phone number." } }
           }
         },
         "payment": {

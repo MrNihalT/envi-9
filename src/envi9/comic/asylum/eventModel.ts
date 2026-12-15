@@ -44,7 +44,8 @@ export const categoryLine: Record<Envi9Event["category"], string> = {
 
 function statusOf(event: Envi9Event): Status {
   if (event.completed) return "completed";
-  if (event.registrationUrl && !event.preview) return "open";
+  // An organizer-supplied form link is confirmed, so it opens registration even while other details are pending.
+  if (event.registrationUrl) return "open";
   if (event.preview) return "pending";
   return "closed";
 }

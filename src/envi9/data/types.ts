@@ -29,8 +29,8 @@ export interface Envi9Event {
   registrationUrl?: string;
   organizer?: string;
   contact?: string;
-  /** Event coordinators with a phone number each (shown in the event dialog and the /comic case file). */
-  coordinators?: { name: string; phone: string }[];
+  /** Event coordinators with a phone number each (shown in the event dialog and the /comic case file); `whatsapp` is a wa.me chat link. */
+  coordinators?: { name: string; phone: string; whatsapp?: string }[];
   payment?: {
     qrSrc: string;
     upiId: string;

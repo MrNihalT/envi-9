@@ -620,6 +620,11 @@
 .evd-register { gap:.6rem; padding:.1rem 0; border:0; background:none; color:#becbbd; }
 .evd-register svg { color:#b9cbb5; }
 .evd-register p { margin:0; font-size:.85rem; line-height:1.4; }
+.evd-register-link { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; padding:.55rem 1.1rem; border-radius:999px; background:#d3e4a4; color:#101a13; font:700 .82rem/1.1 "Barlow",sans-serif; letter-spacing:.05em; text-transform:uppercase; text-decoration:none; transition:background-color .15s, transform .15s; }
+.evd-register-link:hover { background:#edf5cd; }
+.evd-register-link:active { transform:scale(.97); }
+.evd-register-link:focus-visible { outline:3px solid #f6f2e6; outline-offset:3px; }
+.evd-register-link svg { color:currentColor; }
 .evd-sections { grid-template-columns:1fr; gap:1.2rem; }
 .evd-box { padding:1.15rem 0 0; border:0; border-top:1px solid #d8e1d230; border-radius:0; background:none; }
 .evd-box h3,.evd-facts-wrap h3 { margin:0 0 .75rem; color:#f6f2e6; font:700 1.05rem/1.25 "Barlow",Arial,sans-serif; }
@@ -668,6 +673,7 @@
 .evd-coordinators a:hover { text-decoration-color:currentColor; }
 .evd-coordinators a:focus-visible { outline:3px solid currentColor; outline-offset:2px; border-radius:3px; }
 .evd-coordinators svg { color:#caddac; flex:none; }
+.evd-coord-actions { display:inline-flex; flex-wrap:wrap; align-items:center; gap:0 1rem; }
 @media (max-width:640px) { .evd-coordinators ul { grid-template-columns:1fr; } }
 .hall-game-link {
   display: flex;
