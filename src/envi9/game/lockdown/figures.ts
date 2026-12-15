@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Vec, Workshop } from "./meshWorkshop";
+import { makeBookingFace } from "./bookingFace";
 
 type Role = "batman" | "joker" | "harley";
 type FigurePose = "idle" | "walk" | "search" | "pursue" | "follow" | "surrender";
@@ -170,7 +171,7 @@ function makeFace(shop: Workshop, node: T.Group, role: Role, paint: ReturnType<t
   face.build();
 }
 
-export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, grain: T.Texture) {
+export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, grain: T.Texture, bookingArt?: T.Texture) {
   const root = shop.joint(parent);
   const hips = shop.joint(root);
   const body = shop.joint(hips);
@@ -228,7 +229,9 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, gra
     }
   }
   chest.build();
-  makeFace(shop, head, role, paint);
+  const originalFace = shop.joint(head);
+  makeFace(shop, originalFace, role, paint);
+  const bookingFace = bookingArt && role === "joker" ? makeBookingFace(shop, head, bookingArt) : null;
 
   const limbs = [-1, 1].map(side => {
     const upper = shop.joint(body, [side * shoulder, 1.469, -.006]);
@@ -287,6 +290,10 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, gra
 
   // Feet use distance from the simulation, so slower strides and the boot sounds stay in step.
   function pose({ mode, time, stride = 0, intensity = 1, reduced }: Pose) {
+    if (bookingFace) {
+      bookingFace.visible = !!bookingArt?.image;
+      originalFace.visible = !bookingFace.visible;
+    }
     const walking = mode === "walk" || mode === "pursue" || mode === "follow";
     const search = mode === "search";
     const caught = mode === "surrender";

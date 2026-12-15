@@ -80,14 +80,14 @@ function intakeFloor(shop: Workshop, scene: T.Scene) {
 }
 
 /** Construct the intake set on the first capture and share it with every retry. */
-export function createCapture(renderer: T.WebGLRenderer) {
+export function createCapture(renderer: T.WebGLRenderer, bookingArt: T.Texture) {
   const shop = workshop();
   const scene = new T.Scene();
   scene.background = new T.Color(0x141d23);
   scene.fog = new T.Fog(0x141d23, 7.0, 15.5);
   const camera = new T.PerspectiveCamera(37, 1, .06, 24);
   const fabric = shop.finishTexture("cloth");
-  const joker = createFigure(shop, scene, "joker", fabric);
+  const joker = createFigure(shop, scene, "joker", fabric, bookingArt);
   const bat = createFigure(shop, scene, "batman", fabric);
   bookingBoard(shop, scene);
   const floor = intakeFloor(shop, scene);

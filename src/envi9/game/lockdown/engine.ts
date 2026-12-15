@@ -2,6 +2,7 @@ import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
 import { chargesLeft, clamp, equipNext, getScore, gadget, gadgetReady, interact, makeRun, patrolSense, restartRun, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 import { createCapture } from "./capture";
+import { loadBookingFace } from "./bookingFace";
 import { createSound } from "./sound";
 
 export function view(run: Run, torch = true, capturing = false) {
@@ -33,6 +34,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.32;
   const world = createWorld(renderer);
+  const bookingArt = loadBookingFace();
   let bookingRoom: ReturnType<typeof createCapture> | null = null;
   let captureStart = 0, captureProgress = 0, captureFrame = -1, capturing = false;
   let run = makeRun(contract), input = idle, torch = true;
@@ -84,7 +86,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     stop();
     sound.silence();
     if (run.phase === "caught") {
-      try { bookingRoom ??= createCapture(renderer); }
+      try { bookingRoom ??= createCapture(renderer, bookingArt); }
       catch { emit(); return; }
       captureStart = now;
       captureFrame = now;
@@ -215,7 +217,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", lost);
       sound.dispose();
-      bookingRoom?.dispose(); world.dispose(); renderer.dispose();
+      bookingRoom?.dispose(); bookingArt.dispose(); world.dispose(); renderer.dispose();
     },
   };
 }
