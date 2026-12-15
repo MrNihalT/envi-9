@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
-import { ArrowLeft, CalendarDays, Clock, ExternalLink, IndianRupee, MapPin, Maximize2, Phone, Ticket, Trophy, Users, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock, ExternalLink, IndianRupee, MapPin, Maximize2, MessageCircle, Phone, Ticket, Trophy, Users, X } from "lucide-react";
 import type { Envi9Event } from "../data/types";
 import { categorySuits, dialogArt, displayPoster, displayPosterSize, fileNumber, known, posterDetailsConfirmed, posterOriginal, type EventDetails } from "../data/eventMeta";
 import { hallPosters, type HallPoster } from "../data/hallPosters";
@@ -155,7 +155,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
 
             <div className={`evd-body${poster || fullPosters ? "" : " evd-body-full"}${event.preview ? " evd-body-preview" : ""}`}>
               <div className="evd-main">
-                <p id={descriptionId} className="evd-lead">{event.preview ? "Event details and registration will be announced by the organizers." : event.description}</p>
+                <p id={descriptionId} className="evd-lead">{event.preview ? (details.registrationUrl ? "Registration is open. Event details will be announced by the organizers." : "Event details and registration will be announced by the organizers.") : event.description}</p>
 
                 {quick.length > 0 && <dl className="evd-quick">{quick.map(({ icon: Icon, label, value }) => <div key={label}>
                   <dt><Icon aria-hidden="true" size={14} /> {label}</dt>
@@ -173,9 +173,13 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                       {copyStatus === "copied" ? "UPI ID copied" : copyStatus === "error" ? "Copy unavailable; select the UPI ID above." : ""}
                     </motion.p>
                   </div>
-                </section> : !event.preview && <section className="evd-register" aria-label="Registration">
+                </section> : (!event.preview || details.registrationUrl) && <section className="evd-register" aria-label="Registration">
                   <Ticket aria-hidden="true" size={18} />
-                  <p>Registration and payment instructions will be posted when confirmed.</p>
+                  {details.registrationUrl
+                    ? <a className="evd-register-link" href={details.registrationUrl} target="_blank" rel="noopener noreferrer">
+                      Register for {event.title} <ExternalLink aria-hidden="true" size={16} /><span className="sr-only"> (opens the registration form in a new tab)</span>
+                    </a>
+                    : <p>Registration and payment instructions will be posted when confirmed.</p>}
                 </section>}
 
                 {!event.preview && (rules.length > 0 || Boolean(details.objectives?.length)) && <div className="evd-sections">
@@ -198,7 +202,10 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                   <h3 id={`${titleId}-coordinators`}>Event coordinators</h3>
                   <ul>{coordinators.map(person => <li key={person.name}>
                     <span>{person.name}</span>
-                    <a href={`tel:${telOf(person.phone)}`}><Phone aria-hidden="true" size={15} /><span className="sr-only">Call {person.name}: </span>{person.phone}</a>
+                    <span className="evd-coord-actions">
+                      <a href={`tel:${telOf(person.phone)}`}><Phone aria-hidden="true" size={15} /><span className="sr-only">Call {person.name}: </span>{person.phone}</a>
+                      {person.whatsapp && <a href={person.whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" size={15} />WhatsApp<span className="sr-only"> {person.name} (opens WhatsApp with a message ready to send)</span></a>}
+                    </span>
                   </li>)}</ul>
                 </section>}
 

@@ -1,6 +1,6 @@
-import { ArrowUp, ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowUp, ArrowUpRight, MapPin } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
-import { contacts, emailParts, telOf } from "../data/contacts";
+import { contacts } from "../data/contacts";
 import { socials } from "../data/socials";
 
 const COLLEGE = "St. Joseph’s College (Autonomous)";
@@ -20,14 +20,13 @@ const sectionLinks = [
 ];
 
 const isDeveloper = (role: string) => /developer/i.test(role);
-// Organisers people can reach about the festival; the site's developers are credited in the base line instead.
-const organisers = contacts.filter(person => !isDeveloper(person.role));
+// The site's developers are credited in the base line; everyone else is reached through Contact & support.
 const developers = contacts.filter(person => isDeveloper(person.role)).map(person => person.name);
 const listNames = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 const suits = ["♠", "♥", "♣"];
 
-/** Closing scene and site footer: a final call to the events, then links, contacts, location and credits. */
+/** Closing scene and site footer: a final call to the events, then links, location and credits. */
 export function SiteFooter() {
   return <footer id="info" className="site-finale" aria-labelledby="finale-title">
     <div className="finale-stage">
@@ -61,19 +60,6 @@ export function SiteFooter() {
         <h3 id="finale-explore" className="finale-heading">Explore</h3>
         <ul className="finale-links">{sectionLinks.map(link => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}</ul>
       </nav>
-
-      {organisers.length > 0 && <section className="finale-col" aria-labelledby="finale-contact">
-        <h3 id="finale-contact" className="finale-heading">Contact</h3>
-        <ul className="finale-people">{organisers.map(person => {
-          const [user, domain] = emailParts(person.email);
-          return <li key={person.name}>
-            <span className="finale-role">{person.role}</span>
-            <strong>{person.name}</strong>
-            {person.email && <a href={`mailto:${person.email}`}><Mail size={14} aria-hidden="true"/><span>{user}<wbr/>{domain}</span></a>}
-            {person.phone && <a href={`tel:${telOf(person.phone)}`}><Phone size={14} aria-hidden="true"/>{person.phone}</a>}
-          </li>;
-        })}</ul>
-      </section>}
 
       <section id="location" className="finale-col finale-visit" aria-labelledby="finale-visit">
         <h3 id="finale-visit" className="finale-heading">Visit</h3>

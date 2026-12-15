@@ -22,8 +22,14 @@ import "./envi9/styles/footer.css";
 // Standalone ARKHAM comic edition. It loads its own fonts and styles only under /comic.
 const AsylumComic = lazy(() => import("./envi9/comic/asylum/AsylumComic").then(module => ({ default: module.AsylumComic })));
 const isComic = /^\/comic(\/|$)/.test(location.pathname);
+// The Mad Shot arcade shooter lives on its own route; its Three.js chunk loads only there.
+const MadShotPage = lazy(() => import("./envi9/game/MadShotPage").then(module => ({ default: module.MadShotPage })));
+const isMadShot = /^\/mad-shot\/?$/.test(location.pathname);
 
 export default function App() {
+  if (isMadShot) return <MotionConfig reducedMotion="user">
+    <Suspense fallback={<div style={{ minHeight: "100svh", background: "#150c22" }} />}><MadShotPage /></Suspense>
+  </MotionConfig>;
   if (isComic) return <MotionConfig reducedMotion="user"><SmoothScrollWrapper>
     <Suspense fallback={<div style={{ minHeight: "100svh", background: "#100d13" }} />}><AsylumComic /></Suspense>
   </SmoothScrollWrapper></MotionConfig>;
