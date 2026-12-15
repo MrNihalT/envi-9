@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Crosshair, Flashlight, Footprints, Hand, Map as MapIcon, Pause, Sparkles } from "lucide-react";
+import { Crosshair, Flashlight, Footprints, Hand, Map as MapIcon, Pause, Volume2, VolumeX } from "lucide-react";
 import { launch, view, type Hud } from "./engine";
 import { CELL, makeRun, nextObjective, PLAN, TASKS, type Contract } from "./model";
 
@@ -7,10 +7,6 @@ const clearInput = { forward: 0, strafe: 0, sprint: false };
 const KEYS = new Set(["w", "a", "s", "d", "shift", "arrowleft", "arrowright", "arrowup", "arrowdown"]);
 const format = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const recordKey = (contract: Contract) => `envi9-lockdown-best-${contract}`;
-const GUIDE_KEY = "envi9-lockdown-guide-v1";
-function needsGuide() {
-  try { return localStorage.getItem(GUIDE_KEY) !== "complete"; } catch { return true; }
-}
 function readBest(contract: Contract) {
   try { return Number(localStorage.getItem(recordKey(contract))) || 0; } catch { return 0; }
 }
@@ -50,14 +46,7 @@ function FloorPlan({ hud }: { hud: Hud }) {
   </aside>;
 }
 
-const LESSONS = {
-  move: ["01 / MOVE", "Walk a few steps", "Drag the left stick in any direction.", "Use W, A, S or D."],
-  look: ["02 / LOOK", "Look around", "Swipe the scene with your right thumb.", "Drag the scene or use the arrow keys."],
-  decoy: ["03 / POP GUN", "Try a decoy", "Tap Decoy to fire. Batman investigates where it lands.", "Press Q to fire. Batman investigates where it lands."],
-  ready: ["READY", "Time to get Harley", "Follow the highlighted objective. Tap Interact near a relay, card, or door.", "Follow the highlighted objective. Press E to use a relay, card, or door."],
-} as const;
-
-export default function Mission({ contract, onBriefing }: { contract: Contract; onBriefing: () => void }) {
+export default function Mission({ contract, audioContext, onBriefing }: { contract: Contract; audioContext: AudioContext | null; onBriefing: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), ui = useRef<HTMLDivElement>(null);
   const skipCapture = useRef<HTMLButtonElement>(null), primaryAction = useRef<HTMLButtonElement>(null);
   const stick = useRef<HTMLDivElement>(null);
@@ -67,11 +56,10 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
   const drag = useRef({ id: -1, x: 0, y: 0 });
   const quick = useRef(false);
   const written = useRef(false);
-  const [practice] = useState(needsGuide);
-  const [hud, setHud] = useState(() => view(makeRun(contract), true, practice ? "move" : null));
+  const [hud, setHud] = useState(() => view(makeRun(contract)));
   const [error, setError] = useState(false);
   const [openMap, setOpenMap] = useState(false);
-  const [audio, setAudio] = useState(false);
+  const [audio, setAudio] = useState(!!audioContext);
   const [locked, setLocked] = useState(false);
   const [sprinting, setSprinting] = useState(false);
   const [best, setBest] = useState(() => readBest(contract));
@@ -79,11 +67,12 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
   const won = hud.phase === "won";
   const capturing = hud.capturing && !error;
   const booked = hud.phase === "caught" && !error;
-  const danger = active && !hud.lesson && hud.seen;
+  const danger = active && hud.seen;
+  const alert = active ? (danger ? 3 : hud.threat) : 0;
   useEffect(() => {
     const element = canvas.current!;
     let engine: ReturnType<typeof launch> | undefined;
-    try { engine = launch(element, contract, setHud, () => setError(true), practice); game.current = engine; }
+    try { engine = launch(element, contract, setHud, () => setError(true), audioContext); game.current = engine; }
     catch { setError(true); }
     function pointerLock() { setLocked(document.pointerLockElement === element); }
     function aim(event: MouseEvent) {
@@ -98,7 +87,7 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
       if (game.current === engine) game.current = null;
       engine?.dispose();
     };
-  }, [contract, practice]);
+  }, [contract, audioContext]);
   useEffect(() => {
     if (ui.current) ui.current.inert = !active;
     if (active) stage.current?.focus({ preventScroll: true });
@@ -183,22 +172,29 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
     try { void Promise.resolve(canvas.current?.requestPointerLock?.()).catch(() => undefined); }
     catch { /* Mouse drag and keyboard turning work without pointer lock. */ }
   }
-  function restart(train = false) {
+  function toggleSprint() {
+    quick.current = !quick.current;
+    setSprinting(quick.current);
+    applyControls();
+  }
+  function toggleSound() {
+    const enabled = game.current?.sound(!audio) ?? false;
+    setAudio(enabled);
+    try { localStorage.setItem("envi9-lockdown-muted", enabled ? "0" : "1"); } catch { /* Sound still works this session. */ }
+  }
+  function restart() {
     written.current = false;
     setOpenMap(false);
     quick.current = false;
     setSprinting(false);
-    game.current?.restart(train);
+    game.current?.restart();
   }
-  function startRescue() {
-    try { localStorage.setItem(GUIDE_KEY, "complete"); } catch { /* The game still starts. */ }
-    restart();
-  }
-  const lessonCopy = hud.lesson ? LESSONS[hud.lesson] : null;
   const next = nextObjective(hud);
+  const threatLocation = hud.direction ?? (alert === 2 ? "very close" : "nearby");
+  const threatAdvice = alert === 2 ? "Find cover" : sprinting || hud.running ? "Stop sprinting" : "Walk quietly";
 
   return (
-    <main className="ld-game" data-alert={danger || undefined} data-booked={booked || undefined} onKeyDown={keyDown} onKeyUp={keyUp}>
+    <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-booked={booked || undefined} onKeyDown={keyDown} onKeyUp={keyUp}>
       <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, arrow keys look, E interacts, Q shoots a decoy, F toggles the flashlight, M opens the map.">
         <canvas className="ld-canvas" ref={canvas}
           onPointerDown={event => {
@@ -219,34 +215,36 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
         />
       </div>
       <div className="ld-vignette" aria-hidden="true" />
+      {alert > 0 && <div className="ld-sense" aria-hidden="true" data-direction={hud.direction ?? "unknown"}>
+        <i /><i /><i /><i />
+      </div>}
       <div className="ld-ui" ref={ui}>
         <header className="ld-hud-top">
-          <div className="ld-timer"><span>{hud.lesson ? "PRACTICE" : contract === "story" ? "STORY" : "BLACKOUT"}</span><strong>{hud.lesson ? "—" : format(hud.time)}</strong></div>
+          <div className="ld-timer"><span>{contract === "story" ? "STORY" : "BLACKOUT"}</span><strong>{format(hud.time)}</strong></div>
           <div className="ld-suspicion" data-alert={hud.seen || undefined}>
             <span>{hud.seen ? "BATMAN SEES YOU" : hud.alarm ? "LOSING SIGHT" : "SUSPICION"}</span>
             <div role="meter" aria-label="Batman’s suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.alarm}><i style={{ transform: `scaleX(${hud.alarm / 100})` }} /></div>
           </div>
           <div className="ld-tools">
             <button type="button" onClick={() => setOpenMap(value => !value)} aria-pressed={openMap} aria-label="Floor plan"><MapIcon aria-hidden="true" size={18}/><span>Map</span></button>
+            <button type="button" onClick={toggleSound} aria-label={audio ? "Mute game sound" : "Enable game sound"} aria-pressed={audio}>
+              {audio ? <Volume2 aria-hidden="true" size={17}/> : <VolumeX aria-hidden="true" size={17}/>}<span>Sound</span>
+            </button>
             <button type="button" onClick={() => game.current?.pause()} aria-label="Pause game"><Pause aria-hidden="true" size={18}/><span>Pause</span></button>
           </div>
         </header>
         <ol className="ld-objectives" aria-label="Objectives">
-          <li data-done={hud.power || undefined}>{hud.power ? "✓" : "◇"} Power</li>
           <li data-done={hud.key || undefined}>{hud.key ? "✓" : "◇"} Keycard</li>
+          <li data-done={hud.power || undefined}>{hud.power ? "✓" : "◇"} Power</li>
           <li data-done={hud.rescued || undefined}>{hud.rescued ? "✓" : "◇"} Harley</li>
           <li>◇ Garage</li>
         </ol>
-        {!hud.lesson && <p className="ld-next"><span>{next.room}</span>{next.task}</p>}
+        <p className="ld-next"><span>{next.room}</span>{next.task}</p>
+        {alert > 0 && <p className="ld-threat-caption" role="status">
+          {danger ? "Spotted · Get behind cover" : `Batman ${threatLocation} · ${threatAdvice}`}
+        </p>}
         {openMap && <FloorPlan hud={hud} />}
         {!openMap && <div className="ld-crosshair" aria-hidden="true" data-ready={!!hud.prompt || undefined} />}
-        {lessonCopy && !openMap && <aside className="ld-tutorial">
-          <div role="status" aria-live="polite">
-            <span>{lessonCopy[0]}</span><strong>{lessonCopy[1]}</strong>
-            <p className="ld-touch-copy">{lessonCopy[2]}</p><p className="ld-key-copy">{lessonCopy[3]}</p>
-          </div>
-          <button type="button" className={hud.lesson === "ready" ? "ld-go" : "ld-skip"} onClick={startRescue}>{hud.lesson === "ready" ? "Start rescue ↗" : "Skip practice"}</button>
-        </aside>}
         <div className="ld-feedback">
           {hud.prompt && <p className="ld-target"><kbd>E</kbd>{hud.prompt}</p>}
           {danger ? <p className="ld-message ld-warning" role="status">
@@ -254,7 +252,7 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
           </p> : hud.message && <p className="ld-message" role="status">{hud.message}</p>}
         </div>
         <footer className="ld-input">
-          <div className="ld-stick" ref={stick} aria-hidden="true" data-cue={hud.lesson === "move" || undefined}
+          <div className="ld-stick" ref={stick} aria-hidden="true" data-running={hud.running || undefined}
             onPointerDown={event => {
               if (!active || movement.current.id !== -1 || event.button !== 0) return;
               const rect = event.currentTarget.getBoundingClientRect();
@@ -270,21 +268,30 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
             }}
             onPointerMove={steer} onPointerUp={stopSteer} onPointerCancel={stopSteer} onLostPointerCapture={stopSteer}>
             <div className="ld-stick-base"><span>↑</span><span>←</span><i /><span>→</span><span>↓</span></div>
-            <small>MOVE</small>
+            <small>{hud.running ? "RUNNING" : "MOVE"}</small>
           </div>
           <div className="ld-desktop">
             <button type="button" onClick={bindMouse} disabled={locked}>{locked ? "Mouse captured" : "Capture mouse"}</button>
             <span>WASD move · Shift sprint · Drag or use arrows to look</span>
           </div>
           <div className="ld-actions" aria-label="Game actions">
-            <button className="ld-run ld-secondary-action" type="button" aria-label="Toggle sprint" aria-pressed={sprinting} onClick={() => { quick.current = !quick.current; setSprinting(quick.current); applyControls(); }}>
-              <Footprints aria-hidden="true" size={17}/><span>{sprinting ? "Running" : "Sprint"}</span>
+            <button className="ld-run ld-secondary-action" type="button" aria-label="Toggle sprint" aria-pressed={sprinting}
+              onPointerDown={event => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                toggleSprint();
+              }}
+              onClick={event => {
+                // Keyboard and assistive activation also work. Pointer taps run on contact, independently of the joystick.
+                if (event.detail === 0) toggleSprint();
+              }}>
+              <Footprints aria-hidden="true" size={17}/><span>{sprinting ? "Sprint on" : "Sprint"}</span>
             </button>
             <button className="ld-light ld-secondary-action" type="button" onClick={() => game.current?.flashlight()} aria-pressed={hud.torch} aria-label="Flashlight">
               <Flashlight aria-hidden="true" size={17}/><span>Light</span><kbd>F</kbd>
             </button>
-            <button className="ld-pop" type="button" data-cue={hud.lesson === "decoy" || undefined} onClick={() => game.current?.fire()} disabled={!hud.decoyReady || !!hud.lesson && hud.lesson !== "decoy"} aria-label={`Fire decoy, ${hud.charges} remaining`}>
-              <Crosshair aria-hidden="true" size={23}/><span>{!hud.decoyReady && hud.charges > 0 && !hud.lesson ? "Resetting" : "Decoy"}</span><small>{hud.charges}</small><kbd>Q</kbd>
+            <button className="ld-pop" type="button" onClick={() => game.current?.fire()} disabled={!hud.decoyReady} aria-label={`Fire decoy, ${hud.charges} remaining`}>
+              <Crosshair aria-hidden="true" size={23}/><span>{!hud.decoyReady && hud.charges > 0 ? "Resetting" : "Decoy"}</span><small>{hud.charges}</small><kbd>Q</kbd>
             </button>
             <button className="ld-use" type="button" onClick={() => game.current?.use()} disabled={!hud.prompt}>
               <Hand aria-hidden="true" size={21}/><span>Interact</span><kbd>E</kbd>
@@ -308,18 +315,17 @@ export default function Mission({ contract, onBriefing }: { contract: Contract; 
           <p>{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}.` : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Turn a corner to break his line of sight, or fire a decoy to lead him away.`}</p>
           {won && <dl className="ld-score"><div><dt>Score</dt><dd>{hud.score.total}</dd></div><div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div><div><dt>Local best</dt><dd>{best}</dd></div></dl>}
           {hud.phase === "paused" && !error && <ul className="ld-pause-help">
-            <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look.</li>
+            <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Tap Sprint to toggle running.</li>
             <li className="ld-key-copy">WASD moves. Drag the scene or use the arrow keys to look.</li>
             <li>Interact when the prompt appears. Decoys draw Batman away.</li>
-            <li>Use Map for directions. Sprinting can draw Batman’s attention.</li>
+            <li>Use Map for directions. When you hear boots or see the edge warning, break line of sight around a corner.</li>
           </ul>}
           <button type="button" className="ld-primary" ref={primaryAction} onClick={error ? onBriefing : hud.phase === "paused" ? () => game.current?.resume() : () => restart()}>
             {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? "Play again" : "Retry rescue"}
           </button>
           <div className="ld-panel-options">
-            {!error && <button type="button" onClick={() => restart(true)}><Sparkles aria-hidden="true" size={14}/> Practice controls</button>}
             {!error && <button type="button" onClick={onBriefing}>Briefing</button>}
-            {!error && <button type="button" aria-pressed={audio} onClick={() => { game.current?.sound(!audio); setAudio(!audio); }}>{audio ? "Sound on" : "Sound off"}</button>}
+            {!error && <button type="button" aria-pressed={audio} onClick={toggleSound}>{audio ? "Sound on" : "Sound off"}</button>}
             <a href="/#hall">Exit to ENVI</a>
           </div>
         </section>

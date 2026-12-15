@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blocked, CELL, distance, gadget, gateOpen, heading, interact, lineClear, makeRun, nextObjective, PLAN, route, step, stepPractice, TASKS } from "../src/envi9/game/lockdown/model.ts";
+import { blocked, CELL, distance, gadget, gateOpen, heading, interact, lineClear, makeRun, nextObjective, patrolSense, PLAN, route, step, TASKS } from "../src/envi9/game/lockdown/model.ts";
 
 const idle = { forward: 0, strafe: 0, sprint: false };
 const task = kind => TASKS.find(item => item.kind === kind);
@@ -12,13 +12,19 @@ test("the map contains one route to each objective, with the cell locked first",
   assert.ok(route(run.player, task("H"), true).length);
 });
 
-test("a full clear requires the relay, card, rescue and Harley at the getaway", () => {
+test("a full clear starts with the keycard and requires Harley at the getaway", () => {
   const run = makeRun();
+  assert.equal(nextObjective(run).kind, "K");
   run.player = { ...task("X") }; interact(run); assert.equal(run.phase, "playing");
-  run.player = { ...task("F") }; interact(run); assert.equal(run.power, true);
+  run.player = { ...task("F") }; interact(run); assert.equal(run.power, false);
+  assert.match(run.message, /Find the keycard/);
+  run.player = { ...task("K") }; interact(run); assert.equal(run.key, true);
+  assert.equal(nextObjective(run).kind, "F");
   assert.equal(gateOpen(run), false);
-  run.player = { ...task("K") }; interact(run); assert.equal(gateOpen(run), true);
+  run.player = { ...task("F") }; interact(run); assert.equal(gateOpen(run), true);
+  assert.equal(nextObjective(run).kind, "H");
   run.player = { ...task("H") }; interact(run); assert.equal(run.rescued, true);
+  assert.equal(nextObjective(run).kind, "X");
   run.player = { ...task("X") }; interact(run); assert.equal(run.phase, "playing");
   run.harley.x = run.player.x - 1; run.harley.z = run.player.z;
   interact(run); assert.equal(run.phase, "won");
@@ -54,16 +60,33 @@ test("Harley follows through walkable rooms after rescue", () => {
   assert.ok(distance(run.harley, run.player) < 3);
 });
 
-test("practice moves Joker without advancing Batman's patrol or mission objectives", () => {
+test("sprint speeds up existing joystick input and can be turned off again", () => {
   const run = makeRun();
-  const start = { ...run.player };
-  const bat = { ...run.bat };
-  for (let i = 0; i < 60; i++) stepPractice(run, { ...idle, forward: 1 }, 1 / 60);
-  assert.ok(distance(run.player, start) > 1);
-  assert.deepEqual(run.bat, bat);
-  assert.equal(run.alert, 0);
-  assert.equal(nextObjective(run).kind, "F");
-  assert.equal(nextObjective({ ...run, power: true }).kind, "K");
-  assert.equal(nextObjective({ ...run, power: true, key: true }).kind, "H");
-  assert.equal(nextObjective({ ...run, power: true, key: true, rescued: true }).kind, "X");
+  const tick = (sprint) => {
+    const start = { ...run.player };
+    for (let i = 0; i < 15; i++) step(run, { forward: .68, strafe: 0, sprint }, 1 / 60);
+    return distance(run.player, start);
+  };
+  const walking = tick(false);
+  assert.ok(tick(true) > walking * 1.5);
+  assert.ok(Math.abs(tick(false) - walking) < .001);
+  assert.ok(run.batTravel > 0);
+});
+
+test("the nearby patrol cue arrives before detection and walls reduce its strength", () => {
+  const run = makeRun();
+  run.player = { x: 7 * CELL, z: 10 * CELL };
+  Object.assign(run.bat, { x: 7 * CELL, z: 8 * CELL });
+  const { range, ...openHall } = patrolSense(run);
+  assert.ok(Math.abs(range - 2 * CELL) < .001);
+  assert.deepEqual(openHall, { open: true, bearing: 0, direction: "ahead", strength: 2 });
+  run.yaw = Math.PI / 2;
+  assert.equal(patrolSense(run).direction, "right");
+  assert.equal(run.visible, false);
+  run.player.z = 8 * CELL;
+  run.bat.x = 5 * CELL;
+  const throughWall = patrolSense(run);
+  assert.equal(throughWall.open, false);
+  assert.equal(throughWall.direction, null);
+  assert.equal(throughWall.strength, 1);
 });

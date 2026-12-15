@@ -109,7 +109,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
     return mesh;
   }
   const objectMaterials = new Map<string, T.Material>();
-  const pools: { x: number; z: number; color: number; size: number; y?: number }[] = [];
+  const pools: { x: number; z: number; color: number; size: number }[] = [];
   const palette = [0x9cb9a8, 0xa19cb9, 0xb2a68c];
   for (let z = 0; z < PLAN.length; z++) for (let x = 0; x < PLAN[z].length; x++) {
     const wx = x * CELL, wz = z * CELL;
@@ -162,7 +162,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
     place(wx, 3.13, wz + .207, 2.27, .043, .028, tint, lit);
   }
   // Scene dressing hugs the walls, leaving the collision aisles clear.
-  for (const [x, z, tint] of [[1, 8, 0x495650], [1, 7, 0x5e6551], [13, 3, 0x60495f], [13, 5, 0x53425b], [13, 9, 0x46565e], [5, 2, 0x394f57], [5, 3, 0x465568]]) {
+  for (const [x, z, tint] of [[1, 8, 0x495650], [13, 9, 0x46565e], [5, 2, 0x394f57], [5, 3, 0x465568]]) {
     const wx = x * CELL, wz = z * CELL, side = x === 1 ? -1 : 1;
     place(wx + side * .92, 1.03, wz, .62, 2.06, 1.75, tint);
     place(wx + side * .61, 1.1, wz, .027, 1.81, 1.55, black);
@@ -177,15 +177,82 @@ export function createWorld(renderer: T.WebGLRenderer) {
     place(wx, .67, wz, 1.34, .085, .64, brass);
     for (const dx of [-.49, .49]) place(wx + dx, .34, wz - .296, .09, .69, .035, black);
   }
+
+  // Records: numbered bays, file spines, and the illuminated evidence counter.
+  const fileWall = 13.5 * CELL;
+  const binderColors = [0x74646e, 0x5a686d, 0x9a786d, 0x817d65, 0x665878];
+  for (const row of [2, 3, 4, 5]) {
+    const z = row * CELL;
+    place(fileWall - .11, 1.31, z, .20, 2.54, 2.20, 0x292633);
+    for (const side of [-1, 1]) place(fileWall - .29, 1.28, z + side * 1.06, .46, 2.52, .08, 0x5e4d63);
+    for (const shelf of [.32, .91, 1.50, 2.09]) {
+      place(fileWall - .27, shelf, z, .48, .07, 2.11, 0x665569);
+      place(fileWall - .515, shelf, z, .028, .028, 2.02, brass);
+      for (let file = 0; file < 7; file++) {
+        if ((row + file + Math.round(shelf * 10)) % 6 === 0) continue;
+        const spine = file % 3 === 0 ? .35 : .44;
+        const dz = (file - 3) * .26;
+        place(fileWall - .34, shelf + .04 + spine / 2, z + dz, .26, spine, .215, binderColors[(row + file) % binderColors.length]);
+        place(fileWall - .479, shelf + .16, z + dz, .022, .105, .135, 0xb2a68e);
+      }
+    }
+    place(fileWall - .25, 2.57, z, .49, .13, 2.24, 0x4a3a56);
+    place(fileWall - .502, 2.57, z, .02, .034, .5, 0x9b748e);
+  }
+  const evidenceX = 12 * CELL, evidenceZ = 4 * CELL - .55;
+  place(evidenceX, .47, evidenceZ, 1.46, .94, .54, 0x382e3b);
+  place(evidenceX, .96, evidenceZ, 1.57, .09, .62, 0x8b6c60);
+  for (const x of [-.55, .55]) {
+    place(evidenceX + x, .49, evidenceZ + .28, .10, .81, .035, brass);
+    place(evidenceX + x, 1.23, evidenceZ - .15, .05, .49, .05, 0x4e4555);
+  }
+  place(evidenceX, 1.48, evidenceZ - .15, 1.22, .13, .24, black);
+  place(evidenceX, 1.405, evidenceZ - .095, .99, .025, .11, 0xffc1df, lit);
+  pools.push({ x: evidenceX, z: 4 * CELL, color: 0x95466a, size: 3.5 });
+
+  // Maintenance: amber breaker lights, exposed conduits and steel vent covers.
+  const utilityWall = .5 * CELL;
+  for (const row of [7, 8, 9, 10]) {
+    const z = row * CELL;
+    for (const y of [2.14, 2.39, 2.64]) {
+      place(utilityWall + .13, y, z, .17, .11, CELL, y === 2.64 ? 0x867459 : 0x535a50);
+      place(utilityWall + .14, y, z + .88, .22, .19, .13, 0x302f2b);
+    }
+    place(utilityWall + .09, 1.30, z, .17, 1.15, 1.74, 0x393a30);
+    place(utilityWall + .19, 1.30, z, .09, .97, 1.53, 0x5a6051);
+    if (row % 2 === 0) {
+      for (let bar = 0; bar < 6; bar++) {
+        place(utilityWall + .245, .99 + bar * .125, z, .035, .05, 1.25, black);
+      }
+    } else {
+      for (const dz of [-.49, 0, .49]) {
+        place(utilityWall + .256, 1.30, z + dz, .05, .45, .29, 0x272d29);
+        place(utilityWall + .29, 1.38, z + dz, .055, .12, .16, brass);
+        place(utilityWall + .291, 1.57, z + dz, .025, .047, .099, GOLD, lit);
+      }
+    }
+  }
+  for (const [x, z] of [[2, 3], [10, 3], [4, 8], [12, 8]]) {
+    const wx = x * CELL, wz = (z + .5) * CELL;
+    place(wx, 1.62, wz + .027, CELL * .77, 3.24, .055, 0x465553);
+    place(wx, 2.12, wz + .06, CELL * .73, .06, .024, brass);
+    for (const side of [-1, 1]) place(wx + side * 1.04, 1.57, wz + .056, .10, 3.14, .075, 0x222c2e);
+  }
   // Overhead ductwork leads to the holding wing.
   for (let z = 4; z <= 12; z++) {
     place(7 * CELL + .95, H - .38, z * CELL, .38, .36, CELL, 0x536061);
     place(7 * CELL + .95, H - .38, z * CELL + 1.12, .46, .43, .095, black);
   }
-  // The amber service stripe guides the player to the first objective at the junction.
+  // The dashed stripes continue around walkable corners between each wing and the junction.
   for (let i = 0; i < 25; i++) {
     const x = 3 * CELL + i * .42;
     place(x, .013, 9 * CELL + .90, .24, .021, .07, 0xb48b53);
+  }
+  for (let i = 0; i < 26; i++) {
+    place(7 * CELL + i * .42, .013, 9 * CELL - .84, .24, .021, .08, 0xb68cbb);
+  }
+  for (let i = 0; i < 32; i++) {
+    place(11 * CELL + .34, .013, 9 * CELL - .84 - i * .4, .08, .021, .23, 0xb68cbb);
   }
   for (const z of [4, 6, 9, 11]) {
     const wz = z * CELL;
@@ -249,9 +316,11 @@ export function createWorld(renderer: T.WebGLRenderer) {
   sign("ARKHAM", "SECURITY WING  /  NORTH ↑",  "#9ceecc", 7 * CELL, 2.88, 11 * CELL + .23);
   sign("HOLDING", "CELL 09  /  RESTRICTED", "#ed96d9", 7 * CELL, 2.87, 3 * CELL + .23);
   sign("MAINTENANCE", "AUXILIARY POWER", "#eccc87", 3 * CELL, 2.88, 11 * CELL + .23);
-  sign("RECORDS", "SECURITY ACCESS", "#e79cfa", 11 * CELL, 2.88, 6 * CELL + .23);
+  sign("RECORDS", "EVIDENCE / KEYCARD", "#e79cfa", 11 * CELL, 2.88, 6 * CELL + .23);
+  sign("EVIDENCE", "KEYCARD  /  CELL 09", "#f9c4d9", fileWall - .53, 2.57, 4 * CELL, -Math.PI / 2, 1.78);
   sign("GARAGE", "EXIT  /  BOTH REQUIRED", "#89ebc4", CELL, 2.46, 13.49 * CELL);
-  sign("MAINTENANCE", "←  POWER RELAY", "#eccc87", 7 * CELL, 2.8, 9 * CELL + .22);
+  sign("MAINTENANCE", "←  POWER RELAY", "#eccc87", 7 * CELL - .64, 2.74, 9 * CELL + .22, 0, 1.19);
+  sign("RECORDS", "KEYCARD  →", "#e79cfa", 7 * CELL + .64, 2.74, 9 * CELL + .22, 0, 1.19);
   sign("HOLDING", "CELL 09  /  KEEP CLEAR", "#ed96d9", 7 * CELL, 2.87, 6 * CELL + .23);
 
   function wallPrint(left: boolean, hallway: number, variant: "wanted" | "cell") {
@@ -379,10 +448,10 @@ export function createWorld(renderer: T.WebGLRenderer) {
   const dust = new T.Points(g(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(dustBuffer, 3))), m(new T.PointsMaterial({ map: glowMap, color: 0xbcebd7, size: .075, opacity: .39, transparent: true, depthWrite: false })));
   scene.add(dust);
   let width = 0, height = 0, resolution = 1;
-  function actorPose(model: ReturnType<typeof character>, actor: { x: number; z: number; yaw: number }, time: number, anim: boolean) {
+  function actorPose(model: ReturnType<typeof character>, actor: { x: number; z: number; yaw: number }, cycle: number, anim: boolean) {
     model.root.position.set(actor.x, 0, actor.z);
     model.root.rotation.y = actor.yaw;
-    const stride = anim ? Math.sin(time * 8.4) * .32 : 0;
+    const stride = anim ? Math.cos(cycle) * .32 : 0;
     model.legs.forEach((leg, i) => { leg.rotation.x = i ? stride : -stride; });
     model.arms.forEach((arm, i) => { arm.rotation.x = i ? -stride : stride; });
   }
@@ -406,8 +475,8 @@ export function createWorld(renderer: T.WebGLRenderer) {
       const pulse = run.time - run.gadgetTime;
       const gateHeight = gateOpen(run) ? 3.46 : 0;
       gate.position.y += (gateHeight - gate.position.y) * (reduced ? 1 : Math.min(1, dt * 8));
-      actorPose(bat, run.bat, run.time, !!run.bat.path.length && !reduced);
-      actorPose(harley, run.harley, run.time + 1, run.rescued && distance(run.harley, run.player) > 2 && !reduced);
+      actorPose(bat, run.bat, run.batTravel * Math.PI / .86, !!run.bat.path.length && !reduced);
+      actorPose(harley, run.harley, run.time * 8.4, run.rescued && distance(run.harley, run.player) > 2 && !reduced);
       for (const { root, beacon, task } of items) {
         root.visible = !run.used.has(task.id) && (task.kind !== "H" || gateOpen(run));
         beacon.material.opacity = reduced ? .65 : .56 + Math.sin(run.time * 2.1 + task.id) * .15;
