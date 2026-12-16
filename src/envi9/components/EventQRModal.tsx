@@ -36,8 +36,11 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const file = fileNumber(event.id);
   const rules = event.rules.filter(rule => !/will be announced/i.test(rule));
   const canPay = !event.preview && Boolean(event.payment?.qrSrc && event.payment.upiId && event.payment.payeeName && event.fee.trim());
+  const registrationUrl = canPay ? undefined : details.registrationUrl;
   const teamSize = details.teamSize?.trim();
-  const teamLabel = /^(?:1|nil)\s*\(individual\)$/i.test(teamSize ?? "") ? "Individual" : known(teamSize);
+  const teamLabel = /^(?:1|nil)\s*\(individual\)$/i.test(teamSize ?? "")
+    ? "Individual"
+    : /^\d+$/.test(teamSize ?? "") ? `${teamSize} per team` : known(teamSize);
   const participantLimit = details.maxParticipants?.trim();
   const limitLabel = participantLimit && !/^nil$/i.test(participantLimit) ? `Max ${participantLimit}` : null;
   const facts = [
@@ -139,7 +142,8 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                       <dt>Prize pool</dt>
                       <dd>{prizes.map(prize => <span key={prize}>{prize}</span>)}</dd>
                     </div>}
-                    {facts.map(({ label, value }) => <div key={label}>
+                    {facts.map(({ label, value }, index) => <div key={label}
+                      className={facts.length % 2 !== 0 && index === facts.length - 1 ? "evd-fact-wide" : undefined}>
                       <dt>{label}</dt><dd>{value}</dd>
                     </div>)}
                   </dl>}
@@ -154,12 +158,8 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                         {copyStatus === "copied" ? "UPI ID copied" : copyStatus === "error" ? "Copy unavailable; select the UPI ID above." : ""}
                       </p>
                     </div>
-                  </section> : (!event.preview || details.registrationUrl) && <section className="evd-register" aria-label="Registration">
-                    {details.registrationUrl
-                      ? <a className="evd-register-link" href={details.registrationUrl} target="_blank" rel="noopener noreferrer">
-                        Register<span className="sr-only"> for {event.title} (opens in a new tab)</span>
-                      </a>
-                      : <p>Registration and payment instructions will be posted when confirmed.</p>}
+                  </section> : !event.preview && !registrationUrl && <section className="evd-register" aria-label="Registration">
+                    <p>Registration and payment instructions will be posted when confirmed.</p>
                   </section>}
                   {coordinators.length > 0 && <section className="evd-facts-wrap evd-coordinators" aria-label="Event coordinators">
                     <h3>Event coordinators</h3>
@@ -174,9 +174,14 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                 </div>
               </div>
             </div>
-            <button ref={flipButtonRef} type="button" className="evd-flip-control" onClick={() => flipCard(true)}>
-              <span>Flip for rules</span><ArrowRight aria-hidden="true" size={16} />
-            </button>
+            <footer className="evd-card-actions">
+              {registrationUrl && <a className="evd-register-link" href={registrationUrl} target="_blank" rel="noopener noreferrer">
+                Register<span className="sr-only"> for {event.title} (opens in a new tab)</span>
+              </a>}
+              <button ref={flipButtonRef} type="button" className="evd-flip-control" onClick={() => flipCard(true)}>
+                <span>Flip for rules</span><ArrowRight aria-hidden="true" size={16} />
+              </button>
+            </footer>
           </motion.div> : <motion.div key="back" className="evd-card-face evd-card-back"
             onClick={e => tapCard(e, false)}
             initial={reducedMotion ? false : { rotateY: -90, opacity: 0 }}
@@ -204,9 +209,11 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                 </section>}
               </div>
             </div>
-            <button ref={flipButtonRef} type="button" className="evd-flip-control" onClick={() => flipCard(false)}>
-              <ArrowLeft aria-hidden="true" size={16} /><span>Flip to details</span>
-            </button>
+            <footer className="evd-card-actions">
+              <button ref={flipButtonRef} type="button" className="evd-flip-control" onClick={() => flipCard(false)}>
+                <ArrowLeft aria-hidden="true" size={16} /><span>Flip to details</span>
+              </button>
+            </footer>
           </motion.div>}
         </AnimatePresence>
       </motion.article>

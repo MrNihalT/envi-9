@@ -715,28 +715,30 @@
 
 /* Ivory card stock on the front and a printed pattern on the rules side. */
 .evd-panel.evd-playing-card {
-  --card-stock:#eee6d4;
+  --card-stock:#f2e9d8;
   --card-ink:#27241f;
   --card-rule:#6b594640;
   --card-label:#645447;
-  width:min(100%,39rem);
-  height:min(88dvh,740px);
-  max-height:none;
+  --card-gutter:clamp(1.2rem,5vw,2rem);
+  --card-title-font:"Anton",Impact,sans-serif;
+  width:min(100%,29.5rem);
+  max-height:min(90dvh,48rem);
   overflow:hidden;
   border:1px solid #c3a87b;
-  border-radius:20px;
+  border-radius:28px;
   background:#242126;
   box-shadow:0 28px 80px #000b,0 0 0 4px #101010;
   perspective:1400px;
 }
 .evd-playing-card .evd-close { z-index:8; width:44px; height:44px; }
-.evd-card-face { position:absolute; inset:0; display:flex; flex-direction:column; min-height:0; overflow:hidden; backface-visibility:hidden; }
+.evd-card-face { display:flex; flex-direction:column; min-height:0; overflow:hidden; backface-visibility:hidden; }
 .evd-face-scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#957c60 transparent; }
-.evd-card-front { background:var(--card-stock); color:var(--card-ink); }
+.evd-card-front { background:linear-gradient(155deg,#faf3e6,var(--card-stock) 77%); color:var(--card-ink); }
 .evd-card-front .evd-hero {
-  min-height:clamp(10rem,24dvh,14rem);
-  padding:3.4rem clamp(1.4rem,5vw,2.5rem) 1.15rem;
-  border-bottom:2px solid #b09369;
+  box-sizing:border-box;
+  min-height:clamp(10rem,25dvh,12.5rem);
+  padding:4.1rem var(--card-gutter) 1.1rem;
+  border-bottom:1px solid #b09369;
   background:#1a191d;
 }
 .evd-card-front .evd-hero::after {
@@ -754,54 +756,74 @@
 }
 .evd-card-front .evd-hero-text { gap:.4rem; padding-right:0; }
 .evd-card-front .evd-eyebrow,
-.evd-back-heading .evd-eyebrow { margin:0; color:#e3caa3; font:600 .71rem/1.25 "Barlow",sans-serif; letter-spacing:.16em; }
-.evd-card-front .evd-title {
+.evd-back-heading .evd-eyebrow { margin:0; color:#eed8b3; font:600 .7rem/1.25 "Barlow",sans-serif; letter-spacing:.16em; }
+.evd-card-front .evd-title,
+.evd-back-heading h2 {
+  max-width:none;
   margin:0;
   color:#faf1df;
-  font:580 clamp(2.1rem,6vw,3.5rem)/1.02 "Fraunces",Georgia,serif;
-  letter-spacing:-.045em;
+  font:400 clamp(2rem,6vw,3rem)/1.08 var(--card-title-font);
+  letter-spacing:.008em;
+  text-transform:uppercase;
   text-wrap:balance;
+  overflow-wrap:anywhere;
 }
 .evd-card-front .evd-body {
-  padding:1.25rem clamp(1.4rem,5vw,2.5rem) 1.35rem;
-  background:linear-gradient(160deg,#f8f1e4,var(--card-stock));
+  padding:1rem var(--card-gutter) .9rem;
 }
-.evd-card-front .evd-main { gap:1rem; }
+.evd-card-front .evd-main { gap:.85rem; }
 .evd-card-front .evd-lead {
-  max-width:49ch;
+  max-width:none;
   color:#37312a;
-  font:400 1.03rem/1.5 "Fraunces",Georgia,serif;
+  font:400 1.03rem/1.43 "Barlow",sans-serif;
+  text-wrap:pretty;
 }
-.evd-card-front .evd-quick { gap:0 1.2rem; border-color:var(--card-rule); }
-.evd-card-front .evd-quick > div { padding:.58rem 0 .66rem; border-color:var(--card-rule); }
+.evd-card-front .evd-quick { --fact-gap:clamp(.65rem,3vw,1.25rem); gap:0 var(--fact-gap); border-color:var(--card-rule); }
+.evd-card-front .evd-quick > div { padding:.52rem 0 .6rem; border-color:var(--card-rule); }
 .evd-card-front .evd-quick dt { color:var(--card-label); font-weight:600; letter-spacing:.12em; }
-.evd-card-front .evd-quick dd { color:var(--card-ink); font:510 1rem/1.32 "Fraunces",Georgia,serif; }
-.evd-card-front .evd-quick .evd-prize { grid-column:1/-1; }
-.evd-prize dd { display:flex; flex-wrap:wrap; gap:.15rem 1.25rem; }
+.evd-card-front .evd-quick dd { color:var(--card-ink); font:600 1rem/1.25 "Barlow",sans-serif; }
+.evd-card-front .evd-quick :is(.evd-prize,.evd-fact-wide) { grid-column:1/-1; }
+.evd-prize dd { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.15rem var(--fact-gap); }
+.evd-prize dd span:only-child { grid-column:1/-1; }
 .evd-card-front .evd-register p,
 .evd-card-front .evd-pay p { color:#514439; }
-.evd-card-front .evd-register-link {
-  min-width:44px;
-  min-height:44px;
-  padding:0;
-  border-radius:0;
-  background:none;
-  color:#602c44;
-  font:650 1.05rem/1.2 "Fraunces",Georgia,serif;
-  letter-spacing:0;
-  text-transform:none;
-  text-decoration:underline;
-  text-underline-offset:.24em;
+.evd-card-actions {
+  display:grid;
+  justify-items:center;
+  flex:none;
+  margin-inline:var(--card-gutter);
+  padding:.35rem 0 .2rem;
+  border-top:1px solid var(--card-rule);
 }
-.evd-card-front .evd-register-link:hover { color:#8a3158; }
-.evd-card-front .evd-register-link:active { transform:none; }
+.evd-card-front .evd-card-actions .evd-register-link {
+  box-sizing:border-box;
+  justify-content:center;
+  min-width:8.6rem;
+  min-height:46px;
+  margin:.4rem 0 .15rem;
+  padding:.5rem 1.5rem;
+  border:1px solid #fff8;
+  border-radius:999px;
+  background:radial-gradient(ellipse at 25% -18%,#fffde9e6,transparent 62%),
+    linear-gradient(150deg,#fff5e393,#dab5cdb3 54%,#f5dbdae6);
+  box-shadow:inset 0 1px 2px #fffc,inset 0 -3px 8px #8c527929,0 0 0 1px #845b743d,0 4px 12px #51314824;
+  backdrop-filter:blur(10px) saturate(135%);
+  color:#46283f;
+  font:600 1.04rem/1.1 "Barlow",sans-serif;
+  letter-spacing:.025em;
+  text-transform:none;
+  text-shadow:0 1px #fffd;
+  transition:transform .18s ease;
+}
+.evd-card-front .evd-card-actions .evd-register-link:hover { color:#703558; transform:translateY(-1px); }
+.evd-card-front .evd-card-actions .evd-register-link:active { transform:scale(.98); }
 .evd-card-front :is(.evd-body a,.evd-body button):focus-visible { outline-color:#602c44; }
 .evd-card-front .evd-pay { border-color:var(--card-rule); }
 .evd-card-front .evd-pay strong { color:var(--card-ink); }
 .evd-card-front .evd-copy { background:#392a35; color:#f8efdf; }
 .evd-card-front .evd-coordinators,
 .evd-card-front .evd-coordinators :is(ul,li) { border-color:var(--card-rule); }
-.evd-card-front .evd-coordinators h3 { color:var(--card-ink); font:550 1.2rem/1.2 "Fraunces",Georgia,serif; }
+.evd-card-front .evd-coordinators h3 { color:var(--card-ink); font:600 1.04rem/1.2 "Barlow",sans-serif; }
 .evd-card-front .evd-coordinators svg { color:#79576c; }
 .evd-flip-control {
   position:relative;
@@ -810,19 +832,22 @@
   justify-content:center;
   gap:.6rem;
   flex:none;
-  width:100%;
   min-height:44px;
   padding:.55rem .9rem;
-  border-top:1px solid #ac90675c;
-  background:#251f28;
-  color:#f1dfbd;
+  appearance:none;
+  border:0;
+  border-radius:999px;
+  background:transparent;
+  color:inherit;
   font:600 .85rem/1.2 "Barlow",sans-serif;
-  letter-spacing:.06em;
+  letter-spacing:.035em;
   cursor:pointer;
 }
-.evd-flip-control:hover { background:#382b39; }
-.evd-playing-card .evd-flip-control:focus-visible { outline-offset:-4px; }
-.evd-card-back { background:#25202a; }
+.evd-flip-control:hover span { text-decoration:underline; text-underline-offset:.2em; }
+.evd-playing-card .evd-flip-control:focus-visible { outline-offset:-3px; }
+.evd-card-front .evd-card-actions { border-top:0; color:#584535; }
+.evd-card-front .evd-card-actions :is(a,button):focus-visible { outline-color:#602c44; }
+.evd-card-back { --card-rule:#ad8d635c; background:#25202a; color:#f1dfbd; }
 .evd-back-heading {
   position:relative;
   padding:2rem clamp(2.75rem,10vw,4rem);
@@ -833,8 +858,8 @@
 }
 .evd-back-corner { position:absolute; top:1.05rem; left:1rem; display:grid; gap:.1rem; color:#e3caa3; font:560 1.6rem/1 "Fraunces",Georgia,serif; }
 .evd-back-corner span { font:400 1.15rem/1 Georgia,serif; }
-.evd-back-heading h2 { margin:.5rem 0 0; color:#f8efdf; font:560 clamp(1.75rem,5vw,2.7rem)/1.06 "Fraunces",Georgia,serif; letter-spacing:-.035em; }
-.evd-back-content { display:grid; gap:1.4rem; padding:1.4rem clamp(1.3rem,5vw,2.5rem) 1.75rem; }
+.evd-back-heading h2 { margin-top:.5rem; font-size:clamp(1.65rem,5vw,2.7rem); }
+.evd-back-content { display:grid; gap:1.4rem; padding:1.15rem var(--card-gutter) 1.35rem; }
 .evd-back-content section + section { padding-top:1.2rem; border-top:1px solid #ad8d635c; }
 .evd-back-content h3 { margin:0 0 .8rem; color:#f8efdf; font:550 1.2rem/1.2 "Fraunces",Georgia,serif; }
 .evd-back-content .evd-list { gap:.5rem; margin:0; color:#f3eadb; font-size:1rem; line-height:1.5; }
@@ -843,9 +868,11 @@
 .evd-back-content .evd-facts dt { color:#e3caa3; }
 .evd-back-content > p { color:#f3eadb; font-size:1rem; line-height:1.5; }
 @media (max-width:560px) {
-  .evd-overlay { align-items:center; padding:max(.55rem,env(safe-area-inset-top)) .55rem max(.55rem,env(safe-area-inset-bottom)); }
-  .evd-panel.evd-playing-card { height:min(92dvh,740px); border-radius:15px; }
-  .evd-card-front .evd-quick { gap:0 .75rem; }
+  .evd-overlay { align-items:center; padding:max(.6rem,env(safe-area-inset-top)) max(.65rem,env(safe-area-inset-right)) max(.6rem,env(safe-area-inset-bottom)) max(.65rem,env(safe-area-inset-left)); }
+  .evd-panel.evd-playing-card { max-height:min(94dvh,100%); border-radius:22px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .evd-card-front .evd-card-actions .evd-register-link { transition:none; transform:none; }
 }
 .hall-game-link {
   display: flex;
