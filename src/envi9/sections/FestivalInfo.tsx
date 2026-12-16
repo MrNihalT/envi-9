@@ -122,7 +122,7 @@ export function EventFiles() {
   return <section id="event-files" className="event-files-section" aria-labelledby="footer-events-title">
     <div className="wrap">
       <div className="footer-event-heading">
-        <div><p className="kicker"><span className="pink-rule"/> THE EVENT FILES</p><h2 id="footer-events-title">All ten events.</h2></div>
+        <div><p className="kicker"><span className="pink-rule"/> THE EVENT FILES</p><h2 id="footer-events-title">All nine events.</h2></div>
         <p className="footer-event-note"><span className="footer-event-status" aria-hidden="true"/>Event formats, rules, and prize pools are listed inside each file.</p>
       </div>
       <ol ref={gridRef} className="footer-event-grid"

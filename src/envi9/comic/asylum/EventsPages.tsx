@@ -191,9 +191,9 @@ export function EventCaseFile({ slug }: { slug: string }) {
         <p className="cb-dir-code">Case file {file.code} · {file.category}</p>
         <h1 id="asy-case-title" className="cb-panel-title cb-panel-title-xl">{file.title}</h1>
         <StatusTag status={file.status} />
-        <p className="cb-narration">{file.preview ? "The organizers will announce the format, objectives, rules and registration for this event soon." : file.description}</p>
+        <p className="cb-narration">{file.preview ? (file.registrationUrl ? "Registration is open. The organizers will announce the format, objectives and rules for this event soon." : "The organizers will announce the format, objectives, rules and registration for this event soon.") : file.description}</p>
         {file.status === "open" && file.registrationUrl
-          ? <a className="asy-btn asy-btn-red asy-btn-big" href={file.registrationUrl}>Register for {file.title}</a>
+          ? <a className="asy-btn asy-btn-red asy-btn-big" href={file.registrationUrl} target="_blank" rel="noopener noreferrer">Register for {file.title}<span className="asy-sr"> (opens the registration form in a new tab)</span></a>
           : <p className="asy-closed cb-case-closed"><span className="asy-led asy-led-red" /> {file.status === "completed" ? "This event has finished." : "Registration is not open for this event yet."}</p>}
       </Panel>
     </ComicPage>
@@ -237,7 +237,7 @@ export function EventCaseFile({ slug }: { slug: string }) {
         <dl className="asy-address">
           <div><dt>Organizer</dt><dd>{file.organizer ?? <Pending />}</dd></div>
           <div><dt>Contact</dt><dd>{file.coordinators?.length
-            ? <ul className="asy-coordinators">{file.coordinators.map(person => <li key={person.name}>{person.name}: <a href={`tel:${telOf(person.phone)}`}>{person.phone}</a></li>)}</ul>
+            ? <ul className="asy-coordinators">{file.coordinators.map(person => <li key={person.name}>{person.name}: <a href={`tel:${telOf(person.phone)}`}>{person.phone}</a>{person.whatsapp && <> · <a href={person.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp<span className="asy-sr"> {person.name} (opens WhatsApp with a message ready to send)</span></a></>}</li>)}</ul>
             : file.contact?.trim() || <Pending />}</dd></div>
         </dl>
         <PageLink className="asy-inline-link" to={homeSection("asy-contact")}>General contact center</PageLink>

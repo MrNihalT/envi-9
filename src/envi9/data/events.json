@@ -13,7 +13,7 @@
       "day": null,
       "time": "TBA",
       "venue": "TBA",
-      "fee": "TBA",
+      "fee": "₹250 per head",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/hackathon.jpg",
       "hallPosters": [],
@@ -61,7 +61,7 @@
       "day": 2,
       "time": "9:00 AM – 12:00 PM",
       "venue": "Jubilee Hall",
-      "fee": "TBA",
+      "fee": "₹200 per head",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/star-of-envi.jpg",
       "card": {
@@ -131,7 +131,7 @@
       "day": 2,
       "time": "9:00 AM (3 hrs)",
       "venue": "Yoga Hall",
-      "fee": "TBA",
+      "fee": "₹300 per team",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/escape-room.jpg",
       "card": {
@@ -234,7 +234,7 @@
       "day": 2,
       "time": "3 hours",
       "venue": "TBA",
-      "fee": "₹100",
+      "fee": "₹100 per head",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/ad-poster-making.jpg",
       "card": {
@@ -299,7 +299,7 @@
       "day": 2,
       "time": "9:00 AM – 12:00 PM",
       "venue": "Activity Hall",
-      "fee": "TBA",
+      "fee": "₹100 per head",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/debate.jpg",
       "card": {
@@ -366,7 +366,7 @@
       "day": 2,
       "time": "9:00 AM – 12:30 PM (3 hrs)",
       "venue": "Lab 3C",
-      "fee": "TBA",
+      "fee": "₹100 per head",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/ui-ux-design.jpg",
       "card": {
@@ -419,46 +419,6 @@
       "payment": null
     },
     {
-      "id": "quiz",
-      "title": "Quiz",
-      "kind": "Quiz",
-      "category": "Battle",
-      "description": "Event format and participation details will be announced.",
-      "preview": true,
-      "completed": false,
-      "day": null,
-      "time": "TBA",
-      "venue": "TBA",
-      "fee": "TBA",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/quiz.jpg",
-      "card": {
-        "src": "/cardImages/constantine-web.webp",
-        "focus": "50% 34%"
-      },
-      "hallPosters": [],
-      "comic": {
-        "art": {
-          "src": "/cardImages/constantine-web.webp",
-          "focus": "50% 34%"
-        }
-      },
-      "rules": [
-        "Rules will be announced by the organizers."
-      ],
-      "objectives": [],
-      "eligibility": "",
-      "participation": "",
-      "teamSize": "",
-      "maxParticipants": "",
-      "prizePool": "",
-      "registrationDeadline": "",
-      "registrationUrl": "",
-      "organizer": "",
-      "contact": "",
-      "payment": null
-    },
-    {
       "id": "efootball-tournament",
       "title": "Efootball Tournament",
       "kind": "Online Gaming",
@@ -469,7 +429,7 @@
       "day": 2,
       "time": "Flexible as per schedule",
       "venue": "Virtual (Online)",
-      "fee": "TBA",
+      "fee": "₹30 per participant",
       "poster": "/arkham-gate-cinematic.png",
       "card": {
         "src": "/cardImages/efootball-messi.jpg",
@@ -525,17 +485,17 @@
       "day": 2,
       "time": "9:00 AM – 12:00 PM (3 hrs)",
       "venue": "Lab 3",
-      "fee": "TBA",
+      "fee": "₹150 per head",
       "poster": "/arkham-gate-cinematic.png",
       "card": {
-        "src": "/joker-cinema.webp",
-        "focus": "60% 26%"
+        "src": "/cardImages/constantine-web.webp",
+        "focus": "50% 34%"
       },
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/joker-cinema.webp",
-          "focus": "60% 26%"
+          "src": "/cardImages/constantine-web.webp",
+          "focus": "50% 34%"
         }
       },
       "rules": [

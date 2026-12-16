@@ -280,10 +280,10 @@ function PageThreeArchive() {
 function PageFourCellBlock() {
   return <ComicPage id="asy-events" number={5} title="The cell block" labelledBy="asy-cells-title" next="Who’s paying for all this chaos?">
     <Panel span={{ c: 5, r: 2, cs: 8, rs: 1, tc: 12, mc: 6, mr: 3 }} shape="jag-r" tone="purple" num="B" tilt={-1} className="cb-cells-title"
-      overlay={<span className="cb-stamp cb-stamp-pending cb-preview-stamp" aria-hidden="true">Preview records</span>}>
+      overlay={<span className="cb-stamp cb-stamp-pending cb-preview-stamp" aria-hidden="true">Registration open</span>}>
       <h2 id="asy-cells-title" className="cb-panel-title cb-panel-title-xl">Choose your experiment.</h2>
       <p className="cb-narration cb-narration-light">Every cell contains a different challenge. Choose carefully. Not every experiment is meant for everyone.</p>
-      <p className="asy-sr">Preview: event names are from the organizers. Formats, dates, venues and registration will be announced.</p>
+      <p className="asy-sr">Registration is open. Open an event file for its fee, rules and registration form.</p>
     </Panel>
     {caseFiles.slice(0, 6).map((file, i) => <EventPanel key={file.id} file={file} layout={homeEventLayout[i]} lead={i === 0} />)}
     <Panel span={{ c: 6, r: 4, tc: 12, mc: 6, mr: 6 }} shape="slant-l" tone="ink" num="C" className="cb-db"
@@ -568,10 +568,11 @@ function PageSevenFinal() {
         <h2 id="asy-final-title" className="cb-splash-title">The doors won’t stay open forever.</h2>
         <Bubble tail="down" className="cb-splash-bubble">Your admission to the asylum is waiting. Choose your challenge and become part of the story.</Bubble>
         <div className="cb-actions">
+          {/* Each event has its own registration form, so registering starts from the event files. */}
           {siteConfig.registrationUrl
             ? <BurstLink href={siteConfig.registrationUrl}>Register now</BurstLink>
-            : <p className="asy-closed"><span className="asy-led asy-led-red" /> Registration opens when the programme is published.</p>}
-          <PageLink className="asy-btn asy-btn-ghost" to={COMIC_EVENTS}>Explore all events <ArrowUpRight aria-hidden="true" size={20} /></PageLink>
+            : <BurstLink to={COMIC_EVENTS}>Pick your event &amp; register</BurstLink>}
+          {siteConfig.registrationUrl && <PageLink className="asy-btn asy-btn-ghost" to={COMIC_EVENTS}>Explore all events <ArrowUpRight aria-hidden="true" size={20} /></PageLink>}
         </div>
       </div>
     </Panel>

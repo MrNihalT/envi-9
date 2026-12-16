@@ -38,7 +38,7 @@ export function EventCard({ file, index, headingLevel = 3 }: { file: CaseFile; i
         <StatusTag status={file.status} />
         <span className="asy-card-more" aria-hidden="true">Case file <ArrowUpRight size={16} /></span>
       </div>
-      {file.status === "open" && file.registrationUrl && <a className="asy-btn asy-btn-red asy-card-register" href={file.registrationUrl}>Register<span className="asy-sr"> for {file.title}</span></a>}
+      {file.status === "open" && file.registrationUrl && <a className="asy-btn asy-btn-red asy-card-register" href={file.registrationUrl} target="_blank" rel="noopener noreferrer">Register<span className="asy-sr"> for {file.title} (opens the registration form in a new tab)</span></a>}
     </div>
   </article>;
 }
