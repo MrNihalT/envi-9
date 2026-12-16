@@ -31,7 +31,7 @@
       "participation": "",
       "teamSize": "",
       "maxParticipants": "",
-      "prizePool": "",
+      "prizePool": "1st Prize: ₹25,000 · 2nd Prize: ₹15,000",
       "registrationDeadline": "",
       "registrationUrl": "https://airtable.com/appfy62oi5GVBCXTj/pagVmN5iq2mzDXAHU/form",
       "organizer": "",
@@ -101,7 +101,7 @@
       "participation": "Individual",
       "teamSize": "1 (Individual)",
       "maxParticipants": "20",
-      "prizePool": "₹10,000",
+      "prizePool": "1st Prize: ₹10,000",
       "registrationDeadline": "",
       "registrationUrl": "",
       "organizer": "",
@@ -299,7 +299,7 @@
       "day": 2,
       "time": "9:00 AM – 12:00 PM",
       "venue": "Activity Hall",
-      "fee": "₹100 per head",
+      "fee": "₹100 per team",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/debate.jpg",
       "card": {
@@ -336,7 +336,7 @@
       "participation": "Team",
       "teamSize": "2 participants",
       "maxParticipants": "8 teams",
-      "prizePool": "1st Prize: ₹4,000 · 2nd Prize: ₹2,000",
+      "prizePool": "1st Prize: ₹2,000 · 2nd Prize: ₹1,000",
       "registrationDeadline": "",
       "registrationUrl": "https://airtable.com/app3SaXqurgHRGGcy/pagXktZxrzfMS6LXy/form",
       "organizer": "",
@@ -366,7 +366,7 @@
       "day": 2,
       "time": "9:00 AM – 12:30 PM (3 hrs)",
       "venue": "Lab 3C",
-      "fee": "₹100 per head",
+      "fee": "₹150 per head",
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/ui-ux-design.jpg",
       "card": {
@@ -399,7 +399,7 @@
       "participation": "Individual",
       "teamSize": "1 (Individual)",
       "maxParticipants": "20 individuals",
-      "prizePool": "1st Prize: ₹6,000 · 2nd Prize: ₹3,000",
+      "prizePool": "1st Prize: ₹4,000 · 2nd Prize: ₹2,000",
       "registrationDeadline": "",
       "registrationUrl": "https://airtable.com/appMjWsmOKJ5XBe7V/pag86yN3aL7Vtu3vW/form",
       "organizer": "",
@@ -419,6 +419,46 @@
       "payment": null
     },
     {
+      "id": "quiz",
+      "title": "Quiz",
+      "kind": "Quiz",
+      "category": "Battle",
+      "description": "Event format and participation details will be announced.",
+      "preview": true,
+      "completed": false,
+      "day": null,
+      "time": "TBA",
+      "venue": "TBA",
+      "fee": "TBA",
+      "poster": "/arkham-gate-cinematic.png",
+      "eventPoster": "/posters/web/quiz.jpg",
+      "card": {
+        "src": "/cardImages/constantine-web.webp",
+        "focus": "50% 34%"
+      },
+      "hallPosters": [],
+      "comic": {
+        "art": {
+          "src": "/cardImages/constantine-web.webp",
+          "focus": "50% 34%"
+        }
+      },
+      "rules": [
+        "Rules will be announced by the organizers."
+      ],
+      "objectives": [],
+      "eligibility": "",
+      "participation": "",
+      "teamSize": "",
+      "maxParticipants": "",
+      "prizePool": "",
+      "registrationDeadline": "",
+      "registrationUrl": "",
+      "organizer": "",
+      "contact": "",
+      "payment": null
+    },
+    {
       "id": "efootball-tournament",
       "title": "Efootball Tournament",
       "kind": "Online Gaming",
@@ -426,10 +466,11 @@
       "description": "Individual 8-minute online knockout eFootball tournament played in Random mode with 3100 team strength.",
       "preview": false,
       "completed": false,
-      "day": 2,
+      "day": null,
+      "preEvent": true,
       "time": "Flexible as per schedule",
       "venue": "Virtual (Online)",
-      "fee": "₹30 per participant",
+      "fee": "₹50 per head",
       "poster": "/arkham-gate-cinematic.png",
       "card": {
         "src": "/cardImages/efootball-messi.jpg",
@@ -467,7 +508,7 @@
       "participation": "Individual",
       "teamSize": "Nil (Individual)",
       "maxParticipants": "Nil",
-      "prizePool": "₹3,000 (Total)",
+      "prizePool": "1st Prize: ₹2,000 · 2nd Prize: ₹1,000",
       "registrationDeadline": "Dec 28",
       "registrationUrl": "https://airtable.com/apprItZ0FLfcaGQow/pagrSkUhhszwWH2C3/form",
       "organizer": "",
@@ -485,17 +526,17 @@
       "day": 2,
       "time": "9:00 AM – 12:00 PM (3 hrs)",
       "venue": "Lab 3",
-      "fee": "₹150 per head",
+      "fee": "₹150 per team",
       "poster": "/arkham-gate-cinematic.png",
       "card": {
-        "src": "/cardImages/constantine-web.webp",
-        "focus": "50% 34%"
+        "src": "/joker-cinema.webp",
+        "focus": "60% 26%"
       },
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/cardImages/constantine-web.webp",
-          "focus": "50% 34%"
+          "src": "/joker-cinema.webp",
+          "focus": "60% 26%"
         }
       },
       "rules": [

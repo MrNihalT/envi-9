@@ -65,4 +65,4 @@ export const findCase = (slug: string) => caseFiles.find(file => file.slug === s
 /** A confirmed value, or null so callers render a "pending" label. */
 export const known = (value: string | null | undefined) => (isPending(value) ? null : value!.trim());
 
-export const dayLabel = (file: CaseFile) => (file.day ? `Day ${file.day}` : null);
+export const dayLabel = (file: CaseFile) => file.preEvent ? "Pre-event" : file.day ? `Day ${file.day}` : null;

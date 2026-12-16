@@ -170,6 +170,7 @@ export function EventCaseFile({ slug }: { slug: string }) {
     ["Time", known(file.time)],
     ["Venue", known(file.venue)],
     ["Fee", known(file.fee)],
+    ["Prize pool", known(file.prizePool)],
     ["Registration deadline", file.registrationDeadline ?? null],
   ];
   const chapters = ["The case file", "The evidence", ...(related.length ? ["Related files"] : [])];
