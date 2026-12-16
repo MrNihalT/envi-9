@@ -460,7 +460,7 @@
 }
 @media (prefers-reduced-motion:reduce) { .intro-asylum-title { animation:none; } }
 .intro-overlay { background:radial-gradient(circle at 50% 47%,#301d33 0%,#0a0d0d 62%,#030506 100%) !important; }
-.envi9 .schedule-band { position:relative; isolation:isolate; overflow:clip; padding-block:clamp(1.5rem,3vw,3rem); background:#101814; }
+.envi9 .schedule-band { position:relative; isolation:isolate; overflow:clip; padding-block:clamp(1.5rem,3vw,3rem); background:#0e1012; }
 .envi9 .schedule-section { background:#111b16; border:1px solid #718261; padding-inline:clamp(1.4rem,4vw,4rem); box-shadow:0 16px 35px #0006; }
 .envi9 .day-tabs { border-color:#718261; }
 .envi9 .day-tabs button>.day-pill { background:#bfd477; }

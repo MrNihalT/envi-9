@@ -108,7 +108,6 @@ export function ScheduleTimeline() {
   }
 
   return <section id="schedule" className="schedule-section wrap" aria-labelledby="schedule-title">
-    <div className="schedule-watermark" aria-hidden="true">AFTER DARK.</div>
     <div className="schedule-head">
       <div>
         <p className="kicker"><CalendarDays size={16} aria-hidden="true" /> JANUARY 11–12, 2027</p>

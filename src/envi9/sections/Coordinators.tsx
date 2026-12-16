@@ -1,18 +1,13 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowUpRight, Bug, Mail, Phone, Search, Spade, X } from "lucide-react";
+import { ArrowUpRight, Bug, LifeBuoy, Mail, Phone, Search, X } from "lucide-react";
 import { useModalDialog } from "../components/useModalDialog";
 import { emailParts, telOf } from "../data/contacts";
 import { deskById, desks, generalDesk, searchPeople, whatsappLink, whatsappNumber, type Desk, type Person } from "../data/supportDirectory";
 
-/**
- * Contact and support, event first: pick an event tile to open its coordinators, or search everyone at once.
- * Tiles reuse the crew palettes (sage, crimson, rose, gold, plum, teal, midnight, ember) and suit patterns.
- * Data: events.json `coordinators` + public/envi9/contactAndSupport/contactAndSupport.json (see supportDirectory.ts).
- */
-const palettes = ["sage", "crimson", "rose", "gold", "plum", "teal", "midnight", "ember"];
-const paletteOf = (desk: Desk) => (desk.general ? "gold" : desk.website ? "plum" : palettes[desks.indexOf(desk) % palettes.length]);
+const eventDesks = desks.filter(desk => !desk.general && !desk.website);
+const helpDesks = desks.filter(desk => desk.general || desk.website);
 const countLabel = (count: number) => (count ? `${count} ${count === 1 ? "contact" : "contacts"}` : "Crew to be announced");
 
 /** A chat bubble with a handset: marks a number that opens WhatsApp. */
@@ -68,12 +63,11 @@ function CrewDialog({ desk, onClose, onGeneralSupport }: { desk: Desk; onClose: 
   return <dialog ref={dialog} className="support-dialog" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}
     onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <motion.div className="support-panel support-panel-modal" data-accent={paletteOf(desk)}
+    <motion.div className="support-panel support-panel-modal"
       initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
       exit={reduced ? undefined : { opacity: 0, y: 6 }} transition={{ duration: reduced ? 0 : .18 }}>
       <button ref={close} type="button" className="support-close" onClick={onClose} aria-label="Close crew contacts"><X size={21} aria-hidden="true" /></button>
       <header className="support-panel-head">
-        <span className="support-panel-suit" aria-hidden="true">{desk.suit}</span>
         {desk.kind !== desk.title && <p className="support-panel-kind">{desk.kind}</p>}
         <h3 id={titleId}>{desk.title}</h3>
         {desk.description && <p className="support-panel-text">{desk.description}</p>}
@@ -87,36 +81,60 @@ function CrewDialog({ desk, onClose, onGeneralSupport }: { desk: Desk; onClose: 
   </dialog>;
 }
 
+function DeskEntry({ desk, onChoose }: { desk: Desk; onChoose: (desk: Desk) => void }) {
+  const summary = desk.website ? "Broken links and site issues"
+    : desk.general ? "Registration, venues and festival enquiries"
+    : desk.people.map(person => person.name).join(" · ") || "Crew to be announced";
+
+  return <li>
+    <button type="button" className="support-tile" aria-haspopup="dialog" onClick={event => {
+      event.currentTarget.focus({ preventScroll: true });
+      onChoose(desk);
+    }}>
+      <span className="support-tile-mark" aria-hidden="true">
+        {desk.website ? <Bug size={19} /> : desk.general ? <LifeBuoy size={19} /> : desk.suit}
+      </span>
+      <span className="support-tile-copy">
+        <strong>{desk.title}</strong>
+        <span>{summary}</span>
+      </span>
+      <ArrowUpRight className="support-tile-arrow" size={18} aria-hidden="true" />
+    </button>
+  </li>;
+}
+
 export function Coordinators() {
   const [desk, selectDesk] = useState<Desk | null>(null);
   const [query, setQuery] = useState("");
   const uid = useId();
+  const searchInput = useRef<HTMLInputElement>(null);
   const searching = query.trim().length > 0;
   const results = searching ? searchPeople(query) : [];
 
   return (
     <section id="coordinators" className="coordinators" aria-labelledby="coordinators-title">
       <div className="wrap">
-        <div className="support-heading">
+        <header className="support-heading">
           <div>
-            <p className="kicker"><Spade size={14} fill="currentColor" aria-hidden="true" /> CONTACT AND SUPPORT</p>
-            <h2 id="coordinators-title">Lost? Find <em>your crew.</em></h2>
+            <p className="kicker">Contact and support</p>
+            <h2 id="coordinators-title">Find <em>your crew.</em></h2>
           </div>
-          <p className="support-intro">Pick an event to find its coordinators, or search by name.</p>
-        </div>
-
-        <div className="support-search">
-          <label htmlFor={`${uid}-search`} className="sr-only">Search coordinators by name, role or event</label>
-          <Search size={20} aria-hidden="true" />
-          <input id={`${uid}-search`} type="search" value={query} onChange={change => setQuery(change.target.value)}
-            placeholder="Search a name, role or event" autoComplete="off" enterKeyHint="search"
-            aria-controls={searching ? `${uid}-results` : undefined} />
-          {searching && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={18} aria-hidden="true" /></button>}
-        </div>
+          <div className="support-search">
+            <label htmlFor={`${uid}-search`} className="sr-only">Search coordinators by name, role or event</label>
+            <Search size={19} aria-hidden="true" />
+            <input ref={searchInput} id={`${uid}-search`} type="search" value={query} onChange={change => setQuery(change.target.value)}
+              placeholder="Search name, role or event" autoComplete="off" enterKeyHint="search"
+              aria-controls={searching ? `${uid}-results` : undefined} />
+            {searching && <button type="button" onClick={() => {
+              setQuery("");
+              searchInput.current?.focus();
+            }} aria-label="Clear search"><X size={18} aria-hidden="true" /></button>}
+          </div>
+        </header>
 
         <p className="sr-only" role="status">{searching ? `${results.length} matching contacts` : ""}</p>
         {searching ? (
-          <div id={`${uid}-results`} className="support-panel support-results" data-accent="midnight" aria-labelledby={`${uid}-results-title`}>
+          <div id={`${uid}-results`} className="support-panel support-results" aria-labelledby={`${uid}-results-title`}>
             <header className="support-panel-head">
               <p className="support-panel-kind">Search results</p>
               <h3 id={`${uid}-results-title`}>{results.length ? countLabel(results.length) : "No one found"}</h3>
@@ -130,28 +148,14 @@ export function Coordinators() {
           </div>
         ) : (
           <nav className="support-directory" aria-label="Event and support contacts">
-            <ul role="list">
-              {desks.map(item => (
-                <li key={item.id}>
-                  <button type="button" className="support-tile" data-accent={paletteOf(item)} data-desk={item.website ? "website" : undefined}
-                    aria-haspopup="dialog" onClick={event => {
-                      event.currentTarget.focus({ preventScroll: true });
-                      selectDesk(item);
-                    }}>
-                    <span className="support-tile-mark" aria-hidden="true">{item.website ? <Bug size={18} /> : item.suit}</span>
-                    <span className="support-tile-kind">{item.kind === item.title ? "Event crew" : item.kind}</span>
-                    <strong>{item.title}</strong>
-                    <span className="support-tile-detail">
-                      {item.website ? "Broken links and site issues" : item.general ? "Registration, venues and more"
-                        : item.people.slice(0, 2).map(person => person.name).join(" · ")}
-                    </span>
-                    <span className="support-tile-footer">
-                      <span className="support-tile-count">{countLabel(item.people.length)}</span>
-                      <ArrowUpRight size={18} aria-hidden="true" />
-                    </span>
-                  </button>
-                </li>
-              ))}
+            <div className="support-directory-sheet">
+              <h3 id={`${uid}-directory`}>Event coordinators</h3>
+              <ul role="list" aria-labelledby={`${uid}-directory`}>
+                {eventDesks.map(item => <DeskEntry key={item.id} desk={item} onChoose={selectDesk} />)}
+              </ul>
+            </div>
+            <ul className="support-desks" role="list" aria-label="Festival and website support">
+              {helpDesks.map(item => <DeskEntry key={item.id} desk={item} onChoose={selectDesk} />)}
             </ul>
           </nav>
         )}
