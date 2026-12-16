@@ -190,6 +190,26 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
   background: linear-gradient(0deg, #10121ce6, transparent 34%, transparent 78%, #0b1017c2);
   pointer-events: none;
 }
+.ld-booking[data-stage="hall"] {
+  background: radial-gradient(ellipse at center, transparent 37%, #090b13c7 100%);
+}
+.ld-booking::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #090b11;
+  opacity: 0;
+  pointer-events: none;
+}
+.ld-booking[data-stage="hall"]::before { animation: ld-hall-blackout var(--ld-capture-approach) linear both; }
+.ld-booking[data-stage="booking"]::before { animation: ld-booking-open .26s ease-out both; }
+.ld-booking header { position: relative; }
+@keyframes ld-hall-blackout {
+  0%, 53% { opacity: 0; }
+  69% { opacity: .25; }
+  97%, 100% { opacity: 1; }
+}
+@keyframes ld-booking-open { from { opacity: 1; } to { opacity: 0; } }
 .ld-booking header {
   display: flex;
   justify-content: space-between;
@@ -234,7 +254,9 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@media (prefers-reduced-motion: reduce) { .ld-capture-title { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ld-capture-title, .ld-booking[data-stage]::before { animation: none; }
+}
 .ld-panel { width: min(100%, 550px); margin: auto; padding: clamp(20px, 4vw, 38px); border: 1px solid var(--ld-rule); background: #192629; box-shadow: 7px 7px 0 #502f59; }
 .ld-panel h1 { font-size: clamp(48px, 8vw, 79px); }
 .ld-panel p { margin-bottom: 15px; }

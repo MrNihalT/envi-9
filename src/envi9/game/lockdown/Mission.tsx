@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ArrowLeftRight, CloudFog, Crosshair, Flashlight, Footprints, Hand, Map as MapIcon, Pause, Volume2, VolumeX } from "lucide-react";
 import { launch, view } from "./engine";
 import { KIT, makeRun, nextObjective, type Contract } from "./model";
 import FloorPlan from "./FloorPlan";
 import ObjectivePointer from "./ObjectivePointer";
+import { CAPTURE_APPROACH_MS } from "./captureTiming";
 
 const clearInput = { forward: 0, strafe: 0, sprint: false };
 const KEYS = new Set(["w", "a", "s", "d", "shift", "arrowleft", "arrowright", "arrowup", "arrowdown"]);
@@ -32,7 +33,8 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
   const [best, setBest] = useState(() => readBest(contract));
   const active = hud.phase === "playing" && !error;
   const won = hud.phase === "won";
-  const capturing = hud.capturing && !error;
+  const capturing = hud.captureStage !== null && !error;
+  const hallwayCapture = hud.captureStage === "hall";
   const booked = hud.phase === "caught" && !error;
   const danger = active && hud.seen;
   const alert = active && !hud.distraction ? (danger ? 3 : hud.threat) : 0;
@@ -190,7 +192,7 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
       </div>}
       <div className="ld-ui" ref={ui}>
         <header className="ld-hud-top">
-          <div className="ld-timer"><span>{contract === "story" ? "STORY" : "BLACKOUT"}</span><strong>{format(hud.time)}</strong></div>
+          <div className="ld-timer"><span>{contract === "story" ? "STANDARD" : "BLACKOUT"}</span><strong>{format(hud.time)}</strong></div>
           <div className="ld-suspicion" data-alert={hud.seen || undefined}>
             <span>{hud.distraction ? `DISTRACTED · ${hud.distraction}S` : hud.seen ? "BATMAN SEES YOU" : hud.alarm ? "LOSING SIGHT" : "SUSPICION"}</span>
             <div role="meter" aria-label="Batman’s suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={hud.alarm}>
@@ -208,7 +210,6 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
         <ol className="ld-objectives" aria-label="Objectives">
           <li data-done={hud.key || undefined}>{hud.key ? "✓" : "◇"} Key</li>
           {contract === "blackout" && <li data-done={hud.power || undefined}>{hud.power ? "✓" : "◇"} Power</li>}
-          <li data-done={hud.tricked || undefined}>{hud.tricked ? "✓" : "◇"} Lure</li>
           <li data-done={hud.rescued || undefined}>{hud.rescued ? "✓" : "◇"} Harley</li>
           <li>◇ Garage</li>
         </ol>
@@ -277,25 +278,28 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
               <span>{!hud.gadgetReady && hud.charges > 0 ? "Resetting" : tool.action}</span><small>{hud.charges}</small><kbd>Q</kbd>
             </button>
             <button className="ld-use" type="button" onClick={() => game.current?.use()} disabled={!hud.prompt}>
-              <Hand aria-hidden="true" size={21}/><span>Interact</span><kbd>E</kbd>
+              <Hand aria-hidden="true" size={21}/><span>{hud.prompt === "Unlock Cell 09" ? "Unlock" : "Interact"}</span><kbd>E</kbd>
             </button>
           </div>
         </footer>
       </div>
-      {capturing && <section className="ld-booking" aria-labelledby="ld-busted" aria-describedby="ld-capture-detail">
-        <header><span>ARKHAM SECURITY</span><span>BOOKING / 09</span></header>
-        <div className="ld-capture-title">
-          <p>The Joker</p>
-          <h1 id="ld-busted">Busted.</h1>
-          <p id="ld-capture-detail" role="status">Batman caught Joker.</p>
-        </div>
+      {capturing && <section className="ld-booking" data-stage={hud.captureStage} style={{ "--ld-capture-approach": `${CAPTURE_APPROACH_MS}ms` } as CSSProperties}
+        aria-label={hallwayCapture ? "Batman caught Joker" : undefined} aria-labelledby={hallwayCapture ? undefined : "ld-busted"}>
+        {!hallwayCapture && <>
+          <header><span>ARKHAM SECURITY</span><span>BOOKING / 09</span></header>
+          <div className="ld-capture-title">
+            <p>The Joker</p>
+            <h1 id="ld-busted">Busted.</h1>
+            <p role="status">Batman caught Joker.</p>
+          </div>
+        </>}
         <button className="ld-capture-skip" type="button" ref={skipCapture} onClick={() => game.current?.skipCapture()}>Skip to results <span aria-hidden="true">↗</span></button>
       </section>}
       {!active && !capturing && <div className="ld-curtain" data-booked={booked || undefined}>
         <section className="ld-panel" aria-labelledby="ld-result">
-          <p className="ld-eyebrow">{contract === "story" ? "Arkham / Story" : "Arkham / Blackout"}</p>
+          <p className="ld-eyebrow">{contract === "story" ? "Arkham / Standard" : "Arkham / Blackout"}</p>
           <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
-          <p>{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}${hud.assisted ? " from the key checkpoint" : ""}.` : checkpoint ? "The key is secured. Retry from Records and send Batman west using the intercom." : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Use a decoy to move him or fog to break his line of sight.`}</p>
+          <p>{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}${hud.assisted ? " from the key checkpoint" : ""}.` : checkpoint ? "Your key is secured. Retry from Records and unlock Cell 09 in Holding." : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Use a decoy to move him or fog to break his line of sight.`}</p>
           {won && <dl className="ld-score">
             <div><dt>{hud.assisted ? "Checkpoint score" : "Score"}</dt><dd>{hud.score.total}</dd></div>
             <div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div>
@@ -304,7 +308,7 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
           {hud.phase === "paused" && !error && <ul className="ld-pause-help">
             <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Tap Sprint to toggle running.</li>
             <li className="ld-key-copy">WASD moves. Drag the scene or use the arrow keys to look.</li>
-            <li>Find the key, then use the intercom outside Records to lure Batman away from Harley’s cell.</li>
+            <li>Use the key at the front of Cell 09. The intercom outside Records can buy you time by sending Batman west.</li>
             <li className="ld-touch-copy">Tap the gadget name to switch between the flag gun and pocket fog.</li>
             <li className="ld-key-copy">Q uses your gadget. R switches between the flag gun and pocket fog.</li>
             <li>Use Map for directions. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>

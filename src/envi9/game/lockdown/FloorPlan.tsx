@@ -4,8 +4,8 @@ import { CELL, gateOpen, nextObjective, PLAN, route, TASKS } from "./model";
 
 const CELL_SIZE = 16;
 const WORLD_SCALE = CELL_SIZE / CELL;
-const ROOM_NAMES = { K: "Key", L: "Intercom", F: "Power", H: "Harley", X: "Exit" };
-const ROOM_ICONS = { K: "K", L: "I", F: "P", H: "H", X: "X" };
+const ROOM_NAMES = { K: "Key", L: "Intercom", F: "Power", G: "Cell 09", X: "Exit" };
+const ROOM_ICONS = { K: "K", L: "I", F: "P", G: "H", X: "X" };
 const center = (n: number) => n * WORLD_SCALE + CELL_SIZE / 2;
 
 function roomShade(x: number, z: number) {
@@ -71,7 +71,7 @@ export default function FloorPlan({ hud }: { hud: Hud }) {
     ctx.textBaseline = "middle";
     for (const point of TASKS) {
       if (point.kind === "c" || point.kind === "F" && (contract === "story" || power) ||
-        point.kind === "K" && key || point.kind === "H" && rescued) continue;
+        point.kind === "K" && key || point.kind === "G" && rescued) continue;
       const x = center(point.x);
       const z = center(point.z);
       const icon = ROOM_ICONS[point.kind as keyof typeof ROOM_ICONS];
@@ -91,7 +91,7 @@ export default function FloorPlan({ hud }: { hud: Hud }) {
     <p><b>{current.room}</b> · {contract === "story" ? "Follow the dashed route" : "Find the highlighted marker"}</p>
     <ul className="ld-map-key" aria-label="Symbols">
       {Object.entries(ROOM_NAMES).filter(([id]) => id !== "F" || contract === "blackout").map(([id, name]) =>
-        <li key={id} data-done={(id === "K" && key) || (id === "L" && tricked) || (id === "F" && power) || (id === "H" && rescued) || undefined}>
+        <li key={id} data-done={(id === "K" && key) || (id === "L" && tricked) || (id === "F" && power) || (id === "G" && rescued) || undefined}>
           <b>{ROOM_ICONS[id as keyof typeof ROOM_ICONS]}</b> {name}
         </li>)}
     </ul>

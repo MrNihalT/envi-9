@@ -3,7 +3,7 @@ import type { Vec, Workshop } from "./meshWorkshop";
 import { makeBookingFace } from "./bookingFace";
 
 type Role = "batman" | "joker" | "harley";
-type FigurePose = "idle" | "walk" | "search" | "pursue" | "follow" | "surrender";
+type FigurePose = "idle" | "walk" | "search" | "pursue" | "follow" | "surrender" | "capture";
 type Pose = {
   mode: FigurePose;
   time: number;
@@ -301,8 +301,9 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, gra
     const breath = reduced ? 0 : Math.sin(time * 2.2);
     const march = mode === "pursue" ? 1.26 : 1;
     const surrender = caught ? intensity : 0;
+    const capture = mode === "capture" ? intensity : 0;
     hips.position.y = motion * Math.abs(Math.sin(stride)) * .027;
-    body.rotation.set(motion * .084 * march, motion * Math.sin(stride) * .050, breath * .010 + surrender * -.06);
+    body.rotation.set(motion * .084 * march + capture * .11, motion * Math.sin(stride) * .050 - capture * .14, breath * .010 + surrender * -.06);
     head.rotation.set(
       search ? -.11 + breath * .085 : surrender * -.23,
       search ? (reduced ? .24 : Math.sin(time * 2.62) * .39) : -.05 * motion * Math.sin(stride),
@@ -313,8 +314,9 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, gra
       const swing = Math.cos(stride + i * Math.PI);
       limb.thigh.rotation.x = swing * .48 * motion * march;
       limb.knee.rotation.x = Math.max(0, -swing) * .65 * motion;
-      limb.upper.rotation.set(-swing * .44 * motion - surrender * .12, 0, side * (.09 + surrender * .81));
-      limb.elbow.rotation.set(-.065 - .22 * motion - surrender * .54, 0, side * surrender * 1.42);
+      const reach = i === 1 ? capture : capture * .28;
+      limb.upper.rotation.set(-swing * .44 * motion - surrender * .12 + reach * 1.36, -side * reach * .18, side * (.09 + surrender * .81 + reach * .12));
+      limb.elbow.rotation.set(-.065 - .22 * motion - surrender * .54 + reach * .33, 0, side * surrender * 1.42);
       limb.palm.rotation.set(surrender * .29, side * (surrender * .40 - .05), 0);
     }
     if (cape?.morphTargetInfluences) {

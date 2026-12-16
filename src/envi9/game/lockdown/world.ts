@@ -1,5 +1,5 @@
 import * as T from "three";
-import { CELL, PLAN, TASKS, distance, gateOpen, nextObjective, type Run } from "./model";
+import { CELL, PLAN, TASKS, distance, gateOpen, heading, nextObjective, wrapAngle, type Run } from "./model";
 import { createViewModel } from "./viewModel";
 import { createFigure } from "./figures";
 import { workshop } from "./meshWorkshop";
@@ -385,7 +385,9 @@ export function createWorld(renderer: T.WebGLRenderer) {
       dynamic(body, box, 0x5f3979, [0, 1.16, .043], [.13, .13, .02]).rotation.z = Math.PI / 4;
     }
     const beacon = new T.Sprite(m(new T.SpriteMaterial({ map: glowMap, color, transparent: true, depthWrite: false, opacity: .78, blending: T.AdditiveBlending })));
-    beacon.position.y = task.kind === "H" ? 1.85 : 1.18; beacon.scale.set(1.0, 1.0, 1);
+    if (task.kind === "G") beacon.position.set(.68, 1.22, -1.12);
+    else beacon.position.y = 1.18;
+    beacon.scale.set(1, 1, 1);
     root.add(beacon); scene.add(root);
     return { root, beacon, task, evidence, intercom };
   });
@@ -425,6 +427,34 @@ export function createWorld(renderer: T.WebGLRenderer) {
   const dust = new T.Points(g(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(dustBuffer, 3))), m(new T.PointsMaterial({ map: glowMap, color: 0xbcebd7, size: .075, opacity: .39, transparent: true, depthWrite: false })));
   scene.add(dust);
   let width = 0, height = 0, resolution = 1;
+
+  function poseCapture(run: Run, time: number) {
+    const blend = T.MathUtils.smoothstep;
+    const range = distance(run.player, run.bat);
+    const facing = range > .05 ? heading(run.player, run.bat) : run.yaw;
+    const turn = blend(time, 0, .42);
+    const approach = blend(time, .06, .62);
+    const fall = blend(time, .66, .95);
+    const impact = blend(time, .59, .67) * (1 - blend(time, .68, .89));
+    const reach = blend(time, .38, .63) * (1 - blend(time, .68, .88));
+    const near = T.MathUtils.lerp(Math.max(.48, range), Math.min(Math.max(.48, range), .96), approach);
+    camera.position.y = 1.68 - fall * .56 + impact * .055;
+    camera.rotation.set(
+      T.MathUtils.lerp(run.pitch, .075, turn) + impact * .16 - fall * .23,
+      run.yaw + wrapAngle(facing - run.yaw) * turn - impact * .11,
+      impact * .14 - fall * .23,
+    );
+    bat.root.position.set(run.player.x - Math.sin(facing) * near, 0, run.player.z - Math.cos(facing) * near);
+    bat.root.rotation.y = run.bat.yaw + wrapAngle(facing + Math.PI - run.bat.yaw) * turn;
+    bat.pose({
+      mode: time < .4 ? "pursue" : "capture",
+      time: run.time + time * 1.46, stride: run.batTravel * Math.PI / .86 + approach * range * 3.4,
+      intensity: reach, reduced: false,
+    });
+    eyeLamp.intensity = 8;
+    torch.intensity *= 1 - fall * .81;
+  }
+
   return {
     resize(w: number, h: number, quality: number) {
       if (width === w && height === h && resolution === quality) return;
@@ -436,7 +466,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
       camera.updateProjectionMatrix();
       viewModel.resize(camera.aspect);
     },
-    draw(run: Run, reduced: boolean, dt: number, eye: boolean) {
+    draw(run: Run, reduced: boolean, dt: number, eye: boolean, capture?: number) {
       const bob = reduced ? 0 : Math.sin(run.time * (run.sprint ? 13 : 9)) * Math.min(.035, run.motion * .011);
       camera.position.set(run.player.x, 1.68 + bob, run.player.z);
       camera.rotation.set(run.pitch, run.yaw, 0);
@@ -454,6 +484,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
         time: run.time, stride: run.batTravel * Math.PI / .86, reduced,
       });
       eyeLamp.intensity = run.visible ? 38 : distracted ? 12 : 24;
+      if (capture !== undefined) poseCapture(run, capture);
       harley.root.position.set(run.harley.x, 0, run.harley.z);
       harley.root.rotation.y = run.harley.yaw;
       harley.pose({
@@ -463,7 +494,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
       const objective = nextObjective(run).kind;
       for (const { root, beacon, task, evidence, intercom } of items) {
         const collected = run.used.has(task.id);
-        root.visible = (!collected || task.kind === "K") && (task.kind !== "H" || unlocked) && (task.kind !== "F" || run.contract === "blackout");
+        root.visible = (!collected || task.kind === "K") && (task.kind !== "F" || run.contract === "blackout");
         beacon.visible = !collected;
         beacon.material.opacity = objective === task.kind ? (reduced ? .82 : .66 + Math.sin(run.time * 2.1 + task.id) * .17) : .21;
         evidence?.draw(run.time, reduced, collected);
@@ -487,7 +518,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
       }
       dust.position.y = reduced ? 0 : Math.sin(run.time * .34) * .22;
       renderer.render(scene, camera);
-      viewModel.draw({
+      if (capture === undefined || capture < .33) viewModel.draw({
         time: run.time, motion: run.motion, sprint: run.sprint, sinceFire: pulse,
         sinceSwap: run.time - run.equippedAt, kit: run.kit, lastGadget: run.lastGadget, reduced,
       });

@@ -2,14 +2,19 @@ import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
 import { chargesLeft, clamp, equipNext, getScore, gadget, gadgetReady, interact, makeRun, patrolSense, restartRun, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 import { createCapture } from "./capture";
+import { CAPTURE_APPROACH_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
 import { loadBookingFace } from "./bookingFace";
 import { createSound } from "./sound";
 
-export function view(run: Run, torch = true, capturing = false) {
+type CaptureStage = "hall" | "booking" | null;
+
+export function view(run: Run, torch = true, captureStage: CaptureStage = null) {
   const sense = patrolSense(run);
   const target = targetAt(run);
+  const prompt = target?.kind === "G" && (!run.key || run.contract === "blackout" && !run.power) ? "Inspect Cell 09" :
+    target?.kind === "F" && !run.key ? "Inspect the locked relay" : target?.name ?? "";
   return {
-    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, capturing,
+    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, captureStage,
     alarm: Math.round(run.alert * 100), seen: run.visible, power: run.power, key: run.key,
     rescued: run.rescued, cards: run.cards, charges: chargesLeft(run), torch, tricked: run.tricked,
     kit: run.kit, popCharges: run.charges, fogCharges: run.fogCharges, assisted: run.assisted,
@@ -18,7 +23,7 @@ export function view(run: Run, torch = true, capturing = false) {
     concealment: Math.max(0, Math.ceil(run.smokeUntil - run.time)),
     threat: sense.strength, direction: sense.direction, running: run.sprint && run.motion > 1.5,
     gadgetReady: gadgetReady(run),
-    prompt: target?.kind === "F" && !run.key ? "Inspect the locked relay" : target?.name ?? "",
+    prompt,
     message: run.messageUntil > run.time ? run.message : "",
     score: getScore(run), player: { ...run.player }, yaw: run.yaw,
   };
@@ -36,7 +41,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   const world = createWorld(renderer);
   const bookingArt = loadBookingFace();
   let bookingRoom: ReturnType<typeof createCapture> | null = null;
-  let captureStart = 0, captureProgress = 0, captureFrame = -1, capturing = false;
+  let captureStart = 0, captureElapsed = 0, captureFrame = -1, capturing = false;
   let run = makeRun(contract), input = idle, torch = true;
   let frame = 0, last = 0, debt = 0, lastDraw = 0, lastHud = 0, slow = 0, dynScale = 1;
   let lookX = 0, lookY = 0, nextStep = 0;
@@ -44,14 +49,20 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   let touchYaw = 0, touchPitch = 0;
   const sound = createSound(audio);
   const { tone } = sound;
+  const hallCapture = () => capturing && !reduced.matches && captureElapsed < CAPTURE_APPROACH_MS;
   const redraw = (dt: number) => {
     if (run.phase === "caught" && bookingRoom) {
-      bookingRoom.draw(captureProgress, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)), reduced.matches);
+      if (hallCapture()) {
+        world.draw(run, false, dt, torch, captureElapsed / CAPTURE_APPROACH_MS);
+        return;
+      }
+      const progress = clamp((captureElapsed - CAPTURE_APPROACH_MS) / (CAPTURE_TOTAL_MS - CAPTURE_APPROACH_MS), 0, 1);
+      bookingRoom.draw(progress, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)), reduced.matches);
     } else {
       world.draw(run, reduced.matches, dt, torch);
     }
   };
-  const emit = () => onHud(view(run, torch, capturing));
+  const emit = () => onHud(view(run, torch, capturing ? (hallCapture() ? "hall" : "booking") : null));
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -67,32 +78,43 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     if (!capturing) return;
     stop();
     capturing = false;
-    captureProgress = 1;
+    captureElapsed = CAPTURE_TOTAL_MS;
+    sound.silence();
     redraw(0);
     emit();
   }
   function playCapture(now: number) {
     if (!capturing) return;
-    const duration = reduced.matches ? 1800 : 4200;
-    captureProgress = clamp((now - captureStart) / duration, 0, 1);
-    if (captureProgress >= 1) { finishCapture(); return; }
-    if (!reduced.matches && now - captureFrame >= (phone ? 30 : 12)) {
+    const previous = captureElapsed;
+    captureElapsed = now - captureStart;
+    const duration = reduced.matches ? 900 : CAPTURE_TOTAL_MS;
+    if (captureElapsed >= duration) { finishCapture(); return; }
+    if (!reduced.matches) {
+      if (previous < 480 && captureElapsed >= 480) tone(81, 39, .075, .19, "triangle");
+      if (previous < 950 && captureElapsed >= 950) {
+        tone(120, 31, .12, .22);
+        tone(186, 64, .055, .30, "triangle");
+      }
+    }
+    const cut = previous < CAPTURE_APPROACH_MS && captureElapsed >= CAPTURE_APPROACH_MS;
+    if (cut || !reduced.matches && now - captureFrame >= (phone ? 30 : 12)) {
       redraw(0);
       captureFrame = now;
     }
+    if (cut) emit();
     frame = requestAnimationFrame(playCapture);
   }
-  function finishRun(now: number) {
+  function finishRun() {
     stop();
     sound.silence();
     if (run.phase === "caught") {
       try { bookingRoom ??= createCapture(renderer, bookingArt); }
       catch { emit(); return; }
-      captureStart = now;
-      captureFrame = now;
-      captureProgress = 0;
+      captureStart = performance.now();
+      captureFrame = captureStart;
+      captureElapsed = 0;
       capturing = true;
-      tone(170, 45, .10, .4);
+      tone(145, 66, .075, .28);
       frame = requestAnimationFrame(playCapture);
     }
     redraw(0);
@@ -115,7 +137,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       step(run, input, 1 / 60);
       debt -= 1 / 60;
     }
-    if (run.phase !== "playing") { finishRun(now); return; }
+    if (run.phase !== "playing") { finishRun(); return; }
     if (!wasSeen && run.visible) tone(135, 58, .11, .32);
     const boot = Math.floor(run.batTravel / .86);
     if (boot !== lastBoot) {
@@ -132,7 +154,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       lastDraw = now;
     }
     if (now - lastHud > 83) {
-      const hud = view(run, torch, capturing);
+      const hud = view(run, torch);
       if (!hud.distraction && hud.threat && run.time >= pulseAt) {
         sound.heartbeat(hud.threat === 2);
         pulseAt = run.time + (hud.threat === 2 ? .72 : 1.23);
@@ -174,9 +196,13 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     turn(x: number, y: number) { lookX = x; lookY = y; },
     use() {
       const before = run.used.size;
+      const alreadyFreed = run.rescued;
       const lureBefore = run.untilLured;
       interact(run);
-      if (run.used.size > before) tone(480, 860, .068, .22, "sine");
+      if (run.rescued && !alreadyFreed) {
+        tone(207, 432, .075, .14);
+        tone(102, 55, .059, .3, "triangle", .10);
+      } else if (run.used.size > before) tone(480, 860, .068, .22, "sine");
       if (run.untilLured !== lureBefore) {
         tone(580, 880, .08, .18, "sine");
         tone(420, 300, .075, .3, "triangle", .20);
