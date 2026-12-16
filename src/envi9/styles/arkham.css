@@ -470,7 +470,7 @@
 .envi9 .schedule-note svg { color:#bfd477; }
 .envi9 :is(.section-title,.footer-callout,.asylum-step h2) { text-transform:uppercase; -webkit-mask-image:url('/scratch-type-mask.svg'); mask-image:url('/scratch-type-mask.svg'); -webkit-mask-size:360px 170px; mask-size:360px 170px; }
 
-/* Event file dialog (EventQRModal): card-art hero, quick facts, poster. Main-site palette and type. */
+/* Event file dialog foundations. */
 .evd-overlay { --acc:#d5e8b6; position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left)); background:rgba(9,12,13,.86); }
 .evd-overlay[data-category="Battle"] { --acc:#e9bcbf; }
 .evd-overlay[data-category="Create"] { --acc:#e3cee9; }
@@ -570,15 +570,6 @@
   .footer-event-grid > li:last-child:nth-child(2n) .footer-event-photo img { object-position:50% 28%; }
 }
 
-/* Focus grid (EventFiles). JS writes fr track lists and a fixed height. Cards keep their cells and order;
-   only track sizes change, so the hovered card grows in place. */
-.footer-event-grid[data-focus-grid] { transition:grid-template-columns .45s cubic-bezier(.22,.8,.24,1),grid-template-rows .45s cubic-bezier(.22,.8,.24,1); }
-.footer-event-grid[data-focus-grid] > li { min-width:0; min-height:0; }
-.footer-event-grid[data-focus-grid] .footer-event-card { min-height:0; }
-.footer-event-more { display:block; max-width:36ch; max-height:0; margin-top:0; overflow:hidden; opacity:0; color:#d6dccb; font:400 .95rem/1.45 "Barlow",Arial,sans-serif; transform:translateY(6px); transition:opacity .25s ease,transform .25s ease; }
-.footer-event-grid > li[data-expanded] .footer-event-more { max-height:none; margin-top:.45rem; opacity:1; transform:none; transition-delay:.15s; }
-@media (prefers-reduced-motion:reduce) { .footer-event-grid[data-focus-grid],.footer-event-more { transition:none; } }
-
 /* Sponsors rotunda: side card beside the pointer, naming the site a click opens. Positioned by transform only. */
 .sponsor-hover-card { position:absolute; top:0; left:0; z-index:3; display:grid; gap:.3rem; width:min(17.5rem,calc(100% - 16px)); padding:.8rem .95rem .85rem; border:1px solid #eaf0dd68; border-radius:16px; background:linear-gradient(165deg,#34443ef7,#151c20f7 75%); box-shadow:inset 0 1px 1px #fff4,0 10px 30px #000a; color:#eef1e4; font:500 .82rem/1.35 "Barlow",sans-serif; pointer-events:none; transform:translate3d(-999px,-999px,0); }
 .sponsor-hover-card[hidden] { display:none; }
@@ -659,12 +650,6 @@
 @media (max-width:700px) { .envi9 .schedule-list li { grid-template-columns:minmax(0,1fr) auto; gap:.3rem .8rem; min-height:0; padding:.95rem 0; } .envi9 .schedule-list strong { grid-column:1/-1; } .envi9 .schedule-list li > span { grid-column:1; } .envi9 .schedule-list small { grid-column:2; align-self:end; max-width:7rem; } }
 @media (max-width:460px) { .envi9 .schedule-list li { grid-template-columns:1fr; } .envi9 .schedule-list strong,.envi9 .schedule-list li > span,.envi9 .schedule-list small { grid-column:1; text-align:left; max-width:none; } }
 
-/* Keep event cards visually stable on hover; focus is shown by an outline. */
-.envi9 .footer-event-card:hover::after { opacity:0; }
-.envi9 .footer-event-card:focus-visible::after { opacity:1; }
-.envi9 .footer-event-card:hover .footer-event-watermark { opacity:.07; }
-.envi9 .footer-event-card:hover .footer-event-photo img { transform:scale(1.02); }
-
 /* Event coordinators in the event dialog: name, then a tap-to-call number (44px targets). */
 .evd-coordinators ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1rem; margin:0; padding:0; list-style:none; border-top:1px solid #e4e9cf2b; }
 .evd-coordinators li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.1rem .75rem; padding:.2rem 0; border-bottom:1px solid #e4e9cf1f; }
@@ -675,6 +660,193 @@
 .evd-coordinators svg { color:#caddac; flex:none; }
 .evd-coord-actions { display:inline-flex; flex-wrap:wrap; align-items:center; gap:0 1rem; }
 @media (max-width:640px) { .evd-coordinators ul { grid-template-columns:1fr; } }
+
+/* Keep the pointer target in its original grid cell while the card lifts above it. */
+.footer-event-grid > li { position:relative; min-width:0; }
+.footer-event-grid > li:focus-within { z-index:2; }
+.footer-event-label { display:grid; gap:.35rem; }
+.footer-event-more { display:none; }
+.footer-event-card[data-event="efootball-tournament"] .footer-event-photo::after {
+  background:linear-gradient(0deg,#0b120ffa,#0b120fc4 48%,#0b120f28);
+}
+.footer-event-card:not(.footer-event-card-featured) { padding-top:4.8rem; }
+@media (min-width:701px) {
+  .footer-event-card:not(.footer-event-card-featured) .footer-event-content { padding-right:2.75rem; }
+}
+@media (min-width:701px) and (hover:hover) and (pointer:fine) {
+  .footer-event-card { --card-lift:1.095; transition:scale .26s ease,translate .26s ease; }
+  .footer-event-card-featured { --card-lift:1.025; }
+  .footer-event-card:not(.footer-event-card-featured) { min-height:clamp(222px,18vw,254px); }
+  .footer-event-grid > li:hover { z-index:3; }
+  .footer-event-grid > li:hover .footer-event-card,
+  .footer-event-card:focus-visible { scale:var(--card-lift); translate:0 -4px; }
+  .footer-event-card:not(.footer-event-card-featured) .footer-event-label {
+    transform:translateY(calc(2.6em + .4rem));
+    transition:transform .22s ease .08s;
+    font-size:.86rem;
+  }
+  .footer-event-card .footer-event-content .footer-event-more {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    max-width:42ch;
+    height:2lh;
+    overflow:hidden;
+    opacity:0;
+    color:#e3e4d6;
+    font:400 .86rem/1.3 "Barlow",sans-serif;
+    transition:opacity .08s ease;
+  }
+  .footer-event-grid > li:hover .footer-event-label,
+  .footer-event-card:focus-visible .footer-event-label { transform:none; transition-delay:0s; }
+  .footer-event-grid > li:hover .footer-event-more,
+  .footer-event-card:focus-visible .footer-event-more { opacity:1; transition-delay:.22s; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .footer-event-grid > li:hover .footer-event-card,
+  .footer-event-grid .footer-event-card:focus-visible { scale:none; translate:none; }
+  .footer-event-grid .footer-event-card,
+  .footer-event-grid .footer-event-card::after,
+  .footer-event-card:not(.footer-event-card-featured) .footer-event-label,
+  .footer-event-card .footer-event-content .footer-event-more { transition-duration:0s; }
+  .footer-event-grid > li:hover :is(.footer-event-label,.footer-event-more),
+  .footer-event-card:focus-visible :is(.footer-event-label,.footer-event-more) { transition-delay:0s; }
+}
+
+/* Ivory card stock on the front and a printed pattern on the rules side. */
+.evd-panel.evd-playing-card {
+  --card-stock:#eee6d4;
+  --card-ink:#27241f;
+  --card-rule:#6b594640;
+  --card-label:#645447;
+  width:min(100%,39rem);
+  height:min(88dvh,740px);
+  max-height:none;
+  overflow:hidden;
+  border:1px solid #c3a87b;
+  border-radius:20px;
+  background:#242126;
+  box-shadow:0 28px 80px #000b,0 0 0 4px #101010;
+  perspective:1400px;
+}
+.evd-playing-card .evd-close { z-index:8; width:44px; height:44px; }
+.evd-card-face { position:absolute; inset:0; display:flex; flex-direction:column; min-height:0; overflow:hidden; backface-visibility:hidden; }
+.evd-face-scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#957c60 transparent; }
+.evd-card-front { background:var(--card-stock); color:var(--card-ink); }
+.evd-card-front .evd-hero {
+  min-height:clamp(10rem,24dvh,14rem);
+  padding:3.4rem clamp(1.4rem,5vw,2.5rem) 1.15rem;
+  border-bottom:2px solid #b09369;
+  background:#1a191d;
+}
+.evd-card-front .evd-hero::after {
+  background:linear-gradient(0deg,#17151bef,transparent 95%),linear-gradient(90deg,#17151bb3,transparent 75%);
+}
+.evd-overlay[data-event="efootball-tournament"] .evd-hero::after {
+  background:linear-gradient(90deg,#17151bf2,#17151bd5 60%,#17151b4a),linear-gradient(0deg,#17151be8,transparent 75%);
+}
+.evd-card-front .evd-corner {
+  padding:.3rem .4rem;
+  border-color:#bda68080;
+  border-radius:5px;
+  background:#1d1921e8;
+  color:#ebd6af;
+}
+.evd-card-front .evd-hero-text { gap:.4rem; padding-right:0; }
+.evd-card-front .evd-eyebrow,
+.evd-back-heading .evd-eyebrow { margin:0; color:#e3caa3; font:600 .71rem/1.25 "Barlow",sans-serif; letter-spacing:.16em; }
+.evd-card-front .evd-title {
+  margin:0;
+  color:#faf1df;
+  font:580 clamp(2.1rem,6vw,3.5rem)/1.02 "Fraunces",Georgia,serif;
+  letter-spacing:-.045em;
+  text-wrap:balance;
+}
+.evd-card-front .evd-body {
+  padding:1.25rem clamp(1.4rem,5vw,2.5rem) 1.35rem;
+  background:linear-gradient(160deg,#f8f1e4,var(--card-stock));
+}
+.evd-card-front .evd-main { gap:1rem; }
+.evd-card-front .evd-lead {
+  max-width:49ch;
+  color:#37312a;
+  font:400 1.03rem/1.5 "Fraunces",Georgia,serif;
+}
+.evd-card-front .evd-quick { gap:0 1.2rem; border-color:var(--card-rule); }
+.evd-card-front .evd-quick > div { padding:.58rem 0 .66rem; border-color:var(--card-rule); }
+.evd-card-front .evd-quick dt { color:var(--card-label); font-weight:600; letter-spacing:.12em; }
+.evd-card-front .evd-quick dd { color:var(--card-ink); font:510 1rem/1.32 "Fraunces",Georgia,serif; }
+.evd-card-front .evd-quick .evd-prize { grid-column:1/-1; }
+.evd-prize dd { display:flex; flex-wrap:wrap; gap:.15rem 1.25rem; }
+.evd-card-front .evd-register p,
+.evd-card-front .evd-pay p { color:#514439; }
+.evd-card-front .evd-register-link {
+  min-width:44px;
+  min-height:44px;
+  padding:0;
+  border-radius:0;
+  background:none;
+  color:#602c44;
+  font:650 1.05rem/1.2 "Fraunces",Georgia,serif;
+  letter-spacing:0;
+  text-transform:none;
+  text-decoration:underline;
+  text-underline-offset:.24em;
+}
+.evd-card-front .evd-register-link:hover { color:#8a3158; }
+.evd-card-front .evd-register-link:active { transform:none; }
+.evd-card-front :is(.evd-body a,.evd-body button):focus-visible { outline-color:#602c44; }
+.evd-card-front .evd-pay { border-color:var(--card-rule); }
+.evd-card-front .evd-pay strong { color:var(--card-ink); }
+.evd-card-front .evd-copy { background:#392a35; color:#f8efdf; }
+.evd-card-front .evd-coordinators,
+.evd-card-front .evd-coordinators :is(ul,li) { border-color:var(--card-rule); }
+.evd-card-front .evd-coordinators h3 { color:var(--card-ink); font:550 1.2rem/1.2 "Fraunces",Georgia,serif; }
+.evd-card-front .evd-coordinators svg { color:#79576c; }
+.evd-flip-control {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.6rem;
+  flex:none;
+  width:100%;
+  min-height:44px;
+  padding:.55rem .9rem;
+  border-top:1px solid #ac90675c;
+  background:#251f28;
+  color:#f1dfbd;
+  font:600 .85rem/1.2 "Barlow",sans-serif;
+  letter-spacing:.06em;
+  cursor:pointer;
+}
+.evd-flip-control:hover { background:#382b39; }
+.evd-playing-card .evd-flip-control:focus-visible { outline-offset:-4px; }
+.evd-card-back { background:#25202a; }
+.evd-back-heading {
+  position:relative;
+  padding:2rem clamp(2.75rem,10vw,4rem);
+  border-bottom:1px solid #ad8d635c;
+  background:repeating-linear-gradient(45deg,transparent 0 15px,#e3caa311 15px 16px),
+    repeating-linear-gradient(-45deg,#342837 0 15px,#5a4654 15px 16px);
+  text-align:center;
+}
+.evd-back-corner { position:absolute; top:1.05rem; left:1rem; display:grid; gap:.1rem; color:#e3caa3; font:560 1.6rem/1 "Fraunces",Georgia,serif; }
+.evd-back-corner span { font:400 1.15rem/1 Georgia,serif; }
+.evd-back-heading h2 { margin:.5rem 0 0; color:#f8efdf; font:560 clamp(1.75rem,5vw,2.7rem)/1.06 "Fraunces",Georgia,serif; letter-spacing:-.035em; }
+.evd-back-content { display:grid; gap:1.4rem; padding:1.4rem clamp(1.3rem,5vw,2.5rem) 1.75rem; }
+.evd-back-content section + section { padding-top:1.2rem; border-top:1px solid #ad8d635c; }
+.evd-back-content h3 { margin:0 0 .8rem; color:#f8efdf; font:550 1.2rem/1.2 "Fraunces",Georgia,serif; }
+.evd-back-content .evd-list { gap:.5rem; margin:0; color:#f3eadb; font-size:1rem; line-height:1.5; }
+.evd-back-content ul.evd-list { list-style:disc; }
+.evd-back-content .evd-list li::marker,
+.evd-back-content .evd-facts dt { color:#e3caa3; }
+.evd-back-content > p { color:#f3eadb; font-size:1rem; line-height:1.5; }
+@media (max-width:560px) {
+  .evd-overlay { align-items:center; padding:max(.55rem,env(safe-area-inset-top)) .55rem max(.55rem,env(safe-area-inset-bottom)); }
+  .evd-panel.evd-playing-card { height:min(92dvh,740px); border-radius:15px; }
+  .evd-card-front .evd-quick { gap:0 .75rem; }
+}
 .hall-game-link {
   display: flex;
   align-items: center;

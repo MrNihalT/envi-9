@@ -24,29 +24,9 @@ const isDeveloper = (role: string) => /developer/i.test(role);
 const developers = contacts.filter(person => isDeveloper(person.role)).map(person => person.name);
 const listNames = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
-const suits = ["♠", "♥", "♣"];
-
-/** Closing scene and site footer: a final call to the events, then links, location and credits. */
+/** Site footer: links, location and credits. */
 export function SiteFooter() {
-  return <footer id="info" className="site-finale" aria-labelledby="finale-title">
-    <div className="finale-stage">
-      <div className="wrap finale-stage-inner">
-        <div className="finale-copy">
-          <p className="finale-kicker"><span aria-hidden="true">♦</span> ENVI 9 · The wild card edition</p>
-          <h2 id="finale-title" className="finale-title">The gates<br/><em>are open.</em></h2>
-          <p className="finale-lead">The next move is yours.</p>
-          <div className="finale-actions">
-            <a className="finale-button finale-button-primary" href="#event-files">Browse the event files <ArrowUpRight size={18} aria-hidden="true"/></a>
-            <a className="finale-button" href="#schedule">See the schedule</a>
-          </div>
-        </div>
-        <div className="finale-hand" aria-hidden="true">
-          {suits.map((suit, index) => <span key={suit} className={`finale-card finale-card-${index + 1}`}><b>{suit}</b><i>{suit}</i></span>)}
-          <span className="finale-card finale-card-joker"><b>J</b><i>★</i><small>The wild card</small></span>
-        </div>
-      </div>
-    </div>
-
+  return <footer id="info" className="site-finale" aria-label="ENVI 9 site footer">
     <div className="wrap finale-columns">
       <section className="finale-col finale-brand" aria-label="About ENVI 9">
         <a className="finale-wordmark" href="#top" aria-label="ENVI 9, back to the top"><BrandMark/></a>
