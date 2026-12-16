@@ -35,7 +35,7 @@ export function EventFiles() {
                 <small>{featured ? `Main event · ${event.category}` : event.category}</small>
                 <strong>{event.title}</strong>
               </span>
-              {featured && <span className="footer-event-lead">Format, schedule and registration will be announced.</span>}
+              {featured && <span className="footer-event-lead">{event.description}</span>}
               {!featured && <span className="footer-event-more" aria-hidden="true">{event.kind} · {event.description}</span>}
               <span className="footer-event-open" aria-hidden="true">Open file</span>
             </span>

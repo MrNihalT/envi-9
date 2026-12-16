@@ -27,6 +27,7 @@
         "preview": { "type": "boolean", "description": "true = details unconfirmed: pending wording, no payment or registration actions." },
         "completed": { "type": "boolean", "description": "Set true after the event has taken place." },
         "day": { "enum": [1, 2, null], "description": "Festival day, or null while unscheduled." },
+        "preEvent": { "type": "boolean", "description": "Show the event separately from the dated festival days." },
         "time": { "type": "string", "description": "e.g. \"10:00 AM – 1:00 PM\", or \"TBA\"." },
         "venue": { "type": "string" },
         "fee": { "type": "string", "description": "e.g. \"₹200 per team\", or \"TBA\"." },

@@ -5,6 +5,7 @@ export interface Envi9Event {
   category: "Build" | "Battle" | "Create" | "Explore";
   description: string;
   day: 1 | 2 | null;
+  preEvent?: boolean;
   time: string;
   venue: string;
   fee: string;

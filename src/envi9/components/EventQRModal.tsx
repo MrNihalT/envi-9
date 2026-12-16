@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useLenis } from "lenis/react";
 import { ArrowLeft, ArrowRight, MessageCircle, Phone, X } from "lucide-react";
 import type { Envi9Event } from "../data/types";
 import { categorySuits, dialogArt, fileNumber, known, type EventDetails } from "../data/eventMeta";
 import { telOf } from "../data/contacts";
+import { useModalDialog } from "./useModalDialog";
 
 interface EventQRModalProps {
   event: Envi9Event | null;
@@ -23,9 +23,8 @@ export function EventQRModal({ event, onClose }: EventQRModalProps) {
 }
 
 function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => void }) {
-  const lenis = useLenis();
   const reducedMotion = useReducedMotion() === true;
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
   const flipButtonRef = useRef<HTMLButtonElement>(null);
   const didFlip = useRef(false);
   const [flipped, setFlipped] = useState(false);
@@ -44,7 +43,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const participantLimit = details.maxParticipants?.trim();
   const limitLabel = participantLimit && !/^nil$/i.test(participantLimit) ? `Max ${participantLimit}` : null;
   const facts = [
-    { label: "Date", value: event.day ? `January ${event.day === 1 ? "11" : "12"}, 2027` : null },
+    { label: "Date", value: event.preEvent ? "Pre-event · Date to be announced" : event.day ? `January ${event.day === 1 ? "11" : "12"}, 2027` : null },
     { label: "Time", value: known(event.time) },
     { label: "Venue", value: known(event.venue) },
     { label: "Fee", value: known(event.fee) },
@@ -61,28 +60,6 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
     ...(details.contact ? [["Contact", details.contact] as [string, string]] : []),
   ];
   const coordinators = (event.coordinators ?? []).filter(person => person.name.trim() && person.phone.trim());
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const opener = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    const resume = lenis && !lenis.isStopped;
-    document.body.style.overflow = "hidden";
-    if (resume) lenis.stop();
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      if (resume) lenis.start();
-    };
-  }, [lenis]);
 
   const copyUpiId = async (upiId: string) => {
     try {
@@ -175,6 +152,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
               </div>
             </div>
             <footer className="evd-card-actions">
+              <span className="evd-mirrored-corner" aria-hidden="true"><b>{file}</b>{suit}</span>
               {registrationUrl && <a className="evd-register-link" href={registrationUrl} target="_blank" rel="noopener noreferrer">
                 Register<span className="sr-only"> for {event.title} (opens in a new tab)</span>
               </a>}
@@ -210,6 +188,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
               </div>
             </div>
             <footer className="evd-card-actions">
+              <span className="evd-mirrored-corner" aria-hidden="true"><b>J</b>{suit}</span>
               <button ref={flipButtonRef} type="button" className="evd-flip-control" onClick={() => flipCard(false)}>
                 <ArrowLeft aria-hidden="true" size={16} /><span>Flip to details</span>
               </button>

@@ -1,12 +1,14 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { ArrowUpRight, CalendarDays } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock3, MapPin } from "lucide-react";
 import { events } from "../data/events";
 import type { Envi9Event } from "../data/types";
 import { EventQRModal } from "../components/EventQRModal";
+import { known } from "../data/eventMeta";
+import "../styles/schedule.css";
 
 const programme: Envi9Event[] = events;
 const previewImages = ["/arkham-gate-cinematic.webp", "/arkham-hall-cinematic.webp", "/arkham-overlook.webp", "/joker-cinema.webp", "/harley-cinema.jpg", "/arkham-asylum-reference.webp"];
@@ -54,36 +56,94 @@ export function EventsSection() {
   </section>;
 }
 
-const days = [1, 2] as const;
+const days = [
+  { id: 1, date: "Jan 11", label: "School science fest" },
+  { id: 2, date: "Jan 12", label: "ENVI events" },
+] as const;
+const preEvents = programme.filter(event => event.preEvent);
+
+function scheduleOrder(event: Envi9Event) {
+  const start = /^(\d{1,2}):(\d{2}) ([AP]M)/.exec(event.time);
+  if (!start) return known(event.time) ? 1440 : 1441;
+  return ((Number(start[1]) % 12) + (start[3] === "PM" ? 12 : 0)) * 60 + Number(start[2]);
+}
+
+function ScheduleEntries({ events, open }: { events: Envi9Event[]; open: (event: Envi9Event) => void }) {
+  return <ol className="schedule-entries" role="list">
+    {events.map(event => {
+      const time = known(event.time)?.replace(/(\d:\d{2} [AP]M\s*[–-]\s*\d{1,2}:\d{2} [AP]M)\s*\(3 hrs\)/, "$1");
+      const venue = known(event.venue);
+      return <li key={event.id}>
+        <button type="button" className="schedule-entry" aria-haspopup="dialog" onClick={click => {
+          click.currentTarget.focus({ preventScroll: true });
+          open(event);
+        }}>
+          <span className="schedule-entry-time"><Clock3 size={17} aria-hidden="true" /> <strong>{time ?? "Time to be announced"}</strong></span>
+          <span className="schedule-entry-name">
+            <strong>{event.title}</strong>
+            {event.kind !== event.title && <span>{event.kind}</span>}
+          </span>
+          <span className="schedule-entry-venue"><MapPin size={17} aria-hidden="true" /> <strong>{venue ?? "Venue to be announced"}</strong></span>
+          <ArrowUpRight className="schedule-entry-arrow" size={18} aria-hidden="true" />
+        </button>
+      </li>;
+    })}
+  </ol>;
+}
+
 export function ScheduleTimeline() {
-  const [day, setDay] = useState<1|2>(2);
+  const [day, setDay] = useState<1 | 2>(2);
+  const [selection, select] = useState<Envi9Event | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
-  const entries = programme.filter(event => event.day === day).sort((a, b) => {
-    const order = (event: Envi9Event) => event.time.startsWith("9:00 AM") ? 0 : event.time === "TBA" ? 2 : 1;
-    return order(a) - order(b);
-  });
+  const entries = programme.filter(event => event.day === day && !event.preEvent)
+    .sort((a, b) => scheduleOrder(a) - scheduleOrder(b));
+
   function keyboard(e: KeyboardEvent<HTMLButtonElement>) {
-    if (!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
     e.preventDefault();
     const next = e.key === "Home" ? 1 : e.key === "End" ? 2 : day === 1 ? 2 : 1;
     setDay(next);
-    tabs.current?.querySelector<HTMLButtonElement>("#day-" + next)?.focus();
+    tabs.current?.querySelector<HTMLButtonElement>(`#day-${next}`)?.focus();
   }
+
   return <section id="schedule" className="schedule-section wrap" aria-labelledby="schedule-title">
     <div className="schedule-watermark" aria-hidden="true">AFTER DARK.</div>
-    <div className="schedule-head"><div><p className="kicker"><span className="pink-rule"/> JANUARY 11–12, 2027</p><h2 className="section-title" id="schedule-title">The <em>schedule.</em></h2></div>
-      <div className="day-tabs" role="tablist" aria-label="Festival day" ref={tabs}>{days.map(d =>
-        <button key={d} id={`day-${d}`} role="tab" aria-selected={day === d} aria-controls={`programme-${d}`} tabIndex={d === day ? 0 : -1}
-          onClick={() => setDay(d)} onKeyDown={keyboard}>
-          {d === day && <motion.span className="day-pill" layoutId="festival-day" transition={{duration:reduce ? 0 : .18}}/>}
-          <span>{d === 1 ? "Jan 11 · Schools" : "Jan 12 · ENVI"}</span></button>)}</div></div>
-    <p className="schedule-disclaimer">January 11 is the science fest for school students. ENVI events take place on January 12. Remaining times and venues will be added as confirmed.</p>
-    {days.map(d => <div key={d} role="tabpanel" id={`programme-${d}`} aria-labelledby={`day-${d}`} hidden={d !== day} tabIndex={0}>
-      <AnimatePresence>{d === day && <motion.div initial={{opacity:reduce ? 1 : .5}} animate={{opacity:1}} transition={{duration:reduce ? 0 : .2}}>
-        {entries.length ? <><ol className="schedule-list">{entries.map((e,i) => <motion.li key={e.id} initial={{opacity:reduce ? 1 : .5, y:reduce ? 0 : 5}} animate={{opacity:1,y:0}} transition={{delay:reduce ? 0 : i*.04}}><strong>{e.time.replace(/(\d:\d{2} [AP]M\s*[–-]\s*\d{1,2}:\d{2} [AP]M)\s*\(3 hrs\)/, "$1")}</strong><span>{e.title}</span><small>{e.venue === "TBA" ? "Venue to be announced" : e.venue}</small></motion.li>)}</ol><p className="schedule-disclaimer schedule-pending-note">Hackathon and Quiz times and venues are still pending organizer confirmation.</p></>
-        : <div className="schedule-note"><CalendarDays aria-hidden="true"/><p>Science fest for school students. The January 11 programme and timings will be announced by the organizers.</p></div>}
-      </motion.div>}</AnimatePresence>
+    <div className="schedule-head">
+      <div>
+        <p className="kicker"><CalendarDays size={16} aria-hidden="true" /> JANUARY 11–12, 2027</p>
+        <h2 className="section-title" id="schedule-title">The <em>schedule.</em></h2>
+      </div>
+      <div className="schedule-days" role="tablist" aria-label="Festival day" ref={tabs}>
+        {days.map(({ id, date, label }) => <button type="button" key={id} id={`day-${id}`} role="tab"
+          aria-selected={day === id} aria-controls={`programme-${id}`} tabIndex={id === day ? 0 : -1}
+          onClick={() => setDay(id)} onKeyDown={keyboard}>
+          {id === day && <motion.span className="schedule-day-glass" layoutId="festival-day" aria-hidden="true" transition={{ duration: reduce ? 0 : .2 }} />}
+          <strong>{date}</strong>
+          <span>{label}</span>
+        </button>)}
+      </div>
+    </div>
+    {days.map(({ id, label, date }) => <div key={id} role="tabpanel" id={`programme-${id}`} aria-labelledby={`day-${id}`} hidden={id !== day}>
+      {id === day && <motion.div className="schedule-programme" initial={reduce ? false : { opacity: .65, y: 5 }}
+        animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : .2 }}>
+        <header className="schedule-programme-head">
+          <h3>{label}</h3>
+          <span>{date}, 2027</span>
+        </header>
+        {entries.length ? <>
+          <ScheduleEntries events={entries} open={select} />
+          <p className="schedule-programme-note"><strong>Hackathon and Quiz:</strong> times and venues are pending.</p>
+        </> : <p className="schedule-programme-note">The school science fest is for school students. The programme and times will be announced.</p>}
+      </motion.div>}
     </div>)}
+    {preEvents.length > 0 && <section className="schedule-programme schedule-pre-event" aria-labelledby="schedule-pre-event-title">
+      <header className="schedule-programme-head">
+        <h3 id="schedule-pre-event-title">Pre-event</h3>
+        <span>Date to be announced</span>
+      </header>
+      <ScheduleEntries events={preEvents} open={select} />
+    </section>}
+    <EventQRModal event={selection} onClose={() => select(null)} />
   </section>;
 }

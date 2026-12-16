@@ -721,7 +721,7 @@
   --card-label:#645447;
   --card-gutter:clamp(1.2rem,5vw,2rem);
   --card-title-font:"Anton",Impact,sans-serif;
-  width:min(100%,29.5rem);
+  width:min(100%,27.5rem);
   max-height:min(90dvh,48rem);
   overflow:hidden;
   border:1px solid #c3a87b;
@@ -736,7 +736,8 @@
 .evd-card-front { background:linear-gradient(155deg,#faf3e6,var(--card-stock) 77%); color:var(--card-ink); }
 .evd-card-front .evd-hero {
   box-sizing:border-box;
-  min-height:clamp(10rem,25dvh,12.5rem);
+  justify-content:center;
+  min-height:clamp(11rem,25dvh,13rem);
   padding:4.1rem var(--card-gutter) 1.1rem;
   border-bottom:1px solid #b09369;
   background:#1a191d;
@@ -754,7 +755,7 @@
   background:#1d1921e8;
   color:#ebd6af;
 }
-.evd-card-front .evd-hero-text { gap:.4rem; padding-right:0; }
+.evd-card-front .evd-hero-text { gap:.4rem; justify-items:center; text-align:center; padding-right:0; }
 .evd-card-front .evd-eyebrow,
 .evd-back-heading .evd-eyebrow { margin:0; color:#eed8b3; font:600 .7rem/1.25 "Barlow",sans-serif; letter-spacing:.16em; }
 .evd-card-front .evd-title,
@@ -788,6 +789,7 @@
 .evd-card-front .evd-register p,
 .evd-card-front .evd-pay p { color:#514439; }
 .evd-card-actions {
+  position:relative;
   display:grid;
   justify-items:center;
   flex:none;
@@ -795,6 +797,20 @@
   padding:.35rem 0 .2rem;
   border-top:1px solid var(--card-rule);
 }
+.evd-mirrored-corner {
+  position:absolute;
+  right:calc(.85rem - var(--card-gutter));
+  bottom:.45rem;
+  display:grid;
+  justify-items:center;
+  gap:.07rem;
+  transform:rotate(180deg);
+  color:#695542;
+  font:1.18rem/1 Georgia,serif;
+  pointer-events:none;
+}
+.evd-mirrored-corner b { font:700 .68rem/1 "Barlow",sans-serif; letter-spacing:.08em; }
+.evd-card-back .evd-mirrored-corner { color:#d8bc91; }
 .evd-card-front .evd-card-actions .evd-register-link {
   box-sizing:border-box;
   justify-content:center;
@@ -802,22 +818,22 @@
   min-height:46px;
   margin:.4rem 0 .15rem;
   padding:.5rem 1.5rem;
-  border:1px solid #fff8;
+  border:1px solid #f6ffd388;
   border-radius:999px;
-  background:radial-gradient(ellipse at 25% -18%,#fffde9e6,transparent 62%),
-    linear-gradient(150deg,#fff5e393,#dab5cdb3 54%,#f5dbdae6);
-  box-shadow:inset 0 1px 2px #fffc,inset 0 -3px 8px #8c527929,0 0 0 1px #845b743d,0 4px 12px #51314824;
+  background:radial-gradient(ellipse at 29% -22%,#f9ffd8ed,transparent 64%),
+    linear-gradient(148deg,#d9e8ae,#a7c185 56%,#c0d797);
+  box-shadow:inset 0 1px 2px #ffffe7e6,inset 0 -4px 9px #354e3e45,0 0 0 1px #45604469,0 4px 12px #35443235;
   backdrop-filter:blur(10px) saturate(135%);
-  color:#46283f;
+  color:#1d3527;
   font:600 1.04rem/1.1 "Barlow",sans-serif;
   letter-spacing:.025em;
   text-transform:none;
   text-shadow:0 1px #fffd;
   transition:transform .18s ease;
 }
-.evd-card-front .evd-card-actions .evd-register-link:hover { color:#703558; transform:translateY(-1px); }
+.evd-card-front .evd-card-actions .evd-register-link:hover { color:#102419; transform:translateY(-1px); }
 .evd-card-front .evd-card-actions .evd-register-link:active { transform:scale(.98); }
-.evd-card-front :is(.evd-body a,.evd-body button):focus-visible { outline-color:#602c44; }
+.evd-card-front :is(.evd-body a,.evd-body button):focus-visible { outline-color:#355342; }
 .evd-card-front .evd-pay { border-color:var(--card-rule); }
 .evd-card-front .evd-pay strong { color:var(--card-ink); }
 .evd-card-front .evd-copy { background:#392a35; color:#f8efdf; }
@@ -846,7 +862,7 @@
 .evd-flip-control:hover span { text-decoration:underline; text-underline-offset:.2em; }
 .evd-playing-card .evd-flip-control:focus-visible { outline-offset:-3px; }
 .evd-card-front .evd-card-actions { border-top:0; color:#584535; }
-.evd-card-front .evd-card-actions :is(a,button):focus-visible { outline-color:#602c44; }
+.evd-card-front .evd-card-actions :is(a,button):focus-visible { outline-color:#355342; }
 .evd-card-back { --card-rule:#ad8d635c; background:#25202a; color:#f1dfbd; }
 .evd-back-heading {
   position:relative;
@@ -872,7 +888,8 @@
   .evd-panel.evd-playing-card { max-height:min(94dvh,100%); border-radius:22px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .evd-card-front .evd-card-actions .evd-register-link { transition:none; transform:none; }
+  .evd-card-front .evd-card-actions .evd-register-link,
+  .evd-card-front .evd-card-actions .evd-register-link:is(:hover,:active) { transition:none; transform:none; }
 }
 .hall-game-link {
   display: flex;
