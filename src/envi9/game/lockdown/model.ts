@@ -26,21 +26,23 @@ export const KIT = {
   fog: { name: "Pocket fog", action: "Fog", cooldown: 1.6 },
 } as const;
 export const CONTRACTS = {
-  story: { limit: 240, charges: 4, fog: 3 },
+  story: { limit: 195, charges: 3, fog: 2 },
   blackout: { limit: 165, charges: 2, fog: 1 },
 };
 export type Task = Point & { kind: string; name: string; id: number };
 export type Input = { forward: number; strafe: number; sprint: boolean };
 const labels: Record<string, string> = {
   F: "Restore cell power", K: "Take the Cell 09 key", L: "Send a false call to West Ward",
-  H: "Free Harley", X: "Escape with Harley", c: "Collect calling card",
+  G: "Unlock Cell 09", X: "Escape with Harley", c: "Collect calling card",
 };
 const cell = (x: number, z: number): Point => ({ x: x * CELL, z: z * CELL });
 export const TASKS: Task[] = [];
 PLAN.forEach((row, z) => [...row].forEach((kind, x) => {
-  if (labels[kind]) TASKS.push({ ...cell(x, z), kind, name: labels[kind], id: z * PLAN[0].length + x });
+  // Interact from the hallway, just outside the gate's collision tile.
+  if (labels[kind]) TASKS.push({ ...cell(x, z + (kind === "G" ? .56 : 0)), kind, name: labels[kind], id: z * PLAN[0].length + x });
 }));
-const rescuePoint = TASKS.find(task => task.kind === "H")!;
+const holdingRow = PLAN.findIndex(row => row.includes("H"));
+const rescuePoint = cell(PLAN[holdingRow].indexOf("H"), holdingRow);
 export const falseCall = cell(3, 4);
 const patrol = [cell(11, 8), cell(11, 4), cell(8, 4), cell(7, 8), cell(6, 9), cell(3, 9), cell(3, 4), cell(7, 4), cell(7, 9)];
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -121,16 +123,14 @@ export function restartRun(previous: Run, fresh: boolean) {
   run.key = true;
   run.assisted = true;
   run.used.add(TASKS.find(task => task.kind === "K")!.id);
-  tell(run, "Checkpoint · Key kept. Use the intercom outside Records.");
+  tell(run, "Checkpoint · Key kept. Unlock Cell 09 in Holding.");
   return run;
 }
-export const gateOpen = ({ key, power, tricked, contract }: Pick<Run, "key" | "power" | "tricked" | "contract">) =>
-  key && tricked && (contract === "story" || power);
-export function nextObjective(run: Pick<Run, "contract" | "power" | "key" | "tricked" | "rescued">) {
+export const gateOpen = ({ rescued }: Pick<Run, "rescued">) => rescued;
+export function nextObjective(run: Pick<Run, "contract" | "power" | "key" | "rescued">) {
   if (!run.key) return { kind: "K", room: "Records", task: "Find the Cell 09 key" };
   if (run.contract === "blackout" && !run.power) return { kind: "F", room: "Maintenance", task: "Restore the power relay" };
-  if (!run.tricked) return { kind: "L", room: "Intercom", task: "Lure Batman to West Ward" };
-  if (!run.rescued) return { kind: "H", room: "Holding", task: "Free Harley from Cell 09" };
+  if (!run.rescued) return { kind: "G", room: "Holding", task: "Unlock Cell 09 and free Harley" };
   return { kind: "X", room: "Garage", task: "Get Harley to the exit" };
 }
 const forward = (yaw: number): Point => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
@@ -205,13 +205,15 @@ export function interact(run: Run) {
   if (task.kind === "F" && !run.key) return tell(run, "The relay is locked. Find the Cell 09 key in Records.");
   if (task.kind === "L") {
     if (!run.key) return tell(run, "Find the Cell 09 key in Records before making the call.");
-    if (run.contract === "blackout" && !run.power) return tell(run, "The intercom needs power from Maintenance.");
-    if (run.untilLured > run.time && run.lure === falseCall) return tell(run, "Batman is already checking West Ward. Head for Cell 09.");
+    if (run.untilLured > run.time && run.lure === falseCall) return tell(run, "Batman is already checking West Ward.");
     run.tricked = true;
-    lureGuard(run, falseCall, run.contract === "story" ? 28 : 13);
-    return tell(run, "Batman’s heading west. Go through Holding and free Harley.");
+    lureGuard(run, falseCall, run.contract === "story" ? 18 : 13);
+    return tell(run, "Batman’s heading west. Use the key at the Cell 09 gate.");
   }
-  if (task.kind === "H" && !gateOpen(run)) return tell(run, "Get the key and send Batman to West Ward first.");
+  if (task.kind === "G") {
+    if (!run.key) return tell(run, "Cell 09 is locked. The key is in Records.");
+    if (run.contract === "blackout" && !run.power) return tell(run, "You have the key. Restore gate power in Maintenance.");
+  }
   if (task.kind === "X") {
     if (!run.rescued) return tell(run, "Harley is still in the holding cell.");
     const arrivalRadius = run.contract === "story" ? 6 : 4;
@@ -222,16 +224,13 @@ export function interact(run: Run) {
     return;
   }
   run.used.add(task.id);
-  if (task.kind === "F") { run.power = true; tell(run, "Power restored. Find the intercom outside Records."); }
+  if (task.kind === "F") { run.power = true; tell(run, "Power restored. Use the key at Cell 09 in Holding."); }
   if (task.kind === "K") {
     run.key = true;
-    tell(run, run.contract === "story" ? "Cell key secured. Tap the intercom outside Records to lure Batman away." : "Cell key secured. Restore the relay in Maintenance.");
+    tell(run, run.contract === "story" ? "Key secured. Use it on the Cell 09 gate in Holding." : "Cell key secured. Restore the relay in Maintenance.");
   }
-  if (task.kind === "H") {
+  if (task.kind === "G") {
     run.rescued = true;
-    if (run.contract === "story" && run.lure === falseCall) {
-      run.untilLured = Math.max(run.untilLured, run.time + 16);
-    }
     tell(run, "Harley: About time, puddin’. Lead me to the garage!");
   }
   if (task.kind === "c") { run.cards++; tell(run, "+200 · Calling card"); }
@@ -291,17 +290,17 @@ export function step(run: Run, input: Input, dt: number) {
   const fog = run.smokeUntil > run.time ? run.smoke : null;
   const angle = Math.abs(wrapAngle(heading(run.bat, run.player) - run.bat.yaw));
   const blackout = run.contract === "blackout";
-  const vision = blackout ? 12.5 : 7.5;
-  const inRange = range < vision && (angle < (blackout ? .70 : .59) || range < 1.45);
+  const vision = blackout ? 12.5 : 9.2;
+  const inRange = range < vision && (angle < (blackout ? .70 : .64) || range < 1.45);
   const sight = inRange && lineClear(run.bat, run.player, gateOpen(run));
   const screened = fog && (distance(run.player, fog) < 3.8 || distance(run.bat, fog) < 3.2);
   run.visible = sight && !screened && !lure;
-  const suspicionRate = run.visible ? (blackout ? .91 : .44) : -.54;
+  const suspicionRate = run.visible ? (blackout ? .91 : .64) : -.54;
   run.alert = clamp(run.alert + suspicionRate * dt, 0, 1);
   if (run.visible && run.alert > .22) {
     run.investigate = { ...run.player };
     run.investigateUntil = run.time + 5;
-  } else if (!lure && !screened && run.sprint && run.motion > 1 && range < (blackout ? 8 : 5.5) &&
+  } else if (!lure && !screened && run.sprint && run.motion > 1 && range < (blackout ? 8 : 6.5) &&
     (range < 2.7 || lineClear(run.bat, run.player, gateOpen(run)))) {
     run.investigate = { ...run.player };
     run.investigateUntil = run.time + 3;
@@ -311,7 +310,7 @@ export function step(run: Run, input: Input, dt: number) {
   const tracking = run.investigate && run.time < run.investigateUntil;
   if (!tracking && !lure && distance(run.bat, patrol[run.patrolIndex]) < .22) run.patrolIndex = (run.patrolIndex + 1) % patrol.length;
   const goal = lure ?? (tracking ? run.investigate! : patrol[run.patrolIndex]);
-  const speed = lure ? 2.85 : blackout ? 2.45 : 1.64;
+  const speed = lure ? 2.85 : blackout ? 2.45 : 1.94;
   if (distance(run.bat, goal) > .12) run.batTravel += walk(run, run.bat, goal, speed * (run.visible ? 1.33 : 1), dt);
   else if (tracking || lure) run.bat.yaw += .8 * dt;
   if (run.rescued && distance(run.harley, run.player) > 1.55) {

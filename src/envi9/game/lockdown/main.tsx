@@ -24,11 +24,10 @@ function Briefing({ onPlay }: { onPlay: (contract: Contract) => void }) {
         <ol className="ld-brief-tasks">
           <li>Find the Cell 09 key in Records</li>
           {contract === "blackout" && <li>Restore the power relay in Maintenance</li>}
-          <li>Use the intercom to lure Batman away</li>
-          <li>Free Harley and reach the garage</li>
+          <li>Unlock Cell 09 and lead Harley to the garage</li>
         </ol>
         <div className="ld-difficulty" role="group" aria-label="Difficulty">
-          <button type="button" aria-pressed={contract === "story"} onClick={() => setContract("story")}>Story</button>
+          <button type="button" aria-pressed={contract === "story"} onClick={() => setContract("story")}>Standard</button>
           <button type="button" aria-pressed={contract === "blackout"} onClick={() => setContract("blackout")}>Blackout</button>
         </div>
         <p className="ld-contract">{Math.floor(CONTRACTS[contract].limit / 60)}:{String(CONTRACTS[contract].limit % 60).padStart(2, "0")} · {contract === "story" ? "Checkpoint after finding the key" : "Darker rooms and a faster patrol"}</p>
