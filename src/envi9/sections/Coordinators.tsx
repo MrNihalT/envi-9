@@ -8,6 +8,9 @@ import { deskById, desks, generalDesk, searchPeople, whatsappLink, whatsappNumbe
 
 const eventDesks = desks.filter(desk => !desk.general && !desk.website);
 const helpDesks = desks.filter(desk => desk.general || desk.website);
+/** Each crew dialog wears one of eight printed palettes, fixed per desk so a team always looks the same. */
+const palettes = ["sage", "crimson", "rose", "gold", "plum", "teal", "midnight", "ember"] as const;
+const paletteOf = (desk: Desk) => (desk.general ? "gold" : desk.website ? "plum" : palettes[desks.indexOf(desk) % palettes.length]);
 const countLabel = (count: number) => (count ? `${count} ${count === 1 ? "contact" : "contacts"}` : "Crew to be announced");
 
 /** A chat bubble with a handset: marks a number that opens WhatsApp. */
@@ -63,11 +66,12 @@ function CrewDialog({ desk, onClose, onGeneralSupport }: { desk: Desk; onClose: 
   return <dialog ref={dialog} className="support-dialog" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}
     onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <motion.div className="support-panel support-panel-modal"
+    <motion.div className="support-panel support-panel-modal" data-accent={paletteOf(desk)}
       initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
       exit={reduced ? undefined : { opacity: 0, y: 6 }} transition={{ duration: reduced ? 0 : .18 }}>
       <button ref={close} type="button" className="support-close" onClick={onClose} aria-label="Close crew contacts"><X size={21} aria-hidden="true" /></button>
       <header className="support-panel-head">
+        <span className="support-panel-suit" aria-hidden="true">{desk.suit}</span>
         {desk.kind !== desk.title && <p className="support-panel-kind">{desk.kind}</p>}
         <h3 id={titleId}>{desk.title}</h3>
         {desk.description && <p className="support-panel-text">{desk.description}</p>}

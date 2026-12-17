@@ -299,6 +299,58 @@
 .support-close:focus-visible { outline: 2px solid #735543; outline-offset: 2px; }
 .support-results { max-width: 48rem; }
 
+/* Crew dialogs: eight printed palettes, one fixed per team. */
+.support-panel-modal {
+  --team-accent: #d4df9e;
+  --team-surface: #42513b;
+  --team-ink: #26392b;
+  --team-pattern: repeating-conic-gradient(from 15deg at 80% 30%, #f8efd412 0deg 10deg, transparent 10deg 20deg);
+}
+.support-panel-modal[data-accent="crimson"] { --team-accent: #f3bcb5; --team-surface: #7c1e2a; --team-ink: #4b111b; --team-pattern: repeating-linear-gradient(135deg, #fde6dc10 0 9px, transparent 9px 20px); }
+.support-panel-modal[data-accent="rose"] { --team-accent: #e8c3d3; --team-surface: #684b5c; --team-ink: #503447; --team-pattern: repeating-conic-gradient(from 45deg, #ead4ce0d 0% 25%, transparent 0% 50%) 0 0 / 30px 30px; }
+.support-panel-modal[data-accent="gold"] { --team-accent: #e9ce9a; --team-surface: #665639; --team-ink: #514027; --team-pattern: repeating-radial-gradient(circle at 85% 20%, transparent 0 14px, #ead4a618 15px 16px, transparent 17px 26px); }
+.support-panel-modal[data-accent="plum"] { --team-accent: #dcc3f2; --team-surface: #5b2f80; --team-ink: #301845; --team-pattern: repeating-linear-gradient(135deg, #f0e2ff10 0 9px, transparent 9px 20px); }
+.support-panel-modal[data-accent="teal"] { --team-accent: #a9e2cc; --team-surface: #23614f; --team-ink: #133a31; --team-pattern: repeating-conic-gradient(from 45deg, #d9fff00d 0% 25%, transparent 0% 50%) 0 0 / 30px 30px; }
+.support-panel-modal[data-accent="midnight"] { --team-accent: #bccbee; --team-surface: #34466f; --team-ink: #1b2642; --team-pattern: repeating-radial-gradient(circle at 85% 20%, transparent 0 14px, #dce6ff16 15px 16px, transparent 17px 26px); }
+.support-panel-modal[data-accent="ember"] { --team-accent: #f3c49c; --team-surface: #93461f; --team-ink: #4f2410; --team-pattern: repeating-conic-gradient(from 15deg at 80% 30%, #ffe8d414 0deg 10deg, transparent 10deg 20deg); }
+
+.support-panel-modal { border-color: color-mix(in srgb, var(--team-accent) 55%, transparent); }
+.support-panel-modal .support-panel-head {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #f6eedb;
+  background: var(--team-pattern), var(--team-ink);
+  border-bottom: 1px dashed color-mix(in srgb, var(--team-accent) 40%, transparent);
+}
+.support-panel-suit {
+  position: absolute;
+  z-index: -1;
+  right: 3.4rem;
+  top: -1.1rem;
+  color: var(--team-accent);
+  opacity: .18;
+  font: 7.5rem/1 Georgia, serif;
+  transform: rotate(12deg);
+  pointer-events: none;
+}
+.support-panel-modal .support-panel-kind { color: var(--team-accent); }
+.support-panel-modal .support-panel-text { color: #e8dfca; }
+.support-panel-modal .support-person-id p { color: var(--team-surface); }
+.support-panel-modal .support-action svg { color: var(--team-surface); }
+.support-panel-modal .support-action-call { border-color: var(--team-ink); color: #f6eedb; background: var(--team-ink); }
+.support-panel-modal .support-action-call svg { color: var(--team-accent); }
+.support-panel-modal .support-action:focus-visible,
+.support-panel-modal .support-empty button:focus-visible { outline-color: var(--team-surface); }
+.support-panel-modal .support-panel-scroll { scrollbar-color: var(--team-surface) transparent; }
+.support-panel-modal .support-close {
+  border-color: color-mix(in srgb, var(--team-accent) 60%, transparent);
+  color: #f6eedb;
+  background: color-mix(in srgb, var(--team-ink) 70%, #000);
+}
+.support-panel-modal .support-close:hover { background: var(--team-surface); }
+.support-panel-modal .support-close:focus-visible { outline-color: var(--team-accent); }
+
 @media (max-width: 720px) {
   .support-heading { flex-direction: column; align-items: start; }
   .support-search { width: 100%; }
