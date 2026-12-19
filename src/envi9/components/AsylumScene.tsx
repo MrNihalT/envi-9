@@ -14,6 +14,7 @@ import { hallPosters } from "../data/hallPosters";
 import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
 import { DOOR_NORTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
 import { createHallTour } from "../scene/hallTour";
+import { batchStaticScenery } from "../scene/staticScenery";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -803,6 +804,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   materials.push(wantedMaterial, harleyGateMaterial, paintMaterials.laugh, paintMaterials.harley);
   const posterMeshes: THREE.Mesh[] = [];
   const posterGlows: THREE.MeshBasicMaterial[] = [];
+  const scenery: THREE.Mesh[] = [];
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, material: THREE.Material, parent: THREE.Object3D = scene) => {
     const geometry = new THREE.BoxGeometry(w, h, d);
     const mesh = new THREE.Mesh(geometry, material);
@@ -811,6 +813,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     mesh.receiveShadow = !mobile;
     mesh.castShadow = !mobile;
     parent.add(mesh);
+    if (parent === scene) scenery.push(mesh);
     return mesh;
   };
   const cylinder = (x: number, y: number, z: number, radius: number, height: number, material: THREE.Material, parent: THREE.Object3D = scene) => {
@@ -819,6 +822,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     geometries.push(geometry);
     mesh.position.set(x, y, z);
     parent.add(mesh);
+    if (parent === scene) scenery.push(mesh);
     return mesh;
   };
   const oldLantern = (x: number, y: number, z: number, wallSide = 0, broken = false) => {
@@ -1440,8 +1444,9 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     scene, mobile, geometries, materials, box, cylinder, oldLantern, mountMural, droppedMask, stainMaterial,
     mats: { iron, brass, corridorTrim, stone, lampMaterial, deadLamp },
   });
+  const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, setForeground, setClock, wings, dispose: () => { wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, setForeground, setClock, wings, dispose: () => { disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterHoverChange, onPosterSelect, onWalk, onWingChange }: AsylumSceneProps) {
@@ -1477,6 +1482,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = mobile ? 1.72 : 1.42;
     renderer.shadowMap.enabled = !mobile;
+    renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x0b1516, .005);
@@ -1512,7 +1518,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const hallLookTarget = new THREE.Vector3();
     const yAxis = new THREE.Vector3(0, 1, 0);
     let disposed = false;
-    let sceneVisible = true;
+    let sceneVisible = false;
     const posterPose = (index: number) => {
       if (index === 0) return { x: 0, z: -89.5, yaw: 0 };
       const side = index % 2 === 1 ? -1 : 1;
@@ -1646,23 +1652,42 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     };
     /* The archive cinema is built and its shaders compiled during idle time once the visitor nears the room
        selector, so the walk into the room does not stall on first entry. */
-    let wingsPrepared = false, prepareHandle = 0;
+    let wingsPrepared = false, prepareHandle = 0, prepareTimer = 0;
     const prepareWings = () => {
-      if (wingsPrepared) return;
-      wingsPrepared = true;
+      if (wingsPrepared || prepareHandle || prepareTimer) return;
       const run = () => {
+        prepareHandle = 0;
         if (disposed) return;
+        // An idle callback's timeout may expire in the middle of a swipe.
+        if (!sceneVisible || document.hidden) return;
+        if (tour.active || performance.now() - lastScrollAt < 250) {
+          prepareTimer = window.setTimeout(() => {
+            prepareTimer = 0;
+            prepareWings();
+          }, 250);
+          return;
+        }
+        wingsPrepared = true;
         model.wings.prepare();
-        // Without parallel compilation (e.g. Firefox), compileAsync only adds a console warning; compile directly instead.
         if (renderer.extensions.has("KHR_parallel_shader_compile")) void renderer.compileAsync(scene, camera).catch(() => undefined);
         else renderer.compile(scene, camera);
       };
-      prepareHandle = "requestIdleCallback" in window ? window.requestIdleCallback(run, { timeout: 1500 }) : window.setTimeout(run, 200);
+      const scheduleIdle = window.requestIdleCallback as typeof window.requestIdleCallback | undefined;
+      prepareHandle = scheduleIdle ? scheduleIdle.call(window, run, { timeout: 1500 }) : window.setTimeout(run, 200);
     };
-    let renderFrame = 0;
+    let renderFrame = 0, cameraDirty = true, walking = false;
+    let previousGateAngle = NaN;
     const draw = () => {
       renderFrame = 0;
-      if (disposed || document.hidden) return;
+      if (disposed || !sceneVisible || document.hidden) return;
+      if (cameraDirty) {
+        setCamera(state.progress, walking);
+        cameraDirty = walking = false;
+      }
+      if (renderer.shadowMap.enabled && previousGateAngle !== model.leaves[0].rotation.y) {
+        previousGateAngle = model.leaves[0].rotation.y;
+        renderer.shadowMap.needsUpdate = true;
+      }
       renderer.render(scene, camera);
       if (texturesLoaded && !sceneReadySent) {
         sceneReadySent = true;
@@ -1673,14 +1698,21 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     // ScrollTrigger, the damped camera, and texture loading can all update in one frame.
     // Queue one WebGL draw instead of rendering the same pose several times.
     const render = () => {
-      if (disposed || document.hidden || renderFrame) return;
+      if (disposed || !sceneVisible || document.hidden || renderFrame) return;
       renderFrame = requestAnimationFrame(draw);
     };
+    const queueCamera = (walk = false) => {
+      cameraDirty = true;
+      walking ||= walk;
+      render();
+    };
     loadingManager.onLoad = () => { texturesLoaded = true; render(); };
+    let previousExteriorFade = -1;
     const setCamera = (progress: number, walking = false) => {
       // The sky and guided poster view share the scroll camera's progress.
       const exteriorFade = THREE.MathUtils.clamp((progress - .08) / .62, 0, 1);
-      if (exteriorPlate) {
+      if (exteriorPlate && exteriorFade !== previousExteriorFade) {
+        previousExteriorFade = exteriorFade;
         exteriorPlate.style.opacity = String(1 - exteriorFade);
         exteriorPlate.style.transform = `scale(${1 + .15 * exteriorFade})`;
       }
@@ -1728,7 +1760,6 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (element.getAttribute("aria-hidden") !== hidden) element.setAttribute("aria-hidden", hidden);
       const label = `Open ${galleryEvents[gallery.current.hallPoster].title} event details`;
       if (surface.getAttribute("aria-label") !== label) surface.setAttribute("aria-label", label);
-      render();
     };
     const resize = () => {
       const narrow = narrowLayout.matches;
@@ -1739,15 +1770,22 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(scenePixelRatio(narrow, element.clientWidth, element.clientHeight));
       renderer.setSize(element.clientWidth, element.clientHeight, false);
-      setCamera(state.progress);
+      renderer.shadowMap.needsUpdate = true;
+      queueCamera();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
-    const visibilityObserver = new IntersectionObserver(entries => {
-      sceneVisible = entries[0]?.isIntersecting ?? false;
-    }, { rootMargin: "120px" });
+    const syncSceneVisibility = () => {
+      const visible = sceneVisible && !document.hidden;
+      model.wings.setVisible(visible);
+      if (visible) queueCamera();
+    };
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      sceneVisible = entry.isIntersecting;
+      syncSceneVisibility();
+    });
     visibilityObserver.observe(element);
-    document.addEventListener("visibilitychange", render);
+    document.addEventListener("visibilitychange", syncSceneVisibility);
     resize();
     // The tower clock follows real time. The scene renders on demand, so redraw once per second,
     // only while the exterior is on screen and the clock face can still be in view.
@@ -1760,21 +1798,17 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (now.getSeconds() === clockSecond) return;
       clockSecond = now.getSeconds();
       model.setClock(now);
-      const bounds = element.getBoundingClientRect();
-      if (state.progress < .7 && bounds.bottom > 0 && bounds.top < innerHeight) render();
+      if (state.progress < .7) render();
     };
     let lastWingFrame = 0;
     const tick = (time: number, deltaMs: number) => {
-      const roomBounds = element.getBoundingClientRect();
-      model.wings.setVisible(sceneVisible && !document.hidden && roomBounds.bottom > 0 && roomBounds.top < innerHeight);
       if (!sceneVisible || document.hidden) return;
       tickClock(time);
       // Flickering wing lights need continuous frames, but only while a wing is on screen (about 30 fps).
       if (inWing() && time - lastWingFrame >= 1 / 30 - .006) {
         lastWingFrame = time;
         model.wings.animate(time * 1000);
-        const bounds = element.getBoundingClientRect();
-        if (!tour.active && bounds.bottom > 0 && bounds.top < innerHeight) render();
+        if (!tour.active) render();
       }
       if (state.progress >= .65 && !inWing()) {
         const pose = galleryPose();
@@ -1787,7 +1821,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
           viewMotion.yaw = yaw;
           viewMotion.x = x;
           viewMotion.z = z;
-          setCamera(state.progress, performance.now() - lastScrollAt < 300);
+          queueCamera(performance.now() - lastScrollAt < 300);
         }
         reportPoster();
       }
@@ -1796,7 +1830,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         const next = THREE.MathUtils.damp(spin.yaw, yawTarget, 7, deltaMs / 1000);
         if (Math.abs(next - spin.yaw) > .00005) {
           spin.yaw = next;
-          setCamera(state.progress);
+          queueCamera();
           // The wall turns under a still mouse; a tapped card no longer matches what is under the finger.
           if (sponsorHover.pointerType !== "touch" && sponsorHover.inside) showSponsorCard(sponsorAt(sponsorHover.x, sponsorHover.y), sponsorHover.x, sponsorHover.y);
           else if (sponsorHover.pointerType === "touch") hideSponsorCard();
@@ -1881,7 +1915,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const timeline = gsap.timeline({
       scrollTrigger: { trigger: journey, start: "top top", endTrigger: hall, end: "top top", scrub: 1, invalidateOnRefresh: true,
         onUpdate: () => { lastScrollAt = performance.now(); } },
-      onUpdate: () => { setCamera(state.progress, performance.now() - lastScrollAt < 300); },
+      onUpdate: () => { queueCamera(performance.now() - lastScrollAt < 300); },
     });
     timeline.to(state, { progress: 1, duration: 1, ease: "none" }, 0)
       .to(model.leaves[0].rotation, { y: -1.05, duration: .24, ease: "power2.inOut" }, .21)
@@ -1893,10 +1927,10 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         state.hallProgress = self.progress;
         state.hallScroll = self.scroll();
         reportPoster();
-        setCamera(state.progress, true);
+        queueCamera(true);
       },
     });
-    setCamera(0);
+    queueCamera();
 
     const goToWing = (id: WingId) => {
       if (id === tour.at) return;
@@ -1927,12 +1961,12 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         s: 1,
         duration: THREE.MathUtils.clamp(tour.curve.getLength() / 9, 1.4, 4.5),
         ease: "power1.inOut",
-        onUpdate: () => { model.wings.animate(performance.now()); setCamera(state.progress, true); },
+        onUpdate: () => { model.wings.animate(performance.now()); queueCamera(true); },
         onComplete: () => {
           tour.active = false; tour.curve = null; tour.tween = null;
           // Scrolling during the walk in must not turn the view on arrival.
           if (tour.at === "rotunda") resetSpin();
-          setCamera(state.progress);
+          queueCamera();
         },
       });
     };
@@ -1943,6 +1977,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       tour.tween?.kill();
       disposed = true;
       cancelAnimationFrame(renderFrame);
+      clearTimeout(prepareTimer);
       if (prepareHandle) {
         if ("cancelIdleCallback" in window) window.cancelIdleCallback(prepareHandle);
         else clearTimeout(prepareHandle);
@@ -1958,7 +1993,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       surface.removeEventListener("blur", blurPoster);
       surface.removeEventListener("keydown", openFocusedPoster);
       window.removeEventListener("keydown", turnSponsorWithArrow);
-      document.removeEventListener("visibilitychange", render);
+      document.removeEventListener("visibilitychange", syncSceneVisibility);
       model.dispose();
       renderer.dispose();
     };

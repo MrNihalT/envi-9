@@ -1,4 +1,5 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
+import { useInView } from "motion/react";
 import { Diamond, Pause, Play } from "lucide-react";
 import { sponsors, sponsorLogosVisible, type Sponsor } from "../data/sponsors";
 
@@ -24,6 +25,8 @@ function SponsorCard({ sponsor, index, copy }: { sponsor: Sponsor; index: number
  */
 export function Sponsors() {
   const [paused, setPaused] = useState(false);
+  const marquee = useRef<HTMLDivElement>(null);
+  const inView = useInView(marquee);
   const style = { "--sponsor-loop": `${Math.max(20, sponsors.length * 3.4)}s` } as CSSProperties;
   return <section id="sponsors" className="sponsors" aria-labelledby="sponsors-title">
     <div className="wrap">
@@ -36,12 +39,12 @@ export function Sponsors() {
       </div>
 
       {sponsors.length
-        ? <div className={`sponsor-marquee${paused ? " is-paused" : ""}`} style={style}>
+        ? <div className={`sponsor-marquee${paused ? " is-paused" : ""}`} style={style} data-visible={inView}>
             <button type="button" className="sponsor-marquee-toggle" aria-pressed={paused} onClick={() => setPaused(value => !value)}>
               {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
               <span>{paused ? "Play" : "Pause"}</span><span className="sr-only"> sponsor scrolling</span>
             </button>
-            <div className="sponsor-marquee-window">
+            <div ref={marquee} className="sponsor-marquee-window">
               <div className="sponsor-marquee-track">
                 <ul className="sponsor-grid" role="list">
                   {sponsors.map((sponsor, index) => <li key={sponsor.name}><SponsorCard sponsor={sponsor} index={index} /></li>)}
