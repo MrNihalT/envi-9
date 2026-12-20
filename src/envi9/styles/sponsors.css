@@ -61,6 +61,7 @@ a.sponsor-card:focus-visible { outline: 2px solid #f0dcaa; outline-offset: 3px; 
   .sponsor-marquee-track { display: flex; width: max-content; animation: sponsor-loop var(--sponsor-loop, 44s) linear infinite; }
   .sponsor-marquee-track .sponsor-grid, .sponsor-marquee-track .sponsor-marquee-copy { display: flex; gap: var(--sponsor-gap); padding-right: var(--sponsor-gap); }
   .sponsor-marquee-track .sponsor-grid > li { flex: none; width: var(--sponsor-width); }
+  .sponsor-marquee[data-visible="false"] .sponsor-marquee-track,
   .sponsor-marquee.is-paused .sponsor-marquee-track, .sponsor-marquee-window:hover .sponsor-marquee-track { animation-play-state: paused; }
 
   /* Keyboard focus on a card: stop and lay every card out, so the focused one is never off screen. */

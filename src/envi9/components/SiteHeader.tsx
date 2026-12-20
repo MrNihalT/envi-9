@@ -18,14 +18,19 @@ export function SiteHeader() {
     let previousY = window.scrollY;
     let direction = 0;
     let distance = 0;
+    const journey = document.querySelector(".asylum-journey");
+    const mobile = matchMedia("(max-width: 760px)");
+    let journeyEnd = 0;
+    const measureJourney = () => {
+      journeyEnd = journey ? journey.getBoundingClientRect().bottom + window.scrollY : 0;
+    };
     const updateVisibility = () => {
       const currentY = window.scrollY;
       const delta = currentY - previousY;
       previousY = currentY;
       // Stays visible through the 3D journey so event registration is one tap away.
-      const journey = document.querySelector(".asylum-journey");
-      const inJourney = journey ? currentY < journey.getBoundingClientRect().bottom + currentY - window.innerHeight : false;
-      if (open || currentY < 80 || window.innerWidth > 760 || inJourney) {
+      const inJourney = currentY + window.innerHeight < journeyEnd;
+      if (open || currentY < 80 || !mobile.matches || inJourney) {
         setHidden(false);
         distance = 0;
         return;
@@ -38,11 +43,16 @@ export function SiteHeader() {
       setHidden(nextDirection > 0);
       distance = 0;
     };
+    const refresh = () => { measureJourney(); updateVisibility(); };
+    measureJourney();
+    const resize = new ResizeObserver(refresh);
+    if (journey) resize.observe(journey);
     window.addEventListener("scroll", updateVisibility, { passive: true });
-    window.addEventListener("resize", updateVisibility);
+    window.addEventListener("resize", refresh);
     return () => {
+      resize.disconnect();
       window.removeEventListener("scroll", updateVisibility);
-      window.removeEventListener("resize", updateVisibility);
+      window.removeEventListener("resize", refresh);
     };
   }, [open]);
 

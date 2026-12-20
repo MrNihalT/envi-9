@@ -5,6 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 interface SmoothScrollWrapperProps {
   children: ReactNode;
@@ -18,7 +19,10 @@ function LenisTickerBridge({ children, reducedMotion }: SmoothScrollWrapperProps
     if (!lenis) return;
 
     const tick = (time: number) => lenis.raf(time * 1000);
-    lenis.on("scroll", ScrollTrigger.update);
+    // ScrollTrigger already listens for native scroll, including touch momentum.
+    const unsubscribe = lenis.on("scroll", instance => {
+      if (instance.isScrolling === "smooth") ScrollTrigger.update();
+    });
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
@@ -52,7 +56,7 @@ function LenisTickerBridge({ children, reducedMotion }: SmoothScrollWrapperProps
     return () => {
       document.removeEventListener("click", handleAnchorClick);
       gsap.ticker.remove(tick);
-      lenis.off("scroll", ScrollTrigger.update);
+      unsubscribe();
     };
   }, [lenis, reducedMotion]);
 
@@ -65,7 +69,7 @@ export function SmoothScrollWrapper({ children }: SmoothScrollWrapperProps) {
   return (
     <ReactLenis
       root
-      options={{ autoRaf: false, lerp: reducedMotion ? 1 : 0.08, smoothWheel: !reducedMotion }}
+      options={{ autoRaf: false, syncTouch: false, lerp: reducedMotion ? 1 : 0.08, smoothWheel: !reducedMotion }}
     >
       <LenisTickerBridge reducedMotion={reducedMotion}>{children}</LenisTickerBridge>
     </ReactLenis>

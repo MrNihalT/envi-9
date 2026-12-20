@@ -1,28 +1,32 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+test.describe.configure({ timeout: 75_000 });
+
 async function openFestival(page: Page, path = "/") {
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#event-files")).toBeAttached();
-  await expect(page.locator(".intro-overlay")).toBeHidden({ timeout: 15_000 });
+  // Headless WebGL can spend extra time compiling the first scene in software.
+  await expect(page.locator(".intro-overlay")).toBeHidden({ timeout: 30_000 });
   await expect(page.locator(".envi9")).not.toHaveAttribute("inert", "");
 }
 
 test("Browse events and the mobile Events link open the event directory", async ({ page }) => {
   await openFestival(page);
-  const eventFiles = page.getByRole("region", { name: "All ten events." });
+  const eventFiles = page.locator("#event-files");
 
-  await page.getByRole("link", { name: /browse all ten event files/i }).tap();
+  await page.getByRole("link", { name: /quick register/i }).tap();
   await expect(page).toHaveURL(/#event-files$/);
   await expect(eventFiles.getByRole("heading")).toBeInViewport();
   await expect(eventFiles.getByRole("button", { name: /open the .* event file/i })).toHaveCount(10);
 
   await eventFiles.getByRole("button", { name: /open the Hackathon event file/i }).tap();
-  const dialog = page.getByRole("dialog", { name: "Hackathon" });
+  const dialog = page.getByRole("dialog", { name: "Hackathon event card" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByText(/registration is not open yet/i)).toBeVisible();
-  await expect(dialog.getByRole("link", { name: /register|pay now/i })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Close event details" }).tap();
+  const register = dialog.getByRole("link", { name: /register for hackathon/i });
+  await expect(register).toHaveAttribute("href", /^https:\/\/airtable\.com\/.+\/form$/);
+  await expect(register).toHaveAttribute("target", "_blank");
+  await dialog.getByRole("button", { name: "Close event card" }).tap();
   await expect(dialog).toBeHidden();
 
   await openFestival(page);
@@ -51,20 +55,20 @@ test("keyboard users can skip navigation, use schedule tabs, and close event det
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
 
-  const dayOne = page.getByRole("tab", { name: "Day 1" });
-  const dayTwo = page.getByRole("tab", { name: "Day 2" });
-  await dayOne.press("ArrowRight");
-  await expect(dayTwo).toBeFocused();
-  await expect(dayTwo).toHaveAttribute("aria-selected", "true");
+  const dayOne = page.getByRole("tab", { name: /school science fest/i });
+  const dayTwo = page.getByRole("tab", { name: /envi events/i });
   await dayTwo.press("Home");
   await expect(dayOne).toBeFocused();
   await expect(dayOne).toHaveAttribute("aria-selected", "true");
+  await dayOne.press("ArrowRight");
+  await expect(dayTwo).toBeFocused();
+  await expect(dayTwo).toHaveAttribute("aria-selected", "true");
 
   const eventCard = page.getByRole("button", { name: /open the Hackathon event file/i });
   await eventCard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Hackathon" });
+  const dialog = page.getByRole("dialog", { name: "Hackathon event card" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Close event details" })).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Close event card" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(eventCard).toBeFocused();
@@ -82,8 +86,8 @@ test("reduced motion skips the intro and keeps the archive manually navigable", 
   await expect(archive.getByRole("heading", { name: "On stage" })).toBeInViewport();
   await stage.press("ArrowRight");
   await expect(archive.getByRole("heading", { name: "Archive reel 01" })).toBeVisible();
-  await expect(stage.locator("video")).toHaveJSProperty("autoplay", false);
-  await expect(stage.locator("video")).toHaveJSProperty("paused", true);
+  await expect(stage.locator(".archive-card:not([aria-hidden]) img")).toBeVisible();
+  await expect(stage.locator("video")).toHaveCount(0);
 });
 
 type Point = { x: number; y: number };

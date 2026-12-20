@@ -509,6 +509,7 @@ export function buildWings(kit: WingKit) {
     return light;
   });
   let active: RoomId | null = null;
+  let visible = false;
   let presets: LightPreset[] = [];
 
   /** Builds the archive cinema (inactive) if it does not exist yet. Safe to call repeatedly. */
@@ -526,7 +527,7 @@ export function buildWings(kit: WingKit) {
     if (id === active) return;
     if (id === "archive") prepare();
     active = id;
-    archiveExhibit?.setActive(id === "archive");
+    archiveExhibit?.setActive(visible && id === "archive");
     presets = WING_LIGHTS[id].slice(0, pool.length);
     pool.forEach((light, index) => {
       const preset = presets[index];
@@ -556,7 +557,10 @@ export function buildWings(kit: WingKit) {
   return {
     setActive,
     prepare,
-    setVisible: (visible: boolean) => archiveExhibit?.setActive(visible && active === "archive"),
+    setVisible: (value: boolean) => {
+      visible = value;
+      archiveExhibit?.setActive(visible && active === "archive");
+    },
     animate,
     sponsorMeshes,
     /** The hidden Joker card in the archive, once the room has been built. */
