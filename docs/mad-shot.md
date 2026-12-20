@@ -1,8 +1,16 @@
 # Mad Shot ("Joker's Last Laugh")
 
-## Six-street campaign
+## Endless survival
 
-Open `/mad-shot` or `/mad-shot/`. Clear six objectives with three lives. Escaping civilians return without costing a life. Police arrive in the third street. A warning badge marks the attacker before the shot. Duck before the shot, dodge sideways or interrupt the attacker. The game ends on victory, losing all lives or exhausting all ammunition.
+Open `/mad-shot` or `/mad-shot/`. Survive as many waves as possible with three lives. Losing all lives or exhausting all ammunition ends the run. The first six waves introduce the cast. Later waves mix police units, increase their numbers and shorten attack timings up to configurable limits. The six street models cycle while the wave counter continues.
+
+Everyone enters through a side alley. Civilians who escape return without costing a life. Starting in wave three, officers rotate between three rear positions and two forward positions. They spread out to attack from different angles. Watch for a left or right flank warning and move if an officer can shoot past the edge of your cover.
+
+Police keep firing at occupied cover. Each hit leaves visible splinters, chips or cracks and removes one segment from the Cover button. Crates absorb four hits, dumpsters five, barriers six and vehicles seven. When the last segment disappears, move to another position. Fresh cover appears on the next street.
+
+Shoot the tall police cover to flush officers out. Each post has six durability points. Three revolver shots, two shotgun blasts or two full Jester bursts will break it. Officers abandon their attack and run to the next free post. If none is available, they fight in the open.
+
+The Jester Burst's **Wild Chain** activates on the first hit of each burst. It interrupts an attack and arcs to up to two more exposed targets along clear lines of sight.
 
 | Action | Keyboard or mouse | Touch |
 | --- | --- | --- |
@@ -17,7 +25,7 @@ Open `/mad-shot` or `/mad-shot/`. Clear six objectives with three lives. Escapin
 
 Firing from cover exposes the player briefly. Each wave refills magazines and adds capped reserves. Every fifth consecutive hit earns reserve ammo when space is available. The shotgun earns shells every tenth hit. Best score and mute still use the existing local storage keys.
 
-Campaign tuning lives in `src/envi9/game/config.ts`. The rack and reload timing live in `arsenal.ts`. The engine advances one simulation clock, including enemy states, cover and swept projectile collisions. The street blocks in `world.ts` use separate collision meshes. React receives changed HUD snapshots.
+Survival tuning lives in `src/envi9/game/config.ts`. The rack and reload timing live in `arsenal.ts`. The engine advances one simulation clock, including enemy states, cover and swept projectile collisions. The street blocks in `world.ts` use separate collision meshes. React receives changed HUD snapshots.
 
 Development builds expose `window.__jokerGame`. Use `debug()` for the current wave, ammo, target coordinates, hits and blocked shots. `debugAdvance(ms)` steps the simulation. `aimAt(x,y)` takes normalized coordinates. Use `stats()` for render counts and CPU timing. Run `npx playwright test tests/mad-shot.spec.ts` with WebGL available.
 

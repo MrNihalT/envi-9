@@ -26,7 +26,7 @@ export class Arsenal {
       const spec = WEAPONS[key],
         ammo = this.rack[key];
       ammo.loaded = spec.capacity;
-      ammo.reserve = Math.min(spec.reserve, ammo.reserve + spec.bonus[index]);
+      ammo.reserve = Math.min(spec.reserve, ammo.reserve + spec.bonus[Math.min(index, spec.bonus.length - 1)]);
     }
   }
 

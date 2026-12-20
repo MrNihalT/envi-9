@@ -376,8 +376,8 @@
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/cardImages/scarecrow.webp",
-          "focus": "50% 42%"
+          "src": "/cardImages/scarecrowArkhamAsylum.jpg",
+          "focus": "60% 18%"
         }
       },
       "rules": [

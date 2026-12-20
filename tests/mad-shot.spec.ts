@@ -22,12 +22,72 @@ test("Only confirmed streaks and wave supplies fill reserves", () => {
     rack.ammo.loaded = 0;
     rack.supply(4);
     expect(rack.ammo).toEqual({ loaded: spec.capacity, reserve: spec.reward + spec.bonus[4] });
-    for (let i = 0; i < 12; i++) rack.supply(5);
+    for (let i = 0; i < 12; i++) rack.supply(i + 5);
     expect(rack.ammo.reserve).toBe(spec.reserve);
   }
 });
 
-test("Mad Shot campaign, cover, loss, restart and victory", async ({ page }) => {
+test("Breaking a police post interrupts fire, reroutes runners and leaves officers exposed when all posts fall", async ({ page }) => {
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Start game" }).click();
+  const result = await page.evaluate(() => {
+    const g = window.__jokerGame;
+    g.setMuted(true);
+    g.startRound();
+    for (let i = 0; i < 280; i++) {
+      const d = g.debug();
+      if (d.level === 3 && d.warning && d.targets.length >= 2) break;
+      const t = d.targets[0];
+      if (t && d.level < 3) {
+        g.aimAt(t.x, t.y);
+        g.fire();
+      }
+      g.debugAdvance(150);
+    }
+    const before = g.debug();
+    const officer = before.actors.find((a) => a.state === "warn");
+    if (!officer) throw Error("No officer aiming");
+    const runner = () => g.debug().actors.find((a) => a.id === officer.id)!;
+    const shootPost = (lane: number) => {
+      if (!g.debug().loaded) {
+        g.reload();
+        g.debugAdvance(1000);
+      }
+      const post = g.debug().posts.find((p) => p.lane === lane)!;
+      g.aimAt(post.x, post.y);
+      g.fire();
+      g.debugAdvance(280);
+      return g.debug().posts.find((p) => p.lane === lane)!;
+    };
+    const first = shootPost(officer.post);
+    const second = shootPost(officer.post);
+    const broken = shootPost(officer.post);
+    const fleeing = runner();
+    const interrupted = !g.debug().warning && g.debug().hits === before.hits;
+    for (let i = 0; i < 3; i++) shootPost(fleeing.post);
+    const rerouted = runner();
+    for (let i = 0; i < 3; i++) shootPost(rerouted.post);
+    for (const post of g.debug().posts.filter((p) => p.hp)) {
+      for (let i = 0; i < 3; i++) shootPost(post.lane);
+    }
+    g.debugAdvance(3000);
+    const open = g.debug();
+    g.startRound();
+    return {
+      wear: [first.hp, second.hp, broken.hp],
+      damaged: first.damaged && second.damaged,
+      interrupted,
+      rerouted:
+        fleeing.state === "relocate" && rerouted.state === "relocate" && new Set([officer.post, fleeing.post, rerouted.post]).size === 3,
+      destroyed: open.posts.filter((p) => p.wreck && !p.hp && !p.solid && !p.damaged).length,
+      exposed: open.targets.length,
+      reset: g.debug().posts.every((p) => p.hp === 6 && p.solid && !p.damaged && !p.wreck),
+    };
+  });
+  expect(result).toEqual({ wear: [4, 2, 0], damaged: true, interrupted: true, rerouted: true, destroyed: 5, exposed: 2, reset: true });
+});
+
+test("Mad Shot alleys, cover destruction, Wild Chain and survival beyond the street pool", async ({ page }) => {
   await page.goto("/mad-shot?jgq=low");
   await page.getByRole("button", { name: "Start game" }).click();
   await page.keyboard.press("Escape");
@@ -50,9 +110,15 @@ test("Mad Shot campaign, cover, loss, restart and victory", async ({ page }) => 
       if (!a.reload || b.loaded <= a.loaded || b.shots !== a.shots) throw Error("Reload failed for " + key);
     }
     g.startRound();
+    g.debugAdvance(1000);
+    const first = g.debug().actors[0];
+    if (first.state !== "enter" || Math.abs(first.x) < 8) throw Error("Civilian did not enter from an alley");
+    let alley = false,
+      protectedOfficer = false;
     const run = () => {
       for (let i = 0; i < 500; i++) {
         const d = g.debug();
+        if (d.level === 3 && d.actors.some((a) => a.state === "enter" && Math.abs(a.x) > 8)) alley = true;
         if (d.phase === "over" || (d.level === 3 && d.warning)) break;
         const t = d.targets[0];
         if (t && d.level < 3) {
@@ -71,47 +137,128 @@ test("Mad Shot campaign, cover, loss, restart and victory", async ({ page }) => 
     g.cover(true);
     g.debugAdvance(810);
     const safe = g.debug();
+    const rearPosts = new Map(safe.actors.map((a) => [a.id, a.post]));
+    const wear = new Set<number>();
+    let movedBehindCover = false,
+      flankWarning = false,
+      hitAroundCover = false,
+      relocated = false;
+    for (let i = 0; i < 350; i++) {
+      const d = g.debug();
+      if (d.wearMaterial !== null) wear.add(d.wearMaterial);
+      if (new Set(d.actors.map((a) => a.post)).size !== d.actors.length) throw Error("Duplicate police post reservation");
+      for (const a of d.actors) {
+        if (rearPosts.get(a.id) === a.post) continue;
+        if (a.state === "relocate") relocated = true;
+        if (a.state === "recover" && a.protected) movedBehindCover = true;
+        if (a.state === "warn" && a.depth > -5 && d.warning.includes("flank")) flankWarning = true;
+      }
+      if (d.actors.some((a) => a.scaleY !== 1)) throw Error("Scaled body during cover");
+      if (d.actors.some((a) => a.state === "recover" && a.protected)) protectedOfficer = true;
+      if (flankWarning && d.lives < safe.lives && d.durability > 0) hitAroundCover = true;
+      if (d.durability === 0) break;
+      g.debugAdvance(100);
+    }
+    const broken = g.debug();
+    g.cover(true);
+    g.debugAdvance(300);
+    if (g.debug().duck > 0.1) throw Error("Destroyed cover still usable");
     g.move(1, true);
     g.debugAdvance(1000);
+    g.cover(true);
+    g.debugAdvance(400);
     const moved = g.debug();
     g.move(-1);
     g.debugAdvance(400);
     const exposed = g.debug();
-    const target = exposed.targets[0];
-    if (!target) throw Error("No target to peek at");
-    g.aimAt(target.x, target.y);
-    g.fire();
-    const hit = g.debug().hits > exposed.hits;
     g.cover(false);
     g.debugAdvance(45000);
-    return { safe: safe.lives, blocked: safe.blocked, from: safe.cover, to: moved.cover, peek: exposed.cover, hit, lost: g.debug().lives };
+    return {
+      alley,
+      protectedOfficer,
+      relocated,
+      movedBehindCover,
+      flankWarning,
+      hitAroundCover,
+      damageStages: wear.size,
+      brokenLayer: broken.wearMaterial,
+      safe: safe.lives,
+      blocked: broken.blocked,
+      durability: broken.durability,
+      damaged: broken.lives,
+      from: safe.cover,
+      to: moved.cover,
+      peek: exposed.cover,
+      lost: g.debug().lives,
+    };
   });
-  expect(report).toMatchObject({ safe: 3, blocked: 1, peek: "Exposed", hit: true, lost: 0 });
+  expect(report).toMatchObject({
+    alley: true,
+    protectedOfficer: true,
+    relocated: true,
+    movedBehindCover: true,
+    flankWarning: true,
+    hitAroundCover: true,
+    damageStages: 3,
+    brokenLayer: null,
+    safe: 3,
+    blocked: 4,
+    durability: 0,
+    damaged: 2,
+    peek: "Exposed",
+    lost: 0,
+  });
   expect(report.from).not.toEqual(report.to);
   await page.getByRole("button", { name: "Play again" }).click();
   const result = await page.evaluate(() => {
     const g = window.__jokerGame;
+    if (g.debug().wearMaterial !== null) throw Error("Cover damage carried into restart");
     const streets = new Set<number>();
     let travelled = false;
-    for (let i = 0; i < 500; i++) {
+    let chained = false;
+    for (let i = 0; i < 2000; i++) {
       const d = g.debug();
       streets.add(d.level);
       if (d.running && d.z < 60 && d.z > 48) travelled = true;
-      if (d.phase === "over") break;
-      const t = d.targets[0];
-      if (t) {
-        g.aimAt(t.x, t.y);
-        if (!d.loaded) g.reload();
-        else g.fire();
+      if (d.phase === "over" || d.level >= 10) break;
+      if (!Number.isFinite(d.reserve)) throw Error("Invalid survival ammo");
+      if (d.level === 3 && !chained) {
+        const attacker = d.targets.find((t) => t.state === "warn");
+        if (attacker && d.targets.length >= 2) {
+          g.setWeapon("burst");
+          g.aimAt(attacker.x, attacker.y);
+          g.fire();
+          const after = g.debug();
+          if (after.warning || after.chains !== 1 || after.hits !== d.hits + 2) throw Error("Chain did not interrupt and bounce");
+          chained = true;
+          g.debugAdvance(450);
+          g.setWeapon("pistol");
+        }
+      } else {
+        const t = d.targets.find((t) => t.state === "warn") || d.targets.sort((a, b) => a.until - b.until)[0];
+        if (t) {
+          g.aimAt(t.x, t.y);
+          if (!d.loaded) g.toggleWeapon();
+          else g.fire();
+        }
       }
-      g.debugAdvance(270);
+      g.debugAdvance(125);
     }
-    return { streets: [...streets], travelled, best: Number(localStorage.getItem("envi9-joker-best")), score: g.debug().score };
+    const active = g.debug();
+    g.debugAdvance(90000);
+    return {
+      streets: [...streets],
+      travelled,
+      chained,
+      phase: active.phase,
+      best: Number(localStorage.getItem("envi9-joker-best")),
+      score: g.debug().score,
+    };
   });
-  expect(result.streets).toEqual([1, 2, 3, 4, 5, 6]);
-  expect(result.travelled).toBe(true);
+  expect(result.streets).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  expect(result).toMatchObject({ travelled: true, chained: true, phase: "playing" });
   expect(result.best).toBe(result.score);
-  await expect(page.getByRole("heading", { name: "Victory!" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run over" })).toBeVisible();
   await page.getByRole("button", { name: "Exit to ENVI" }).click();
   await expect(page).toHaveURL("/");
 });

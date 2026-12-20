@@ -1,4 +1,4 @@
-/** Campaign tuning. Durations are simulation milliseconds, distances are scene units. */
+/** Survival tuning. Durations are simulation milliseconds, distances are scene units. */
 export const GAME_CONFIG = {
   startingLives: 3,
   run: 3100,
@@ -8,6 +8,19 @@ export const GAME_CONFIG = {
   projectile: 640,
   impactGrace: 1450,
   attackGap: 1150,
+  coverHits: { crate: 4, dumpster: 5, barrier: 6, car: 7 },
+  policeCoverHp: 6,
+  postX: 3.86,
+  postZ: -7.65,
+  alleyZ: -8.94,
+  peekX: 1.38,
+  flankX: 4.12,
+  flankZ: -4.55,
+  flankAdvance: 1.04,
+  flankWarning: 350,
+  rotationSpeed: 5.6,
+  chainDamage: 2,
+  chainInterrupt: 1350,
   burstGap: 170,
   crouchSpeed: 13,
   moveSpeed: 5,
@@ -136,7 +149,7 @@ export const WAVES: Wave[] = [
     travel: 1,
   },
   {
-    title: "Final Laugh",
+    title: "Heavy Company",
     sign: "LAST CALL",
     color: 0xf6b96a,
     roster: ["heavy", "shield", "scout", "elite", "heavy", "scout"],
@@ -148,7 +161,26 @@ export const WAVES: Wave[] = [
     travel: 1.1,
   },
 ];
-export const streetZ = (index: number) => (WAVES.length - 1 - index) * GAME_CONFIG.spacing;
+// Keep coordinates bounded by rebasing the street behind the camera.
+export const streetZ = (index: number) => (WAVES.length - 1 - Math.min(index, 2)) * GAME_CONFIG.spacing;
+export function survivalWave(index: number): Wave {
+  if (index < WAVES.length) return WAVES[index];
+  const extra = index - WAVES.length;
+  const base = WAVES[WAVES.length - 1];
+  const reinforcements: EnemyKind[] = ["patrol", "scout", "shield", "heavy", "elite"];
+  const roster = Array.from({ length: Math.min(16, 7 + Math.floor(extra / 2)) }, (_, i) =>
+    i === 0 ? "scout" : i === 1 ? "heavy" : i === 2 ? "shield" : reinforcements[(i + extra) % reinforcements.length],
+  );
+  return {
+    ...base,
+    title: ["Hot Pursuit", "No Quarter", "Night Watch", "Overtime"][extra % 4],
+    roster,
+    spawn: Math.max(690, 1000 - extra * 30),
+    warn: Math.max(750, 980 - extra * 20),
+    exposure: Math.max(680, 1020 - extra * 35),
+    recover: Math.max(850, 1250 - extra * 40),
+  };
+}
 
 export type CarStyle = "sedan" | "hatch" | "coupe" | "van";
 

@@ -10,7 +10,7 @@ const sections = [
   { id: "asy-archive", label: "Archive" },
   { id: "events", label: "Events" },
   { id: "asy-sponsors", label: "Sponsors" },
-  { id: "asy-personnel", label: "Personnel" },
+  { id: "asy-support", label: "Support" },
   { id: "asy-contact", label: "Contact" },
 ];
 

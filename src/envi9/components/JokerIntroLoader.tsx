@@ -9,12 +9,25 @@ interface JokerIntroLoaderProps {
   onReveal: (ready: boolean) => void;
 }
 
-/** Each of the 50 styles shows for about this long, rounded to whole display frames: about 3 s for the run. */
-const STEP_MS = 60;
+/** Each of the 50 styles shows for about this long, rounded to whole display frames (3 at 60 Hz): about 2.5 s for the run. */
+const STEP_MS = 50;
 /** After the scene is ready, the run waits at most this long for the page to draw smoothly again. */
 const QUIET_WAIT_MS = 1200;
+/**
+ * The mark's zoom-in during the style run: [run progress, scale, tilt in degrees]. It starts small and tilted (the
+ * original intro's arrival), reaches full size a quarter of the way in, then keeps pushing in through 110% and 117%
+ * to 125% on the last style. Even spacing keeps the motion steady.
+ */
+const ZOOM_PATH: readonly (readonly [number, number, number])[] = [[0, .86, -5], [.25, 1, 0], [.5, 1.1, 0], [.75, 1.17, 0], [1, 1.25, 0]];
+function zoomAt(progress: number) {
+  let i = 1;
+  while (i < ZOOM_PATH.length - 1 && progress > ZOOM_PATH[i][0]) i++;
+  const [p0, s0, t0] = ZOOM_PATH[i - 1], [p1, s1, t1] = ZOOM_PATH[i];
+  const k = Math.min(1, Math.max(0, (progress - p0) / (p1 - p0)));
+  return `scale(${(s0 + (s1 - s0) * k).toFixed(4)}) rotate(${(t0 + (t1 - t0) * k).toFixed(3)}deg)`;
+}
 /** A beat on the closing card before the curtain lifts. */
-const SETTLE_MS = 120;
+const SETTLE_MS = 80;
 /** The styles wait this long at most for their fonts (about 45 KB, preloaded by index.html). */
 const FONT_WAIT_MS = 400;
 /** Start the run anyway if the 3D scene has not reported ready by then (a very slow device or a failure). */
@@ -34,6 +47,7 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
   const [sceneReady, setSceneReady] = useState(() => document.documentElement.dataset.envi9SceneReady === "true");
   /** -1: the opening card, shown while the 3D scene loads; 0–49: a style; 50: the closing card. */
   const [step, setStep] = useState(-1);
+  const compositionRef = useRef<HTMLDivElement>(null);
   const finished = useRef(false);
   // The parent may pass a new callback on every render; keep the sequence from restarting when it does.
   const revealRef = useRef(onReveal);
@@ -101,6 +115,10 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
         // flushSync commits each step in its own frame; batched updates would merge two steps into one.
         flushSync(() => setStep(next));
       }
+      // The zoom-in runs with the style changes, frame for frame: it starts on the first style and lands on the
+      // last, so a stall pauses both together. This loop is the only owner of the composition's transform.
+      const progress = Math.min(1, (index * perStyle + shown) / (INTRO_STYLES.length * perStyle));
+      if (compositionRef.current) compositionRef.current.style.transform = zoomAt(progress);
       if (index < INTRO_STYLES.length) { frame = requestAnimationFrame(tick); return; }
       timer = window.setTimeout(finish, SETTLE_MS);
     });
@@ -139,7 +157,7 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
       <span className="multiverse-status" role="status">Entering ENVI 9</span>
       <div className="multiverse-stage" aria-hidden="true">
         <div className={`multiverse-frame ${style ? `mv-s-${style.id}` : "multiverse-frame--arkham"}`}>
-          <div className="multiverse-composition">
+          <div ref={compositionRef} className="multiverse-composition">
             <span className="multiverse-caption">Department of Computer Science presents</span>
             <div className="multiverse-mark">
               <img src="/logo/Logo-intro.webp" alt="" width="520" height="520" decoding="sync" />

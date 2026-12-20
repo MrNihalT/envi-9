@@ -839,17 +839,74 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   const cement = pbr({ map: tex(paint.concrete(256, random, "#83768b").color) });
   const beacon = new THREE.PointLight(0xee3366, 0, 15, 1.5);
   scene.add(beacon);
+  // One extra draw per damaged prop. Reuse the actual baked surface so marks
+  // follow sloped car roofs and reinforcing strips without floating in space.
+  const wearMaterials = new Map<string, THREE.MeshBasicMaterial>();
+  function damageLayer(group: THREE.Group, kind: string, x: number, d: number, width: number, height = kind === "car" ? 1.56 : 1.36) {
+    const positions: number[] = [],
+      uv: number[] = [];
+    const a = v(0, 0, 0),
+      b = v(0, 0, 0),
+      c = v(0, 0, 0),
+      normal = v(0, 0, 0),
+      edge = v(0, 0, 0);
+    group.updateMatrixWorld(true);
+    group.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh) || obj.material === inkMaterial || obj.material.transparent || !obj.material.visible) return;
+      // bake() has already expanded the triangle indices.
+      const attr = obj.geometry.attributes.position;
+      for (let n = 0; n < attr.count; n += 3) {
+        a.fromBufferAttribute(attr, n).applyMatrix4(obj.matrixWorld);
+        b.fromBufferAttribute(attr, n + 1).applyMatrix4(obj.matrixWorld);
+        c.fromBufferAttribute(attr, n + 2).applyMatrix4(obj.matrixWorld);
+        normal.subVectors(b, a).cross(edge.subVectors(c, a)).normalize();
+        if (normal.y < 0.4 && normal.z < 0.4) continue;
+        const top = normal.y > normal.z;
+        for (const p of [a, b, c]) {
+          positions.push(p.x, p.y, p.z);
+          uv.push(0.5 + (p.x - x) / width, top ? 0.5 - (p.z - d) / (kind === "car" ? 1.45 : 1.14) : p.y / height);
+        }
+      }
+    });
+    const shape = keepG(new THREE.BufferGeometry());
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    const layer: THREE.Mesh<THREE.BufferGeometry, THREE.Material> = new THREE.Mesh(shape, iron);
+    layer.renderOrder = 2;
+    layer.visible = false;
+    group.add(layer);
+    const update = (hits: number) => {
+      layer.visible = hits > 0;
+      if (!hits) return;
+      const key = kind + hits;
+      let material = wearMaterials.get(key);
+      if (!material) {
+        material = keepM(
+          new THREE.MeshBasicMaterial({
+            map: tex(paint.coverDamage(kind, hits, quality.tier === "low" ? 256 : 512), { wrap: false }),
+            transparent: true,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2,
+            toneMapped: false,
+          }),
+        );
+        wearMaterials.set(key, material);
+      }
+      layer.material = material;
+    };
+    return { layer, update };
+  }
   const blocks = WAVES.map(({ sign, color }, i) => {
     const block = new THREE.Group();
-    const z = streetZ(i);
+    const z = streetZ(0) - i * GAME_CONFIG.spacing;
     block.position.z = z;
     scene.add(block);
     const colliders: THREE.Mesh[] = [];
-    const cover: string[] = [];
-    const vehicle = new THREE.Group();
-    scene.add(vehicle);
-    const solid = (x: number, y: number, d: number, w: number, h: number, depth: number) => {
-      const proxy = part(block, box, colliderMaterial, v(x, y, d), v(w, h, depth), undefined, false);
+
+    const solid = (x: number, y: number, d: number, w: number, h: number, depth: number, parent = block) => {
+      const proxy = part(parent, box, colliderMaterial, v(x, y, d), v(w, h, depth), undefined, false);
       proxy.userData.keep = true;
       colliders.push(proxy);
     };
@@ -916,12 +973,21 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
       }
       const along = new THREE.Euler(0, (-side * Math.PI) / 2, 0);
       part(block, box, cement, v(x, 0.09, -4), v(2, 0.18, 12), undefined, false);
+      // A recessed, lit side passage between the shop and the next block.
+      const mouth = GAME_CONFIG.alleyZ;
+      part(block, box, iron, v(x + side * 2.4, 1.9, mouth - 1.15), v(5, 3.8, 0.18), undefined, false);
+      part(block, box, iron, v(x + side * 4.8, 1.9, mouth), v(0.3, 3.8, 2.5), undefined, false);
+      part(block, box, cement, v(x + side * 2.3, 0.04, mouth), v(5, 0.08, 2.4), undefined, false);
+      part(block, box, pipe, v(x + side * 2.2, 3.8, mouth), v(4.6, 0.35, 2.5));
+      part(block, box, lamp, v(x, 3.55, mouth), v(0.15, 0.13, 1.5), undefined, false);
+      part(block, plane, spill, v(x - side * 0.25, 1.65, mouth), v(4, 4, 1), along, false);
+      part(block, plane, lamps, v(x - side * 1.35, 0.04, mouth), v(4, 2, 1), flat, false);
       for (let n = 0; n < 2; n++) {
         const h = 10 + ((i + n + side + 2) % 4) * 1.6;
-        const d = -1 - 6 * n;
-        part(block, box, walls[(i + n + side + 2) % 3], v(x + side * 2, h / 2, d), v(4, h, 6), undefined, false);
+        const d = n ? -5.85 : -1;
+        part(block, box, walls[(i + n + side + 2) % 3], v(x + side * 2, h / 2, d), v(4, h, n ? 3.7 : 6), undefined, false);
         part(block, plane, n ? shutterMaterial : doorMaterial, v(x - side * 0.05, 1.68, d), v(n ? 4 : 1.7, 3, 1), along, false);
-        part(block, can, pipe, v(x - side * 0.2, 4, d - 2.7), v(0.15, 8, 0.15), undefined, false);
+        part(block, can, pipe, v(x - side * 0.2, 4, d - (n ? 1.74 : 2.7)), v(0.15, 8, 0.15), undefined, false);
         for (const y of [3.4, 6.8, h]) part(block, box, iron, v(x, y, d), v(0.9, 0.14, 6), undefined, false);
         if (i === 2 || i === 0) {
           for (let k = 0; k < 8; k++)
@@ -944,13 +1010,6 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
       part(block, plane, spill, v(side * 5, 2.4, -9), v(6, 6, 1), undefined, false);
       for (let k = 0; k < 4; k++) part(block, plane, lanePaint, v(side * 2.15, 0.012, -k * 3), v(0.095, 1.45, 1), flat, false);
       part(block, disc, puddle, v(side * 3, 0.008, -4), v(1.45, 0.51, 1), flat, false);
-      if (i >= 2) {
-        part(block, box, iron, v(side * 5, 1, -8), v(2, 0.7, 0.22));
-        for (let n = -2; n <= 2; n++)
-          part(block, box, stripe, v(side * 5 + n * 0.38, 1, -7.86), v(0.16, 0.67, 0.03), new THREE.Euler(0, 0, -0.45), false);
-        for (const dx of [-0.8, 0.8]) part(block, box, iron, v(side * 5 + dx, 0.45, -8), v(0.13, 0.9, 0.15));
-        solid(side * 5, 1, -8, 2, 0.7, 0.22);
-      }
     }
     part(block, plane, ironCover, v(-1, 0.018, -4.8), v(1.05, 1.05, 1), flat, false);
     const marquee = keepM(
@@ -963,42 +1022,152 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     part(block, plane, spill, v(0, 5.7, -8.6), v(8, 4, 1), undefined, false);
     part(block, plane, reflection, v(0, 0.026, -6), v(2, 5, 1), flat, false);
 
-    // Props and their collision proxies share dimensions and a local coordinate frame.
-    for (let slot = 0; slot < 3; slot++) {
+    // Keep each post separate from the street batch so breaking it removes its collision too.
+    const posts = [-1, 0, 1, -2, 2].map((lane) => {
+      const group = new THREE.Group(),
+        wreck = new THREE.Group();
+      scene.add(group, wreck);
+      const start = colliders.length;
+      const flank = Math.abs(lane) === 2;
+      const x = flank ? Math.sign(lane) * GAME_CONFIG.flankX : lane * GAME_CONFIG.postX;
+      const d = flank ? GAME_CONFIG.flankZ : GAME_CONFIG.postZ;
+      const width = flank ? 1.5 : 1.4,
+        height = flank ? 2.84 : 3.3;
+      const style = flank ? 2 : (lane + 1 + i) % 3;
+      const kind = ["crate", "barrier", "dumpster"][style];
+      if (flank) {
+        part(group, box, pipe, v(x, 1.39, d), v(1.48, 2.78, 0.84));
+        part(group, box, iron, v(x, 2.81, d), v(1.57, 0.12, 0.93));
+        part(group, box, iron, v(x, 0.18, d), v(1.58, 0.36, 0.94));
+        part(group, box, dumpsterPaint, v(x, 1.55, d + 0.43), v(1.31, 2.24, 0.04), undefined, false);
+        for (let n = -2; n <= 2; n++) {
+          part(group, box, stripe, v(x + n * 0.23, 1.71, d + 0.47), v(0.12, 0.34, 0.04), new THREE.Euler(0, 0, -0.55), false);
+          part(group, box, iron, v(x, 0.92 + n * 0.113, d + 0.47), v(0.98, 0.057, 0.04), undefined, false);
+        }
+      } else if (style === 0) {
+        for (const row of [0, 1]) {
+          const y = 0.81 + row * 1.62;
+          part(group, box, crate, v(x, y, d), v(1.4, 1.6, 0.82));
+          for (const side of [-1, 1]) {
+            part(group, box, iron, v(x, y + side * 0.71, d + 0.42), v(1.4, 0.1, 0.05), undefined, false);
+            part(group, box, crate, v(x, y, d + 0.425), v(1.79, 0.14, 0.06), new THREE.Euler(0, 0, side * 0.81));
+          }
+        }
+      } else if (style === 1) {
+        part(group, box, cement, v(x, 1.65, d), v(1.4, 3.3, 0.82));
+        part(group, box, iron, v(x, 1.92, d + 0.42), v(1.29, 2.5, 0.05), undefined, false);
+        part(group, plane, pennant, v(x, 1.94, d + 0.47), v(1.13, 2.32, 1), undefined, false);
+        part(group, box, lamp, v(x, 3.15, d + 0.47), v(1.2, 0.065, 0.1), undefined, false);
+        part(group, box, pipe, v(x, 0.22, d), v(1.57, 0.44, 0.96));
+      } else {
+        const paint = dumpsterPaint;
+        part(group, box, paint, v(x, 1.63, d), v(1.4, 3.26, 0.82));
+        part(group, box, iron, v(x, 3.3, d), v(1.54, 0.12, 0.95));
+        part(group, box, iron, v(x, 0.14, d), v(1.5, 0.28, 0.94));
+        part(group, box, cement, v(x, 1.68, d + 0.414), v(1.18, 2.64, 0.03), undefined, false);
+        part(group, box, paint, v(x, 1.68, d + 0.436), v(1.13, 2.59, 0.025), undefined, false);
+        for (let k = 0; k < 6; k++) part(group, box, iron, v(x, 2.75 - k * 0.112, d + 0.46), v(0.83, 0.058, 0.04), undefined, false);
+        for (let k = -2; k <= 2; k++)
+          part(group, box, stripe, v(x + 0.2 * k, 0.68, d + 0.46), v(0.089, 0.24, 0.03), new THREE.Euler(0, 0, -0.45), false);
+        part(group, box, stripe, v(x + 0.37, 1.48, d + 0.47), v(0.074, 0.28, 0.06), undefined, false);
+      }
+      blob(group, x, d, 2.2, 1.6);
+      solid(x, height / 2, d, width, height, flank ? 0.91 : 0.86, group);
+      bake(group, { cast: false, receive: quality.shadows });
+      const wear = damageLayer(group, kind, x, d, width, height);
+      for (let n = -2; n <= 2; n++) {
+        part(
+          wreck,
+          box,
+          n % 2 ? iron : [crate, cement, dumpsterPaint][style],
+          v(x + n * 0.35, 0.115, d + 0.28 * Math.sin(n * 2)),
+          v(0.47, 0.21, 0.63),
+          new THREE.Euler(0.18, n, n * 0.12),
+          false,
+        );
+      }
+      bake(wreck, { cast: false, receive: quality.shadows });
+      const capacity = GAME_CONFIG.policeCoverHp;
+      return { lane, group, wreck, hp: capacity, capacity, wear, solids: colliders.slice(start) };
+    });
+    // Keep breakable models out of the static batch. A wreck leaves no live collision proxy.
+    const cover = Array.from({ length: 3 }, (_, slot) => {
+      const group = new THREE.Group(),
+        wreck = new THREE.Group();
+      scene.add(group, wreck);
+      const start = colliders.length;
+      const vehicle = slot === (i % 2 ? 2 : 0);
+      const variant = (i + slot) % 3;
+      const kind = vehicle ? "car" : (["crate", "barrier", "dumpster"] as const)[variant];
+      const capacity = GAME_CONFIG.coverHits[kind];
+      const name = vehicle ? cars[i % cars.length].spec.style : kind;
+
       const x = (slot - 1) * GAME_CONFIG.lane;
       const d = -1.55;
-      if (slot === (i % 2 ? 2 : 0)) {
+      if (vehicle) {
         const car = cars[i % cars.length];
         const copy = car.group.clone();
         copy.position.set(x, 0, d);
         copy.scale.setScalar(0.81);
-        vehicle.add(copy);
-        copy.position.z += z;
+        group.add(copy);
         copy.updateMatrixWorld(true);
         copy.traverse((o) => {
           if ((o as THREE.Mesh).material === colliderMaterial) colliders.push(o as THREE.Mesh);
         });
-        cover.push(car.spec.style);
-        continue;
+      } else {
+        const mat = [crate, cement, dumpsterPaint][variant];
+        part(group, box, mat, v(x, 0.64, d), v(2.38, 1.28, 1.06));
+        part(group, box, variant === 2 ? iron : mat, v(x, 1.32, d), v(2.46, 0.08, 1.12));
+        for (const side of [-1, 1]) {
+          part(group, box, iron, v(x + side * 0.97, 0.65, d + 0.55), v(0.085, 1.26, 0.06), undefined, false);
+          if (!variant) part(group, box, crate, v(x, 0.65, d + 0.57), v(2.2, 0.14, 0.07), new THREE.Euler(0, 0, side * 0.49));
+        }
+        if (variant)
+          for (let n = -2; n <= 2; n++)
+            part(group, box, stripe, v(x + n * 0.32, 1, d + 0.55), v(0.14, 0.3, 0.04), new THREE.Euler(0, 0, -0.46), false);
+        solid(x, 0.68, d, 2.38, 1.36, 1.06, group);
+        blob(group, x, d, 3.5, 2);
+        bake(group, { cast: false, receive: quality.shadows });
       }
-      const variant = (i + slot) % 3;
-      const mat = [crate, cement, dumpsterPaint][variant];
-      cover.push(["crate", "barrier", "dumpster"][variant]);
-      part(block, box, mat, v(x, 0.64, d), v(2.38, 1.28, 1.06));
-      part(block, box, variant === 2 ? iron : mat, v(x, 1.32, d), v(2.46, 0.08, 1.12));
-      for (const side of [-1, 1]) {
-        part(block, box, iron, v(x + side * 0.97, 0.65, d + 0.55), v(0.085, 1.26, 0.06), undefined, false);
-        if (!variant) part(block, box, crate, v(x, 0.65, d + 0.57), v(2.2, 0.14, 0.07), new THREE.Euler(0, 0, side * 0.49));
+
+      for (let k = -2; k <= 2; k++)
+        part(
+          wreck,
+          box,
+          k % 2 ? iron : vehicle ? pipe : crate,
+          v(x + k * 0.48, 0.07, d + 0.2 * Math.sin(k * 5)),
+          v(0.65, 0.13, 0.62),
+          new THREE.Euler(0.12, k, -k * 0.05),
+          false,
+        );
+      bake(wreck, { cast: false, receive: quality.shadows });
+      const wear = damageLayer(group, kind, x, d, vehicle ? cars[i % cars.length].spec.length * 0.81 : 2.46);
+      return { group, wreck, name, capacity, hp: capacity, solids: colliders.slice(start), wear };
+    });
+    const breakables = [...cover, ...posts];
+    function syncCover() {
+      colliders.length = 0;
+      for (const c of breakables) {
+        c.wear.update(c.hp ? c.capacity - c.hp : 0);
+        c.group.visible = c.hp > 0;
+        c.wreck.visible = !c.hp;
+        if (c.hp) colliders.push(...c.solids);
       }
-      if (variant)
-        for (let n = -2; n <= 2; n++)
-          part(block, box, stripe, v(x + n * 0.32, 1, d + 0.55), v(0.14, 0.3, 0.04), new THREE.Euler(0, 0, -0.46), false);
-      solid(x, 0.68, d, 2.38, 1.36, 1.06);
-      blob(block, x, d, 3.5, 2);
     }
+    function place(depth: number, reset: boolean) {
+      block.position.z = depth;
+      block.updateMatrixWorld(true);
+      for (const c of breakables) {
+        c.group.position.z = c.wreck.position.z = depth;
+        c.group.updateMatrixWorld(true);
+        if (reset) c.hp = c.capacity;
+      }
+      syncCover();
+    }
+    place(z, true);
     bake(block, { cast: false, receive: quality.shadows });
     block.updateMatrixWorld(true);
-    return { block, vehicle, colliders, cover, marquee, tint: new THREE.Color(color) };
+    return { block, colliders, cover, posts, breakables, marquee, tint: new THREE.Color(color), width, place, syncCover };
   });
   cars.forEach((car) => car.group.removeFromParent());
   const rainCount = quality.dust * 3;
@@ -1014,9 +1183,21 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   const drizzle = keepM(new THREE.LineBasicMaterial({ color: 0xa9ceff, transparent: true, opacity: 0.19, depthWrite: false }));
   const rain = new THREE.LineSegments(rainShape, drizzle);
   scene.add(rain);
+  function arrange(index: number) {
+    // Recycle the block behind the camera at the far end of the street.
+    for (let offset = -1; offset < blocks.length - 1; offset++) {
+      const n = index + offset;
+      const b = blocks[(n + blocks.length) % blocks.length];
+      b.place(n < 0 ? 120 : streetZ(index) - offset * GAME_CONFIG.spacing, index === 0 || offset === 0 || offset === blocks.length - 2);
+    }
+  }
   const follow = (z: number, index: number, time: number, still: boolean) => {
-    blocks.forEach(({ block, vehicle, marquee }, n) => {
-      vehicle.visible = block.visible = block.position.z - z < 17 && z - block.position.z < 39;
+    blocks.forEach(({ block, breakables, marquee }, n) => {
+      block.visible = block.position.z - z < 9.7 && z - block.position.z < 39;
+      for (const c of breakables) {
+        c.group.visible = block.visible && c.hp > 0;
+        c.wreck.visible = block.visible && !c.hp;
+      }
       marquee.color.setScalar(still || Math.sin(time * 0.047 + n) < 0.94 ? 1 : 0.78);
     });
     moon.position.z = z + 8;
@@ -1026,13 +1207,13 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     backlight.target.updateMatrixWorld();
     rim.position.z = z + 2;
     neonLight.position.set(-3.7, 4, z - 7);
-    neonLight.color.lerp(blocks[index].tint, 0.09);
+    neonLight.color.lerp(blocks[index % blocks.length].tint, 0.09);
     lampLight.position.z = z - 5;
     beacon.position.set(2, 3, z - 8);
     beacon.intensity = index < 2 ? 0 : index === 5 ? 54 : 32;
     beacon.color.setHex(still || Math.sin(time * 0.008) > 0 ? 0x558bff : 0xff3057);
     dust.position.z = z;
-    rain.visible = !still && index === 3;
+    rain.visible = !still && index % blocks.length === 3;
     if (rain.visible) {
       const points = rainShape.attributes.position;
       for (let n = 0; n < rainCount; n++) {
@@ -1201,6 +1382,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
 
   return {
     blocks,
+    arrange,
     follow,
     enemies,
     joker: jokerRig,

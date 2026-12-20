@@ -441,3 +441,66 @@ export function pennant(index: number, accent: number, rnd: Rand) {
   grain(ctx, 256, 512, 45, rnd);
   return sheet;
 }
+
+/** Repaint the same impact sequence for every stage, keeping old scars in place. */
+export function coverDamage(kind: string, hits: number, size: number) {
+  const [sheet, c] = make(size, size / 2);
+  c.scale(size / 512, size / 512);
+  const wood = kind === "crate",
+    concrete = kind === "barrier";
+  const raw = wood ? "#ffca75" : concrete ? "#e0dad0" : "#c2d9ed";
+  const points = [
+    [153, 112],
+    [360, 154],
+    [297, 61],
+    [85, 188],
+    [440, 79],
+    [246, 176],
+  ];
+  let seed = 97;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [x, y] of points.slice(0, hits)) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(rand() * 0.45 - 0.225);
+    const soot = c.createRadialGradient(0, 0, 4, 0, 0, 99);
+    soot.addColorStop(0, "#08060bfa");
+    soot.addColorStop(0.48, "#170f1ab5");
+    soot.addColorStop(1, "#100c1700");
+    c.fillStyle = soot;
+    c.fillRect(-100, -100, 200, 200);
+    for (let ray = 0; ray < 10; ray++) {
+      c.save();
+      const angle = wood ? (ray % 2) * Math.PI + (rand() - 0.5) * 0.94 : ray * 0.628 + rand() * 0.25;
+      c.rotate(angle);
+      const length = (wood ? 166 : concrete ? 148 : 88) * (0.32 + rand() * 0.68);
+      c.beginPath();
+      c.moveTo(0, 0);
+      for (let n = 1; n <= 6; n++) c.lineTo((length * n) / 6, (rand() - 0.5) * (wood ? 7 : 21));
+      c.strokeStyle = raw;
+      c.lineWidth = wood ? 7 : 5;
+      c.stroke();
+      c.translate(0, 2);
+      c.strokeStyle = "#100b15";
+      c.lineWidth = wood ? 5 : 3;
+      c.stroke();
+      c.fillStyle = ray % 2 ? raw : "#1b111a";
+      c.fillRect(length + 4, rand() * 24 - 12, wood ? 16 : 6, 4);
+      c.restore();
+    }
+    c.beginPath();
+    for (let n = 0; n < 20; n++) {
+      const a = (n * Math.PI) / 10,
+        r = 14 + rand() * 18;
+      c.lineTo(Math.cos(a) * r * (wood ? 1.75 : 1), Math.sin(a) * r);
+    }
+    c.closePath();
+    c.lineWidth = 8;
+    c.strokeStyle = raw;
+    c.stroke();
+    c.fillStyle = "#100b14";
+    c.fill();
+    c.restore();
+  }
+  return sheet;
+}

@@ -1,16 +1,14 @@
 /**
- * Archive photos, sponsors and personnel for the /comic Arkham edition.
+ * Archive photos and sponsors for the /comic Arkham edition. Contact and support is data/switchboard.ts.
  * Lists stay empty until the organizers supply real material. Never add invented
  * names, logos or photographs. In development, labeled placeholders show the layouts.
  * Sponsors come from the organizer-supplied logos in public/envi9/sponsors (shared with the 3D rotunda).
  */
 import { sponsors as sponsorLogos } from "../../../data/sponsors";
-import { contacts } from "../../../data/contacts";
 
 export type ArchivePhoto = { src: string; alt: string; caption: string; year: string; category: string };
 /** `tier` is shown only when the organizers confirm one; until then every plaque is equal. */
 export type Sponsor = { name: string; tier?: string; logo: string; url?: string };
-export type Person = { name: string; role: string; group: string; photo: string; email?: string; phone?: string; profile?: string };
 
 /**
  * Photographs and film stills from previous ENVI festivals, supplied in public/envi9/card and
@@ -29,11 +27,6 @@ export const archivePhotos: ArchivePhoto[] = [
   { src: "/card/envi-abt7.1.webp", alt: "Someone filming on a phone in a red-lit room", caption: "Caught on camera", year: "Previous edition", category: "Audience" },
 ];
 export const sponsors: Sponsor[] = sponsorLogos;
-/** Contact and support people, shared with the homepage crew section (public/envi9/contactAndSupport). */
-export const personnel: Person[] = contacts.map(person => ({
-  name: person.name, role: person.role, group: "Contact and support", photo: person.image,
-  email: person.email || undefined, phone: person.phone || undefined,
-}));
 
 /** Layout previews shown only by the dev server. Clearly marked; never shipped as content. */
 export const showPlaceholders = import.meta.env.DEV;
@@ -44,8 +37,3 @@ export const archivePlaceholders = [
 ];
 
 export const sponsorTierPlaceholders = ["Title sponsor", "Partner", "Partner", "Partner", "Partner"];
-
-export const personnelGroupPlaceholders = [
-  "Head of department", "Faculty coordinator", "Festival coordinator", "Student committee",
-  "Technical team", "Creative team", "Event coordinator", "Volunteers",
-];

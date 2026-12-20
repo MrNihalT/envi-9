@@ -22,6 +22,9 @@ const initialHud: Hud = {
   reserve: 48,
   reload: 0,
   cover: "Open",
+  street: WAVES[0].title,
+  durability: 0,
+  capacity: 0,
   warning: "",
   banner: "",
   running: false,
@@ -278,7 +281,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
             </span>
           </div>
           <div className="jg-timer">
-            <strong>Wave 0{hud.level}</strong>
+            <strong>Wave {String(hud.level).padStart(2, "0")}</strong>
             <span>
               {hud.down} / {hud.total} cleared
             </span>
@@ -316,6 +319,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
                 {WEAPONS[hud.weapon].name}
                 {!coarse && <kbd>Q</kbd>}
               </span>
+              {hud.weapon === "burst" && <span className="jg-wild">⚡ Wild Chain</span>}
               <strong>
                 {hud.loaded} <small>/ {hud.reserve}</small>
               </strong>
@@ -331,9 +335,24 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
           </div>
           {phase === "playing" && (
             <>
-              <button className="jg-cover" aria-label={"Toggle cover, " + hud.cover} onClick={() => engineRef.current?.cover()}>
-                {hud.cover === "Open" ? "Cover" : hud.cover === "Exposed" ? "Peeking" : "In cover · " + hud.cover}
+              <button
+                className="jg-cover"
+                aria-label={"Toggle cover, " + hud.cover + ", " + hud.durability + " of " + hud.capacity + " hits left"}
+                onClick={() => engineRef.current?.cover()}
+              >
+                {!hud.durability
+                  ? "Broken"
+                  : hud.cover === "Open"
+                    ? "Cover"
+                    : hud.cover === "Exposed"
+                      ? "Peeking"
+                      : "In cover · " + hud.cover}
                 {!coarse && <kbd>Space</kbd>}
+                <span className="jg-integrity" aria-hidden="true">
+                  {Array.from({ length: hud.capacity }, (_, i) => (
+                    <i key={i} data-gone={i >= hud.durability} />
+                  ))}
+                </span>
               </button>
               {coarse && (
                 <button
@@ -450,7 +469,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
           <h2 id="jg-title">
             <span>Joker's</span> <span>Last Laugh</span>
           </h2>
-          <p className="jg-sub">Six streets. Three lives. One last laugh.</p>
+          <p className="jg-sub">Endless survival · Three lives</p>
           <blockquote className="jg-bubble">“The sirens? That’s my cue.”</blockquote>
           <ul className="jg-howto">
             <li>
@@ -465,8 +484,8 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
               )}
             </li>
             <li>
-              Clear the street. Police arrive in wave 3. When you see <b>!</b>, {coarse ? "tap Cover" : "press Space"} to duck. Fire to pop
-              up.
+              Clear the street. Police arrive in wave 3. When you see <b>!</b>, {coarse ? "tap Cover" : "press Space"} to duck. Cover breaks
+              under fire.
             </li>
             <li>
               {coarse ? (
@@ -485,7 +504,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
                   <b>Q</b> cycles weapons. <b>R</b> reloads.
                 </>
               )}{" "}
-              Chain five hits for reserve ammo.
+              The Jester chains hits to nearby targets and interrupts attacks.
             </li>
           </ul>
           {coarse && portrait && <p className="jg-tip">Turn sideways for a wider street.</p>}
@@ -521,7 +540,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
         <section className="jg-panel jg-pause" aria-labelledby="jg-paused">
           <h2 id="jg-paused">Paused</h2>
           <p className="jg-sub">
-            Wave {hud.level} · {WAVES[hud.level - 1].title}
+            Wave {hud.level} · {hud.street}
           </p>
           <div className="jg-actions jg-stack">
             <button type="button" className="jg-start" data-autofocus onClick={resume}>
@@ -541,9 +560,11 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
       )}
 
       {phase === "over" && results && (
-        <section className="jg-panel jg-over" data-won={results.won} aria-labelledby="jg-final">
-          <p className="jg-kicker">{results.won ? "All six streets cleared" : hud.lives ? "Out of ammunition" : "Out of lives"}</p>
-          <h2 id="jg-final">{results.won ? "Victory!" : "Tough crowd."}</h2>
+        <section className="jg-panel jg-over" aria-labelledby="jg-final">
+          <p className="jg-kicker">
+            Wave {results.wave} · {hud.lives ? "Out of ammunition" : "Out of lives"}
+          </p>
+          <h2 id="jg-final">Run over</h2>
           <p className="jg-final-score">
             <span>Final score</span>
             <strong>{results.score.toLocaleString("en-IN")}</strong>

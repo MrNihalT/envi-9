@@ -283,7 +283,7 @@ a.asy-plaque:hover, a.asy-plaque:focus-visible { transform:rotate(-1.5deg) trans
 .asy-plaque-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1rem; }
 
 /* ── Personnel ── */
-.asy-personnel { background:var(--background); }
+.asy-support { background:var(--background); }
 .asy-id-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap:1.5rem; }
 .asy-id { border:4px solid var(--ink); background:var(--surface-purple); box-shadow:var(--shadow); overflow:hidden; }
 .asy-id-top { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.45rem .7rem; background:#100d13; border-bottom:3px solid var(--ink); }

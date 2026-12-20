@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createGameAudio, type Cue } from "./audio";
-import { BURST_WORDS, CAST, GAME_CONFIG as C, SHOTGUN, WAVES, streetZ, order, comboMultiplier, type Weapon } from "./config";
+import { BURST_WORDS, CAST, GAME_CONFIG as C, SHOTGUN, survivalWave, streetZ, order, comboMultiplier, type Weapon } from "./config";
 import { Arsenal } from "./arsenal";
 import { detectQuality } from "./quality";
 import { buildWorld, type EnemyRig } from "./world";
@@ -27,6 +27,9 @@ export type Hud = {
   reserve: number;
   reload: number;
   cover: string;
+  durability: number;
+  capacity: number;
+  street: string;
   warning: string;
   banner: string;
   running: boolean;
@@ -38,7 +41,7 @@ export type Results = {
   shots: number;
   accuracy: number;
   escaped: number;
-  won: boolean;
+  wave: number;
   best: number;
   newBest: boolean;
 };
@@ -62,8 +65,11 @@ export type GameCallbacks = {
 
 type Enemy = {
   rig: EnemyRig;
-  state: "hidden" | "enter" | "track" | "warn" | "salvo" | "recover" | "hit" | "flee";
+  state: "hidden" | "enter" | "peek" | "withdraw" | "relocate" | "exposed" | "track" | "warn" | "salvo" | "recover" | "hit" | "flee";
+  // ±1 and 0 are rear posts. ±2 are forward flank positions.
   lane: number;
+  previous: number;
+  path: [number, number][];
   hp: number;
   until: number;
   rounds: number;
@@ -73,7 +79,6 @@ type Enemy = {
 };
 const BEST_KEY = "envi9-joker-best";
 const QUIPS = {
-  win: ["HAHAHA! What a night!", "Gotham, you've been a lovely audience."],
   lose: ["Tough crowd.", "Nobody laughs at MY jokes..."],
 };
 const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
@@ -176,7 +181,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   let onTarget = false;
   const aim = { x: 0.5, y: 0.45 };
 
-  const jokerAnim = { shootT: -1e9, cheerT: -1e9, sulkT: -1e9, heavy: false, final: "" as "" | "win" | "lose" };
+  const jokerAnim = { shootT: -1e9, cheerT: -1e9, sulkT: -1e9, heavy: false, final: false };
   const play = (cue: Cue) => audio.play(cue);
   const setPhase = (next: Phase) => {
     phase = next;
@@ -206,12 +211,19 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   let sprint = false,
     blocked = 0;
   const size = { w: 1, h: 1 };
-  const wave = () => WAVES[index];
-  const solids = () => world.blocks[index].colliders;
+  let encounter = survivalWave(0);
+  const wave = () => encounter;
+  const street = () => world.blocks[index % world.blocks.length];
+  const solids = () => street().colliders;
+  const postIntact = (lane: number) => street().posts.some((post) => post.lane === lane && post.hp > 0);
+  const postAt = (object?: THREE.Object3D) => object && street().posts.find((post) => post.solids[0] === object);
+  const shelter = () => street().cover[lane + 1];
   const enemies: Enemy[] = world.enemies.map((rig) => ({
     rig,
     state: "hidden",
     lane: 0,
+    previous: 0,
+    path: [],
     hp: 0,
     until: 0,
     rounds: 0,
@@ -220,8 +232,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     born: 0,
   }));
   const targetable = () => enemies.filter((e) => e.state === "track" || e.state === "warn" || e.state === "salvo");
-  const covered = () => duck > 0.78 && Math.abs(x - lane * C.lane) < 0.45;
-  const held = () => hiding && !peek && clock >= exposeUntil;
+  const hittable = () => enemies.filter((e) => e.state !== "hidden" && e.state !== "hit");
+  const covered = () => shelter().hp > 0 && duck > 0.78 && Math.abs(x - lane * C.lane) < 0.45;
+  const held = () => shelter().hp > 0 && hiding && !peek && clock >= exposeUntil;
   const active = () => phase === "playing" && runAt < 0;
   const hips = (root: THREE.Group) => [root.getObjectByName("leftHip")!, root.getObjectByName("rightHip")!];
   const strides = new Map([world.joker.root, ...enemies.map((e) => e.rig.root)].map((root) => [root, hips(root)]));
@@ -260,7 +273,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const side = hiding ? peek * 0.81 : 0;
     j.position.set(damp(j.position.x, x + side, 24, k), 0, z);
     j.rotation.y = damp(j.rotation.y, phase === "title" ? 0.43 : THREE.MathUtils.clamp(x / 8 - (x - before) * 2, -0.7, 0.7), 8, k);
-    j.scale.y = 0.92 * (1 - duck * 0.12);
+
     walk(j, Math.sin(clock * 0.016) * 0.73 * stride);
     for (const hip of strides.get(j)!) {
       hip.rotation.x -= duck * 1.38;
@@ -278,14 +291,16 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const narrow = camera.aspect < 0.85;
     const title = phase === "title";
     const offset = title ? (narrow ? 0.58 : 1.85) : Math.min(1.82, 1.2 * camera.aspect);
-    const distance = title ? 3.35 : Math.max(3.45, 7.85 / Math.max(0.32, camera.aspect) - 7.6);
+    // Frame both rows without panning each time an officer changes posts.
+    const halfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const distance = title ? 3.35 : Math.max(3.45, 4.05 / (halfFov * Math.max(0.32, camera.aspect)) + C.flankZ + C.flankAdvance);
     const pulse = options.reducedMotion ? 0 : Math.sin(clock * 0.032) * stride * 0.045 + kick * 0.06;
     camera.position.set(
       THREE.MathUtils.clamp(j.x + offset, -5.55, 5.55),
       (title ? 2.68 : narrow ? 4.5 : 3.75) - duck * 0.35 + pulse,
       z + distance + stride * 1.3,
     );
-    camera.lookAt(title ? offset * 0.8 : 0, title ? 2.45 : 1.92, z - 8);
+    camera.lookAt(title ? offset * 0.8 : 0, title ? 2.45 : 1.92, z - (title ? 8 : 5.55));
     camera.updateMatrixWorld();
     world.follow(z, index + (runAt >= 0 && clock - runAt > C.run * 0.35 ? 1 : 0), vt, options.reducedMotion);
   }
@@ -309,11 +324,20 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   function launch(e: Enemy) {
     const b = bolts.find((b) => !b.mesh.visible);
     if (!b) return;
-    b.start.set(0.37, -1, 0.1);
+    b.start.set(0, -1, 0.1);
     e.rig.armR!.localToWorld(b.start);
     b.end.copy(world.joker.root.position);
     // Aim is committed at discharge. Low follow-up shots can strike the barricade.
     b.end.y = (e.state === "salvo" ? 1.04 : 1.72) - duck * 1.14;
+    // Rear units suppress cover. A flanker aims at the crouched player; the
+    // swept segment still has to pass the physical edge of the barricade.
+    if (covered()) {
+      if (isFlank(e.lane)) {
+        // Aim for the exposed shoulder if the low shot would strike another prop.
+        b.end.y = 0.86;
+        if (obstacle(b.start, b.end)) b.end.y = 1.13;
+      } else b.end.set(lane * C.lane, 0.69, z - 1.55);
+    }
     b.at = clock;
     b.mesh.position.copy(b.start);
     b.mesh.lookAt(b.end);
@@ -340,7 +364,24 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         b.spark.position.copy(wall.point);
         b.fade = clock + 145;
         play("block");
-        callbacks.onFeedback({ type: "popup", ...toScreen(wall.point), text: "BLOCK!" });
+        const prop = street().cover.find((c) => c.solids.some((s) => s === wall.object));
+        if (prop) {
+          prop.hp--;
+          street().syncCover();
+        }
+        if (prop && !prop.hp) {
+          if (prop === shelter()) {
+            hiding = false;
+            peek = 0;
+          }
+          play("blast");
+          quip("Cover gone! Move to another position.");
+        }
+        callbacks.onFeedback({
+          type: "popup",
+          ...toScreen(wall.point),
+          text: prop ? (prop.hp ? "BLOCK · " + prop.hp + "/" + prop.capacity : "SMASH!") : "BLOCK!",
+        });
       } else if (connects && clock >= immune) {
         lives--;
         combo = 0;
@@ -349,7 +390,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         play("lifeLost");
         callbacks.onFeedback({ type: "lifeLost" });
         if (!lives) {
-          finish(false);
+          finish();
           return;
         }
       }
@@ -361,27 +402,113 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       b.fade = 0;
     }
   }
+  // All arrivals follow the same passable corridor from a side alley.
+  function arrive(e: Enemy) {
+    const side = e.lane || (e.cycle % 2 ? -1 : 1);
+    e.state = "enter";
+    e.born = clock;
+    e.rig.root.position.set(side * (street().width + 3.85), 0, z + C.alleyZ);
+    e.rig.root.rotation.y = (-side * Math.PI) / 2;
+    e.rig.root.visible = true;
+    e.rig.alert.visible = false;
+    e.rig.body.rotation.set(0, 0, 0);
+    e.rig.spine.rotation.x = 0;
+    e.rig.flash[0].opacity = 0;
+  }
   function enter() {
     const w = wave(),
       group = enemies.filter((e) => e.state !== "hidden");
     if (clock < nextSpawn || spawned >= w.roster.length || group.length >= w.active) return;
     const kind = w.roster[spawned];
-    const e = enemies.find((e) => e.rig.kind === kind && e.state === "hidden");
+    const e = enemies.find((enemy) => enemy.rig.kind === kind && enemy.state === "hidden");
     if (!e) return;
-    const slot = [-1, 1, 0]
-      .slice(spawned % 2)
-      .concat([-1, 1, 0])
-      .find((n) => !group.some((a) => a.lane === n))!;
-    Object.assign(e, { lane: slot, hp: CAST[kind].hp, state: "enter", born: clock, until: clock + 490, cycle: 0, flash: 0 });
-    e.rig.root.visible = true;
-    e.rig.root.position.set(slot * 3.4, 0, z - 9.1);
-    e.rig.body.rotation.set(0, 0, 0);
-    e.rig.body.scale.setScalar(1);
+    const slots = spawned % 2 ? [1, -1, 0] : [-1, 1, 0];
+    const free = slots.filter((n) => !group.some((a) => a.lane === n));
+    e.lane = free.find(postIntact) ?? free[0];
+    e.previous = e.lane;
+    e.path.length = 0;
+    e.hp = CAST[kind].hp;
+    e.flash = 0;
+    e.cycle = 0;
+    e.rounds = 0;
+    e.until = 0;
+    arrive(e);
+    if (CAST[kind].shots && !postIntact(e.lane)) rotatePost(e);
     spawned++;
     nextSpawn = clock + w.spawn;
     play(kind === "elite" ? "siren" : "emerge");
     if (kind === "elite") quip("Captain on the street!");
   }
+  const isFlank = (post: number) => Math.abs(post) === 2;
+  const rearGap = (side: number) => Math.sign(side) * (C.postX - C.peekX);
+  function postPosition(post: number, cycle: number) {
+    const forward = isFlank(post);
+    const centre = forward ? Math.sign(post) * C.flankX : post * C.postX;
+    const depth = forward ? C.flankZ : C.postZ;
+    const back = forward ? depth - 1.16 : C.alleyZ;
+    const front = depth + (forward ? C.flankAdvance : 0.88);
+    const side = post ? -Math.sign(post) : cycle % 2 ? -1 : 1;
+    const opening = centre + side * C.peekX;
+    // Stay on the extension of the player's sightline through the prop.
+    const hideX = centre + (centre - world.joker.root.position.x) * (back / depth - 1);
+    return { hideX, opening, back: z + back, front: z + front };
+  }
+
+  // Reserve a new post before moving. Prefer a clear angle across the player's
+  // lane, separated from the other officers' fire. Avoid returning to the
+  // last post unless the squad has left no alternative.
+  function rotatePost(e: Enemy) {
+    const squad = enemies.filter((a) => a !== e && a.state !== "hidden" && a.state !== "hit");
+    const player = world.joker.root.position;
+    const angle = (post: number, cycle: number) => {
+      const p = postPosition(post, cycle);
+      return Math.atan2(p.opening - player.x, z - p.front);
+    };
+    let best = -Infinity,
+      destination = e.lane;
+    for (const post of [-2, 2, -1, 1, 0]) {
+      if (post === e.lane || !postIntact(post) || squad.some((a) => a.lane === post)) continue;
+      const bearing = angle(post, e.cycle);
+      const separation = squad.reduce((gap, a) => Math.min(gap, Math.abs(bearing - angle(a.lane, a.cycle))), Math.PI);
+      const change = Math.abs(bearing - angle(e.lane, e.cycle - 1));
+      const spot = postPosition(post, e.cycle);
+      const sight = obstacle(new THREE.Vector3(spot.opening, 1.8, spot.front), new THREE.Vector3(player.x, 1.8, z));
+      const flankBonus = isFlank(post) ? (e.rig.kind === "scout" ? 1.45 : 0.85) : 0;
+      const score = separation + change + flankBonus - (sight ? 4 : 0) - (post === e.previous ? 1.2 : 0);
+      if (score > best) {
+        best = score;
+        destination = post;
+      }
+    }
+    const old = e.lane;
+    e.previous = old;
+    e.lane = destination;
+    e.rounds = 0;
+    e.rig.alert.visible = false;
+    e.path.length = 0;
+    // A post can collapse mid-route. Rebuild from the officer's actual position.
+    const p = e.rig.root.position;
+    if (destination === old && postIntact(old)) {
+      e.state = "recover";
+      e.until = clock + wave().recover;
+      return;
+    }
+    // No free cover left. Finish the approach in the open and try again after firing.
+    const exposed = destination === old;
+    const alreadyThere = exposed && e.state !== "enter" && e.state !== "relocate";
+    e.state = exposed ? "exposed" : "relocate";
+    if (alreadyThere) return;
+    if (p.z > z + C.alleyZ) {
+      const gap = rearGap(p.x || old || 1);
+      e.path.push([gap, p.z], [gap, z + C.alleyZ]);
+    }
+    if (isFlank(destination)) {
+      e.path.push([rearGap(destination), z + C.alleyZ], [rearGap(destination), postPosition(destination, e.cycle).back]);
+    } else if (exposed) {
+      e.path.push([postPosition(destination, e.cycle).opening, z + C.alleyZ]);
+    }
+  }
+
   function updateEnemy(e: Enemy, dt: number) {
     if (e.state === "hidden") return;
     const r = e.rig,
@@ -390,95 +517,126 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       w = wave();
     const k = dt / 1000,
       s = (clock - e.born) * 0.001 * type.speed;
-    const track = () => {
-      e.state = "track";
-      e.until = clock + w.exposure / type.speed;
+    const p = r.root.position;
+    const { hideX, opening, back, front } = postPosition(e.lane, e.cycle);
+    let walking = false;
+    let heading = Math.atan2(x - p.x, z - p.z);
+    // Axis-aligned waypoints keep the rig clear of the whole locker, even on long frames.
+    const walkTo = (tx: number, tz: number, rate = 5) => {
+      const dx = tx - p.x,
+        dz = tz - p.z;
+      const distance = Math.hypot(dx, dz);
+      const step = k * rate * (0.6 + 0.4 * type.speed);
+      if (distance <= step) {
+        p.x = tx;
+        p.z = tz;
+        return true;
+      }
+      walking = true;
+      if (e.state !== "withdraw") heading = Math.atan2(dx, dz);
+      p.x += (dx * step) / distance;
+      p.z += (dz * step) / distance;
+      return false;
     };
-    if (clock >= e.until) {
-      switch (e.state) {
-        case "enter":
-          track();
-          break;
-        case "track":
-          if (!type.shots) {
-            if (e.cycle++) {
-              e.state = "flee";
-              e.until = clock + 760;
-              escaped++;
-              combo = 0;
-            } else {
-              e.state = "recover";
-              e.until = clock + w.recover;
-            }
-          } else if (clock >= nextAttack && !covered()) {
+    const withdraw = () => {
+      if (type.shots && !postIntact(e.lane)) rotatePost(e);
+      else e.state = "withdraw";
+      e.rounds = 0;
+      if (type.shots) play("radio");
+    };
+    switch (e.state) {
+      case "enter":
+        if (walkTo(hideX, back, 6.8)) {
+          e.state = "recover";
+          e.until = clock + (type.shots ? 340 : 95);
+        }
+        break;
+      case "exposed":
+      case "relocate": {
+        const step = e.path[0];
+        if (step) {
+          if (walkTo(step[0], step[1], C.rotationSpeed)) e.path.shift();
+        } else if (e.state === "exposed") {
+          if (walkTo(opening, front, C.rotationSpeed)) {
+            e.state = "track";
+            e.until = clock + w.exposure / type.speed;
+          }
+        } else if (walkTo(hideX, back, C.rotationSpeed)) {
+          e.state = "recover";
+          e.until = clock + w.recover * 0.55;
+        }
+        break;
+      }
+      case "recover":
+        walkTo(hideX, back, 3);
+        if (clock >= e.until) e.state = "peek";
+        break;
+      case "peek":
+        if (p.x !== opening) walkTo(opening, back);
+        else if (walkTo(opening, front)) {
+          e.state = "track";
+          e.until = clock + w.exposure / type.speed;
+        }
+        break;
+      case "track":
+        if (clock >= e.until) {
+          // Keep one officer on overwatch while their partner crosses the street.
+          if (!type.shots) withdraw();
+          else if (clock >= nextAttack) {
             e.state = "warn";
-            e.until = clock + w.warn;
+            e.until = clock + w.warn + (isFlank(e.lane) ? C.flankWarning : 0);
             e.rounds = type.shots;
             nextAttack = e.until + C.attackGap;
             play("warning");
           }
-          break;
-        case "warn":
-        case "salvo":
-          if (!covered()) launch(e);
-          if (--e.rounds && !covered()) {
+        }
+        break;
+      case "warn":
+      case "salvo":
+        if (clock >= e.until) {
+          launch(e);
+          if (--e.rounds) {
             e.state = "salvo";
             e.until = clock + C.burstGap;
+          } else withdraw();
+        }
+        break;
+      case "withdraw":
+        if (p.z !== back) walkTo(opening, back, 6);
+        else if (walkTo(hideX, back, 6)) {
+          e.cycle++;
+          if (type.shots) rotatePost(e);
+          else if (e.cycle % 2 === 0) {
+            escaped++;
+            combo = 0;
+            e.state = "flee";
           } else {
             e.state = "recover";
             e.until = clock + w.recover;
-            e.cycle++;
-            play("radio");
-            if (index >= 3) {
-              const free = [-1, 0, 1].filter((n) => !enemies.some((a) => a.state !== "hidden" && a.lane === n));
-              if (free.length) e.lane = free[0];
-            }
           }
-          break;
-        case "recover":
-          track();
-          break;
-        case "hit":
-        case "flee":
+        }
+        break;
+      case "flee":
+        if (walkTo((e.lane || 1) * (street().width + 3.85), back, 7)) arrive(e);
+        break;
+      case "hit":
+        if (clock >= e.until) {
           r.root.visible = false;
-          if (e.state === "flee") {
-            // Return this same objective after a short detour, without costing a life.
-            e.cycle = 0;
-            e.state = "enter";
-            e.until = clock + 490;
-            e.born = clock;
-            r.root.visible = true;
-          } else e.state = "hidden";
-          break;
-      }
+          e.state = "hidden";
+          return;
+        }
+        break;
     }
     const warning = e.state === "warn" || e.state === "salvo";
     r.alert.visible = warning;
     r.alert.scale.setScalar(options.reducedMotion ? 0.65 : 0.64 + Math.sin(clock * 0.022) * 0.085);
-    const retreat = e.state === "recover",
-      falling = e.state === "hit",
-      flee = e.state === "flee";
-    const sway = Math.sin(s * 1.65 + e.cycle * 2.4) * w.travel;
-    const travel = type.shots ? (warning ? 0 : 0.69) : 1;
-    const side = e.cycle % 2 && type.shots && index >= 3 ? -1 : 1;
-    const shift = e.lane * (retreat ? 3.3 : 2.45) + sway * travel * side;
-    const target = flee ? (e.lane || 1) * 7 : shift;
-    const px = r.root.position.x;
-    r.root.position.x = damp(px, target, flee ? 3 : 5, k);
-    r.root.position.z = damp(r.root.position.z, z - (retreat ? 9.6 : 8.2) + Math.sin(s) * 0.4, 4, k);
-    const speed = Math.min(1, Math.abs(px - r.root.position.x) / Math.max(0.001, k * 2));
+    const retreat = e.state === "recover" || e.state === "withdraw";
     const height = kind === "elite" ? 1.16 : kind === "sneaky" ? 0.91 : kind === "heavy" ? 1.06 : 1;
     r.root.scale.setScalar(height);
-    r.root.rotation.y = damp(
-      r.root.rotation.y,
-      type.shots ? Math.atan2(x - r.root.position.x, 8) : Math.sign(target - px) * speed * 1.1,
-      8,
-      k,
-    );
-    r.body.scale.y = damp(r.body.scale.y, falling ? 0.05 : retreat ? 0.68 : 1, 10, k);
-    r.body.rotation.z = damp(r.body.rotation.z, falling ? 1.5 : retreat ? e.lane * 0.28 : 0, 10, k);
-    walk(r.root, Math.sin(s * 11) * speed * 0.56);
-    r.spine.rotation.x = damp(r.spine.rotation.x, falling ? 1.2 : retreat ? 0.5 : e.flash > clock ? -0.23 : 0.08 * speed, 10, k);
+    r.root.rotation.y = damp(r.root.rotation.y, heading, 13, k);
+    r.body.rotation.z = damp(r.body.rotation.z, e.state === "hit" ? 1.5 : 0, 10, k);
+    walk(r.root, walking ? Math.sin(s * 13) * 0.56 : 0);
+    r.spine.rotation.x = damp(r.spine.rotation.x, e.flash > clock ? -0.17 : 0, 10, k);
     r.head.rotation.y = warning ? 0 : Math.sin(s * 3) * 0.32;
     r.face.brows.rotation.z = warning ? 0.14 : 0;
     r.flash[0].opacity = clamp01((e.flash - clock) / 165) * 0.62;
@@ -503,7 +661,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   /** First thing a shot at (x, y) touches: an exposed enemy's hitbox or a car (cars block shots behind them). */
   const castAt = (x: number, y: number) => {
     rayAt(x, y);
-    const candidates: THREE.Object3D[] = [...solids(), ...targetable().map((e) => e.rig.hitbox)];
+    const candidates: THREE.Object3D[] = [...solids(), ...hittable().map((e) => e.rig.hitbox)];
     const hit = raycaster.intersectObjects(candidates, false)[0];
     const enemy = hit ? enemies.find((e) => e.rig.hitbox === hit.object) : undefined;
     return { hit, enemy };
@@ -514,7 +672,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
    */
   const reachFor = (x: number, y: number) => {
     let best: { enemy: Enemy; cx: number; cy: number; d: number } | null = null;
-    for (const enemy of targetable()) {
+    for (const enemy of hittable()) {
       const { hitbox, box } = enemy.rig;
       hitbox.getWorldPosition(tmp3);
       const centre = toScreen(tmp3);
@@ -534,7 +692,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   };
   const shotAt = (x: number, y: number, reach: boolean) => {
     const direct = castAt(x, y);
-    if (direct.enemy || !reach) return direct;
+    if (direct.enemy || !reach || postAt(direct.hit?.object)) return direct;
     return reachFor(x, y) ?? castAt(x, y);
   };
   const aimPoint = new THREE.Vector3();
@@ -581,7 +739,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   function blastTargets() {
     const center = { x: aim.x * size.w, y: aim.y * size.h },
       radius = spreadPixels().r;
-    return targetable()
+    return hittable()
       .map((enemy) => {
         const point = enemy.rig.hitbox.getWorldPosition(new THREE.Vector3());
         const p = toScreen(point);
@@ -591,12 +749,88 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       .sort((a, b) => a.d - b.d)
       .slice(0, SHOTGUN.maxKills);
   }
+  // First confirmed hit of each Jester burst can arc to two other visible targets.
+  // The arc is tested segment by segment, so it cannot travel through a locker.
+  const arcShape = new THREE.BufferGeometry();
+  const arcPoints = new THREE.BufferAttribute(new Float32Array(12 * 6 * 3), 3);
+  arcShape.setAttribute("position", arcPoints);
+  const arcMaterial = new THREE.MeshBasicMaterial({
+    color: 0xb9ff54,
+    toneMapped: false,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const arc = new THREE.Mesh(arcShape, arcMaterial);
+  arc.visible = false;
+  arc.frustumCulled = false;
+  scene.add(arc);
+  let charged = false,
+    arcUntil = 0,
+    chains = 0;
+  function chain(targets: { enemy: Enemy; point: THREE.Vector3 }[]) {
+    let count = 0;
+    while (targets.length < 3) {
+      const from = targets[targets.length - 1].point;
+      const next = targetable()
+        .filter((e) => !targets.some((t) => t.enemy === e))
+        .map((enemy) => ({ enemy, point: enemy.rig.hitbox.getWorldPosition(new THREE.Vector3()) }))
+        .filter((t) => !obstacle(from, t.point))
+        .sort((a, b) => a.point.distanceToSquared(from) - b.point.distanceToSquared(from))[0];
+      if (!next) break;
+      targets.push(next);
+      let last = from;
+      for (let i = 1; i <= 6; i++) {
+        const end = from.clone().lerp(next.point, i / 6);
+        if (i !== 6) end.y += i % 2 ? 0.2 : -0.15;
+        // Draw a narrow ribbon. WebGL lines are limited to one pixel on most phones.
+        for (const [p, dy] of [
+          [last, -1],
+          [last, 1],
+          [end, -1],
+          [end, -1],
+          [last, 1],
+          [end, 1],
+        ] as const) {
+          arcPoints.setXYZ(count++, p.x, p.y + dy * 0.035, p.z);
+        }
+        last = end;
+      }
+    }
+    if (count) {
+      chains++;
+      arcShape.setDrawRange(0, count);
+      arcPoints.needsUpdate = true;
+      arcUntil = clock + 320;
+      play("combo");
+      quip("Wild Chain ×" + targets.length);
+    }
+  }
+  function damagePost(post: NonNullable<ReturnType<typeof postAt>>, point: THREE.Vector3) {
+    post.hp = Math.max(0, post.hp - arsenal.spec.damage);
+    street().syncCover();
+    const screen = toScreen(point);
+    if (post.hp) {
+      play("block");
+      callbacks.onFeedback({ type: "popup", ...screen, text: "COVER " + post.hp + "/" + post.capacity });
+      return;
+    }
+    play("blast");
+    callbacks.onFeedback({ type: "burst", ...screen, text: "SMASH!", big: true });
+    for (const officer of hittable()) {
+      if (officer.lane === post.lane && CAST[officer.rig.kind].shots) rotatePost(officer);
+    }
+  }
   function fireRound() {
     const shotgun = weapon === "shotgun";
     const j = world.joker;
     jokerAnim.heavy = shotgun;
     const from = fireEffects(shotgun ? j.shotgunMuzzle : weapon === "burst" ? j.burstMuzzle : j.muzzle, shotgun ? 1.25 : 0.62);
     const direct = shotAt(aim.x, aim.y, coarse);
+    if (!direct.hit) updateAimPoint();
+    // Resolve the muzzle path before removing cover. Even the last hit stops at the prop.
+    const impact = obstacle(from, direct.hit?.point ?? aimPoint) ?? direct.hit;
+    const post = postAt(impact?.object);
     const candidates = shotgun ? blastTargets() : direct.enemy && direct.hit ? [{ enemy: direct.enemy, point: direct.hit.point }] : [];
     const targets = candidates.filter((t) => !obstacle(from, t.point));
     play(shotgun ? "blast" : weapon === "burst" ? "burst" : "shoot");
@@ -604,7 +838,16 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     shots++;
     const at = { x: aim.x * size.w, y: aim.y * size.h };
     if (shotgun) callbacks.onFeedback({ type: "blast", ...at, r: spreadPixels().r });
-    drawTracers(from, targets.length ? targets.map((t) => t.point) : [direct.hit?.point ?? aimPoint]);
+    const ends = targets.map((t) => t.point);
+    if (post || !ends.length) ends.push(impact?.point ?? aimPoint);
+    drawTracers(from, ends);
+    if (post) {
+      damagePost(post, impact.point);
+      if (!targets.length) {
+        landed++;
+        return;
+      }
+    }
     if (!targets.length) {
       for (const civilian of targetable()) {
         if (CAST[civilian.rig.kind].shots) continue;
@@ -617,11 +860,23 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       return;
     }
     landed++;
+    const wild = weapon === "burst" && charged;
+    if (wild) {
+      charged = false;
+      chain(targets);
+    }
     targets.forEach(({ enemy: e, point }, i) => {
       const local = e.rig.hitbox.worldToLocal(point.clone());
-      const precise = !shotgun && Math.abs(local.x) < C.precision && Math.abs(local.y) < C.precision;
+      const precise = i === 0 && !shotgun && Math.abs(local.x) < C.precision && Math.abs(local.y) < C.precision;
       const guarded = e.rig.kind === "shield" && local.y < 0.1 && e.state !== "warn";
-      e.hp -= arsenal.spec.damage * (guarded ? C.shieldScale : 1);
+      if (wild && (e.state === "warn" || e.state === "salvo")) {
+        e.state = "track";
+        e.rounds = 0;
+        e.until = clock + C.chainInterrupt;
+        e.rig.alert.visible = false;
+        callbacks.onFeedback({ type: "popup", ...toScreen(point), text: "JAMMED!" });
+      }
+      e.hp -= (wild && i > 0 ? C.chainDamage : arsenal.spec.damage) * (guarded ? C.shieldScale : 1);
       hits++;
       combo++;
       bestCombo = Math.max(bestCombo, combo);
@@ -653,6 +908,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       return;
     }
     if (arsenal.trigger(clock, duck > 0.1 ? 215 : 0)) {
+      charged = weapon === "burst";
       if (hiding) exposeUntil = clock + C.peekDuration;
       arsenal.step(clock, fireRound);
     }
@@ -671,6 +927,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   };
   function cover(value = !hiding) {
     if (!active()) return;
+    if (value && !shelter().hp) {
+      quip("No cover here. Move left or right.");
+      return;
+    }
     hiding = value;
     peek = 0;
     if (!arsenal.queued) exposeUntil = 0;
@@ -685,6 +945,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     }
     peek = 0;
     lane = THREE.MathUtils.clamp(lane + direction, -1, 1);
+    if (!shelter().hp) hiding = false;
   }
   /** Recoil envelope: a sharp 25 ms kick, then an exponential settle (no delay on the next shot). */
   const recoil = (since: number) => (since < 0 ? 0 : since < 25 ? since / 25 : Math.exp(-(since - 25) / 75));
@@ -698,14 +959,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const local = j.root.worldToLocal(tmp.copy(aimPoint)).sub(j.torso.position);
     const yawTarget = Math.atan2(-local.x, -local.z);
     const titleTurn = phase === "title";
-    const turn =
-      jokerAnim.final === "win"
-        ? 2.6
-        : jokerAnim.final === "lose"
-          ? 0.9
-          : titleTurn
-            ? 3.42
-            : THREE.MathUtils.clamp(yawTarget * 0.35, -0.55, 0.55);
+    const turn = jokerAnim.final ? 0.9 : titleTurn ? 3.42 : THREE.MathUtils.clamp(yawTarget * 0.35, -0.55, 0.55);
     j.torso.rotation.y = titleTurn && still ? turn : damp(j.torso.rotation.y, turn, jokerAnim.final || titleTurn ? 3.2 : 9, k);
     j.shoulder.rotation.order = "YXZ";
     j.shoulder.updateWorldMatrix(true, false);
@@ -718,7 +972,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const resting = !aiming || !!jokerAnim.final || runAt >= 0 || duck > 0.45 || !!arsenal.reloadAt;
     j.shoulder.rotation.y = damp(j.shoulder.rotation.y, resting ? 0.2 : yaw, resting ? 5 : 22, k);
     const loading = arsenal.reloadAt ? Math.sin((Math.PI * (arsenal.reloadAt - clock)) / arsenal.spec.reload) : 0;
-    const restPitch = jokerAnim.final === "win" ? 1.2 : arsenal.reloadAt ? -0.2 + loading * (weapon === "shotgun" ? -0.7 : 0.98) : -1.1;
+    const restPitch = arsenal.reloadAt ? -0.2 + loading * (weapon === "shotgun" ? -0.7 : 0.98) : -1.1;
     j.shoulder.rotation.z = loading * (weapon === "burst" ? 1.1 : -0.5);
     j.shoulder.rotation.x = damp(j.shoulder.rotation.x, resting ? restPitch : pitch, resting ? 5 : 22, k);
     // Recoil is layered on top of the aim so it never fights the damping.
@@ -730,7 +984,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     // Toy flag pops out of the barrel on every shot.
     const flagT = clamp01(since / 420);
     j.flag.scale.setScalar(
-      phase === "playing" && !jokerAnim.heavy && since < 420 ? Math.max(0.001, Math.sin(flagT * Math.PI) * 1.1) : 0.001,
+      phase === "playing" && weapon === "pistol" && !jokerAnim.heavy && since < 420
+        ? Math.max(0.001, Math.sin(flagT * Math.PI) * 1.1)
+        : 0.001,
     );
     const sinceCheer = clock - jokerAnim.cheerT,
       sinceSulk = clock - jokerAnim.sulkT;
@@ -744,11 +1000,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       bob = Math.sin(s * 2.1) * 0.018;
       headTurn = Math.sin(s * 0.41) * 0.07;
     }
-    if (jokerAnim.final === "win") {
-      leftArm = -2.6 + (still ? 0 : Math.sin(s * 14) * 0.3);
-      bob = still ? 0 : Math.abs(Math.sin(s * 9)) * 0.12;
-      headTilt = -0.35;
-    } else if (jokerAnim.final === "lose") {
+    if (jokerAnim.final) {
       leftArm = 0.1;
       headTilt = 0.45;
       lean = 0.25;
@@ -775,9 +1027,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     j.torso.rotation.z = still ? 0 : Math.sin(s * 0.55) * -0.025;
     j.torso.rotation.x = damp(j.torso.rotation.x, lean - stride * 0.32 - duck * 0.62 + 0.045 * r, 12, k);
     // Coat tails swing gently and kick back towards the camera on each shot (harder for the shotgun).
-    const tailTarget = still
-      ? 0
-      : stride * 0.6 - 0.14 * r * heavy + Math.sin(s * 1.7) * 0.03 - (jokerAnim.final === "win" ? Math.abs(Math.sin(s * 9)) * 0.15 : 0);
+    const tailTarget = still ? 0 : stride * 0.6 - 0.14 * r * heavy + Math.sin(s * 1.7) * 0.03;
     j.tails.rotation.x = damp(j.tails.rotation.x, tailTarget, 12, k);
   };
 
@@ -789,7 +1039,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           ? "Police inbound!"
           : "Street clear  +" + C.clearBonus
         : clock - since < C.opening
-          ? "Wave 0" + (index + 1) + " · " + wave().title
+          ? "Wave " + String(index + 1).padStart(2, "0") + " · " + wave().title
           : "";
     return {
       score,
@@ -802,9 +1052,15 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       weapon,
       ...arsenal.ammo,
       reload: Math.max(0, Math.ceil((arsenal.reloadAt - clock) / 100)),
-      cover: covered() ? world.blocks[index].cover[lane + 1] : hiding ? "Exposed" : "Open",
+      street: wave().title,
+      durability: shelter().hp,
+      capacity: shelter().capacity,
+      cover: covered() ? shelter().name : hiding ? "Exposed" : "Open",
       warning: warning
-        ? ["Left", "Centre", "Right"][warning.lane + 1] + " · Take cover!"
+        ? isFlank(warning.lane)
+          ? (warning.lane < 0 ? "Left flank" : "Right flank") + " · Move!"
+          : ["Left", "Centre", "Right"][warning.lane + 1] +
+            (covered() ? " · Cover under fire!" : shelter().hp ? " · Take cover!" : " · Move!")
         : bolts.some((b) => b.mesh.visible)
           ? "Incoming!"
           : "",
@@ -820,28 +1076,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       callbacks.onHud(hud);
     }
   }
-  // The last bystanders run out through the side streets as the barricades come into view.
-  function disperse() {
-    const t = clamp01((clock - runAt - 390) / 2080);
-    if (t <= 0) return;
-    enemies
-      .filter((e) => !CAST[e.rig.kind].shots)
-      .slice(0, 3)
-      .forEach(({ rig }, i) => {
-        const side = i === 1 ? -1 : 1;
-        rig.root.visible = t < 1;
-        rig.root.position.set(side * (1.4 + i * 0.75 + t * 6.8), 0, streetZ(1) - 9 - i * 2.6 - t * 3);
-        rig.root.rotation.y = side * 1.96;
-        rig.body.scale.y = 1;
-        rig.body.rotation.z = 0;
-        rig.spine.rotation.x = 0.21;
-        rig.flash[0].opacity = 0;
-        walk(rig.root, Math.sin(clock * 0.017 + i) * 0.62);
-      });
-  }
-
   function begin(n: number) {
     index = n;
+    encounter = survivalWave(n);
+    world.arrange(index);
     since = clock;
     nextSpawn = clock + C.opening * 0.65;
     runAt = -1;
@@ -857,29 +1095,29 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       e.state = "hidden";
     }
     if (n === 2) quip(coarse ? "Tap Cover to duck. Fire to peek." : "Space ducks. Hold A / D to peek.");
-    if (n === 5) play("siren");
+    if (n >= 5 && n % 3 === 2) play("siren");
   }
   function resetRound() {
     clock = score = combo = bestCombo = hits = shots = landed = escaped = immune = blocked = nextAttack = nextStep = ambient = 0;
     lives = C.startingLives;
     arsenal = new Arsenal();
-    jokerAnim.final = "";
+    jokerAnim.final = false;
     jokerAnim.shootT = jokerAnim.sulkT = jokerAnim.cheerT = -1e9;
     aim.x = 0.5;
     aim.y = 0.45;
-    flashUntil = tracerUntil = kick = 0;
+    chains = arcUntil = flashUntil = tracerUntil = kick = 0;
     setPhase("playing");
     begin(0);
     setWeapon("pistol");
     emitHud();
   }
-  const finish = (survived: boolean) => {
+  const finish = () => {
     if (phase !== "playing") return;
-    jokerAnim.final = survived ? "win" : "lose";
+    jokerAnim.final = true;
     endAt = clock;
     clearShots();
-    play(survived ? "laugh" : "gameOver");
-    callbacks.onFeedback({ type: "quip", text: pick(survived ? QUIPS.win : QUIPS.lose) });
+    play("gameOver");
+    callbacks.onFeedback({ type: "quip", text: pick(QUIPS.lose) });
     setPhase("ending");
   };
   const publishResults = () => {
@@ -905,7 +1143,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       shots,
       accuracy: shots ? Math.round((landed / shots) * 100) : 0,
       escaped,
-      won: jokerAnim.final === "win",
+      wave: index + 1,
       best,
       newBest,
     });
@@ -947,7 +1185,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         play("city");
       }
       for (const e of enemies) updateEnemy(e, dt);
-      if (index === 1 && runAt >= 0) disperse();
+
       if (active()) {
         enter();
         projectiles();
@@ -955,17 +1193,15 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         if (active() && down === wave().roster.length) {
           clearShots();
           score += C.clearBonus;
-          if (index === WAVES.length - 1) finish(true);
-          else {
-            runAt = clock;
-            runX = x;
-            hiding = false;
-            peek = 0;
-            arsenal.reloadAt = arsenal.queued = 0;
-            play(index === 1 ? "siren" : "laugh");
-          }
+
+          runAt = clock;
+          runX = x;
+          hiding = false;
+          peek = 0;
+          arsenal.reloadAt = arsenal.queued = 0;
+          play(index === 1 ? "siren" : "laugh");
         } else if (active() && order.every((key) => !arsenal.rack[key].loaded && !arsenal.rack[key].reserve)) {
-          finish(false);
+          finish();
         }
       }
       emitHud();
@@ -978,6 +1214,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     muzzleFlash.visible = clock < flashUntil;
     if (muzzleFlash.visible) muzzleFlash.scale.setScalar(((0.55 + ((flashUntil - clock) / 55) * 0.3) * flashSize) / 0.7);
     if (muzzleLight) muzzleLight.intensity *= Math.exp(-dt / 30);
+    arc.visible = clock < arcUntil;
+    if (arc.visible) arcMaterial.opacity = clamp01((arcUntil - clock) / 240);
     if (tracer.visible) {
       tracerMaterial.opacity = clamp01((tracerUntil - clock) / 90);
       tracer.visible = clock < tracerUntil;
@@ -993,7 +1231,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     // Keep the reticle's "on target" cue honest: it lights only when a shot from here would hit.
     if (phase === "playing") {
       const shotgun = weapon === "shotgun";
-      onTarget = shotgun ? blastTargets().length > 0 : !!shotAt(aim.x, aim.y, coarse).enemy;
+      const direct = shotAt(aim.x, aim.y, coarse);
+      onTarget = !!postAt(direct.hit?.object) || (shotgun ? blastTargets().length > 0 : !!direct.enemy);
       callbacks.onReticle(aim.x * size.w, aim.y * size.h, onTarget, shotgun ? spreadPixels().r : 0);
     } else onTarget = false;
     const t1 = performance.now();
@@ -1192,6 +1431,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       world.dispose();
       flashTexture.dispose();
       flashMaterial.dispose();
+      arcShape.dispose();
+      arcMaterial.dispose();
       tracerGeometry.dispose();
       tracerMaterial.dispose();
       renderer.dispose();
@@ -1207,6 +1448,35 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         z,
         duck,
         blocked,
+        wearMaterial: shelter().wear.layer.visible ? shelter().wear.layer.material.id : null,
+        posts: street().posts.map((post) => {
+          const p = toScreen(post.solids[0].getWorldPosition(new THREE.Vector3()));
+          return {
+            lane: post.lane,
+            hp: post.hp,
+            x: p.x / size.w,
+            y: p.y / size.h,
+            damaged: post.wear.layer.visible,
+            wreck: post.wreck.visible,
+            solid: solids().includes(post.solids[0]),
+          };
+        }),
+        chains,
+        actors: enemies
+          .filter((e) => e.state !== "hidden")
+          .map((e) => ({
+            state: e.state,
+            id: e.rig.root.id,
+            post: e.lane,
+            kind: e.rig.kind,
+            x: e.rig.root.position.x,
+            depth: e.rig.root.position.z - z,
+            scaleY: e.rig.body.scale.y,
+            protected: !!obstacle(
+              world.joker.root.position.clone().add(new THREE.Vector3(0, 1.9, 0)),
+              e.rig.hitbox.getWorldPosition(new THREE.Vector3()),
+            ),
+          })),
         ammo: arsenal.rack,
         shots,
         hits,

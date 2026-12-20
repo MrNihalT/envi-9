@@ -45,6 +45,10 @@
 }
 .multiverse-frame::before { content:""; position:absolute; inset:0; pointer-events:none; background:var(--tex); opacity:var(--texo); }
 .multiverse-composition { position:relative; width:min(92vw,960px); display:flex; flex-direction:column; align-items:center; text-align:center; }
+/* The mark waits small and tilted on the opening card, then zooms in through 100%, 110% and 117% to 125% during
+   the 50-style run (JokerIntroLoader sets the transform each frame, in step with the style changes). */
+.multiverse-composition { transform:scale(.86) rotate(-5deg); animation:multiverse-arrive .5s ease-out both; }
+@keyframes multiverse-arrive { from { opacity:0; } }
 .multiverse-caption,.multiverse-edition { position:relative; z-index:2; color:var(--cap); font:800 clamp(.72rem,1.1vw,.85rem)/1.3 "Barlow Condensed",sans-serif; letter-spacing:.2em; text-transform:uppercase; }
 .multiverse-mark { position:relative; width:clamp(160px,26vw,290px); height:clamp(130px,21vw,235px); display:grid; place-items:center; }
 .multiverse-mark img { display:block; width:100%; height:auto; filter:var(--logo); transform:var(--lt); }
@@ -145,4 +149,4 @@
 @keyframes multiverse-wait-line { 0% { transform:scaleX(0); } 50% { transform:scaleX(1); } 100% { transform:scaleX(0); transform-origin:right; } }
 
 @media (max-height:600px) { .multiverse-mark { width:clamp(110px,20vh,190px); height:clamp(90px,17vh,160px); } .multiverse-title { font-size:calc(var(--k) * clamp(3.4rem,16vh,7rem)); } .multiverse-edition { margin-top:.9rem; } }
-@media (prefers-reduced-motion:reduce) { .multiverse-wait,.multiverse-wait::after { animation:none !important; } }
+@media (prefers-reduced-motion:reduce) { .multiverse-wait,.multiverse-wait::after,.multiverse-composition { animation:none !important; } .multiverse-composition { transform:none; } }

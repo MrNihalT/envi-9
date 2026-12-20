@@ -1,18 +1,17 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { useLenis } from "lenis/react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Mail, MapPin, Navigation, Pause, Phone, Play, Scissors, Send } from "lucide-react";
+import { ArrowUpRight, MapPin, Navigation, Scissors, Send } from "lucide-react";
 import { PageLink } from "./link";
 import { AsylumGate } from "./AsylumGate";
 import { Lightbox, type LightboxItem } from "./Lightbox";
 import { caseFiles, categories, categoryLine } from "./eventModel";
-import { archivePhotos, archivePlaceholders, personnel, personnelGroupPlaceholders, showPlaceholders, sponsorTierPlaceholders, sponsors, type Person } from "./data/people";
-import { contactBlocks, directionsUrl, mapEmbedUrl, siteConfig, type ContactBlock } from "./data/siteConfig";
+import { archivePhotos, archivePlaceholders, showPlaceholders, sponsorTierPlaceholders, sponsors } from "./data/people";
+import { directionsUrl, mapEmbedUrl, siteConfig } from "./data/siteConfig";
 import { COMIC_EVENTS } from "./routes";
-import { emailParts } from "../../data/contacts";
-import { useInfiniteStrip } from "./useInfiniteStrip";
+import { HotlineDesk, Switchboard } from "./Switchboard";
 import { Bubble, BurstLink, GrinMark, JesterCard, Pending } from "./ui";
 import { Backdrop, Boom, Caption, ComicPage, InkArrow, Panel, Sfx, type Shape, type Span, type Tone } from "./Panels";
 import { statArt } from "./art";
@@ -303,7 +302,6 @@ function PageFourCellBlock() {
 
 function PageFiveCast() {
   const sponsorList = sponsors.length ? sponsors : showPlaceholders ? sponsorTierPlaceholders.map((tier, i) => ({ name: `Sponsor ${i + 1}`, tier, logo: "", url: undefined as string | undefined })) : [];
-  const people: Person[] = personnel.length ? personnel : showPlaceholders ? personnelGroupPlaceholders.map(group => ({ name: "Name pending", role: group, group, photo: "" })) : [];
   const plaque = (s: { name: string; tier?: string; logo: string; url?: string }) => <>
     {s.tier && <span className="cb-plaque-tier">{s.tier}</span>}
     {s.logo
@@ -343,107 +341,21 @@ function PageFiveCast() {
       </div>
     </Panel>
 
-    <Panel id="asy-personnel" span={{ c: 4, r: 3, cs: 9, rs: 4, tc: 6, mc: 6, mr: 3 }} shape="slant-l" tone="red" num={3} tilt={-.8} className="cb-cast-title"
-      overlay={<img className="cb-cutout cb-cutout-joker" src="/joker-transparent.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />}>
-      <h2 className="cb-panel-title cb-panel-title-xl">Meet the people running this facility</h2>
-      <p className="cb-narration cb-narration-light">Someone has to keep the asylum operational.</p>
+    <Panel id="asy-support" span={{ c: 4, r: 3, cs: 9, rs: 4, tc: 6, mc: 6, mr: 3 }} shape="slant-l" tone="red" num={3} tilt={-.8} className="cb-switch-title"
+      overlay={<Sfx className="cb-sfx-pop cb-sfx-ring">Ring! Ring!</Sfx>}>
+      <p className="cb-switch-kicker">Contact and support</p>
+      <h2 id="asy-support-title" className="cb-panel-title cb-panel-title-xl">Need help? Ring the right cell.</h2>
+      <p className="cb-narration cb-narration-light">Every experiment has its own line. Pick an extension and an operator picks up.</p>
     </Panel>
 
-    <Panel span={{ c: 12, r: 2, tc: 12, mc: 6, mr: 2 }} shape="lean" tone="ink" num={4} className="cb-roster-panel">
+    <Panel span={{ c: 12, r: 2, tc: 12, mc: 6, mr: 2 }} shape="lean" tone="ink" num={4} className="cb-switch-panel">
       <Backdrop src="/asylum-aged-stone.webp" className="cb-bg-stone" />
-      {people.length
-        ? <LineUp people={people} />
-        : <div className="cb-casting">
-            <div className="cb-casting-faces" aria-hidden="true">{[0, 1, 2].map(i => <span key={i}><GrinMark /><b>?</b></span>)}</div>
-            <Bubble tail="left" className="cb-casting-bubble">Personnel files are being prepared and will be published by the organizers.</Bubble>
-          </div>}
-      {showPlaceholders && !personnel.length && <p className="cb-note">Dev placeholder ID cards: no team members have been supplied. They show only on the development server.</p>}
+      <Switchboard />
     </Panel>
   </ComicPage>;
 }
 
-/** One ID card. Loop copies are decorative: hidden from assistive technology and skipped by Tab. */
-function Mug({ p, i, copy, selected, onSelect }: { p: Person; i: number; copy?: boolean; selected: boolean; onSelect: (i: number, card: HTMLElement) => void }) {
-  const tab = copy ? -1 : undefined;
-  return <li className={`cb-mug${selected ? " is-selected" : ""}`} style={{ "--tilt": `${[-2, 1.5, -1, 2][i % 4]}deg` } as CSSProperties}>
-    <button type="button" className="cb-mug-photo" tabIndex={tab} aria-pressed={selected} aria-label={`Select ${p.name}`}
-      onClick={e => onSelect(i, e.currentTarget.closest("li") as HTMLElement)}>
-      {p.photo ? <img src={p.photo} alt="" loading="lazy" draggable={false} /> : <GrinMark />}
-      <span className="cb-mug-id" aria-hidden="true">ID-{String(i + 1).padStart(3, "0")}</span>
-    </button>
-    {selected && <span className="cb-mug-stamp" aria-hidden="true">Selected</span>}
-    <p className="cb-mug-name">{p.name}</p>
-    <p className="cb-mug-role">{p.role}</p>
-    {p.email && <a className="cb-mug-link" href={`mailto:${p.email}`} tabIndex={tab} draggable={false}><Mail aria-hidden="true" size={14} /><span className="asy-sr">Email {p.name}: </span>{emailParts(p.email)[0]}<wbr />{emailParts(p.email)[1]}</a>}
-    {p.phone && <a className="cb-mug-link" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} tabIndex={tab} draggable={false}><Phone aria-hidden="true" size={14} /><span className="asy-sr">Call {p.name}: </span>{p.phone}</a>}
-  </li>;
-}
-
-/**
- * The personnel line-up: ID cards in front of a police height chart in an endless strip. It drifts on its own
- * and can be dragged, swiped, scrolled or stepped with the arrows at any time (useInfiniteStrip drives the real
- * scroll position, so manual and automatic movement never fight). Tapping a face selects that person: the card
- * glides to the centre, gets a SELECTED stamp, and the drift stops until Play is pressed.
- * Reduced motion: no drift, but the strip still loops when stepped or scrolled.
- */
-function LineUp({ people }: { people: Person[] }) {
-  const [paused, setPaused] = useState(false);
-  const [selected, setSelected] = useState<number | null>(null);
-  const { stripRef, trackRef, copies, index, dragging, step, centre } = useInfiniteStrip(people.length, paused);
-  const [whoosh, setWhoosh] = useState<{ n: number; dir: 1 | -1; word: string }>({ n: 0, dir: 1, word: "" });
-  const shout = (dir: 1 | -1, word: string) => setWhoosh(w => ({ n: w.n + 1, dir, word }));
-  const move = (dir: 1 | -1) => { step(dir); shout(dir, "Whoosh!"); };
-  const toggle = () => {
-    if (paused) setSelected(null);
-    setPaused(!paused);
-    shout(1, paused ? "Roll it!" : "Freeze!");
-  };
-  const select = (i: number, card: HTMLElement) => {
-    if (selected === i) { setSelected(null); setPaused(false); return; }
-    setSelected(i); setPaused(true); centre(card); shout(1, "Gotcha!");
-  };
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const chosen = selected === null ? null : people[selected];
-
-  const list = (copy: boolean) => people.map((p, i) => <Mug key={`${p.name}-${i}`} p={p} i={i} copy={copy} selected={selected === i} onSelect={select} />);
-  return <div className={`cb-lineup${paused ? " is-paused" : ""}${dragging ? " is-dragging" : ""}`}>
-    <div className="cb-lineup-bar">
-      <Caption tone="ink" className="cb-lineup-cap">The line-up · {people.length} on file</Caption>
-      <div className="cb-lineup-controls">
-        <span className="cb-lineup-count" aria-hidden="true">File {pad(index + 1)} / {pad(people.length)}</span>
-        <button type="button" className="cb-lineup-btn" onClick={() => move(-1)} aria-label="Previous file"><ChevronLeft size={22} strokeWidth={3} aria-hidden="true" /></button>
-        <button type="button" className="cb-lineup-play" aria-pressed={paused} onClick={toggle}>
-          {paused ? <Play aria-hidden="true" size={16} strokeWidth={3} /> : <Pause aria-hidden="true" size={16} strokeWidth={3} />}
-          <span>{paused ? "Play" : "Pause"}</span><span className="asy-sr"> the line-up</span>
-        </button>
-        <button type="button" className="cb-lineup-btn" onClick={() => move(1)} aria-label="Next file"><ChevronRight size={22} strokeWidth={3} aria-hidden="true" /></button>
-      </div>
-    </div>
-    <div className="cb-lineup-stage">
-      <div className="cb-lineup-scale" aria-hidden="true"><span>7ft</span><span>6ft</span><span>5ft</span><span>4ft</span><span>3ft</span></div>
-      <div ref={stripRef} className="cb-lineup-strip" role="region" aria-label="Contact and support line-up. Use the arrow keys to move through it." tabIndex={0}>
-        <div ref={trackRef} className="cb-lineup-track">
-          <ul className="cb-roster cb-lineup-copy" aria-hidden="true">{list(true)}</ul>
-          <ul className="cb-roster">{list(false)}</ul>
-          {Array.from({ length: copies - 2 }, (_, c) => <ul key={c} className="cb-roster cb-lineup-copy" aria-hidden="true">{list(true)}</ul>)}
-        </div>
-      </div>
-      {whoosh.n > 0 && <span key={whoosh.n} className={`cb-lineup-whoosh${whoosh.dir < 0 ? " is-back" : ""}`} aria-hidden="true">{whoosh.word}</span>}
-    </div>
-    <p className="cb-lineup-hint" aria-hidden="true">Drag or swipe the line-up · tap a face to pick a file</p>
-    <p className="asy-sr" aria-live="polite">{chosen ? `${chosen.name}, ${chosen.role}, selected. The line-up is paused.` : ""}</p>
-  </div>;
-}
-
 /* ───────── Page 6: communication (contact advertisement + location) ───────── */
-
-function contactValue(block: ContactBlock) {
-  if (!block.value) return <Pending>{block.placeholder}</Pending>;
-  if (block.kind === "email") return <a href={`mailto:${block.value}`}>{block.value}</a>;
-  if (block.kind === "phone") return <a href={`tel:${block.value.replace(/\s+/g, "")}`}>{block.value}</a>;
-  if (block.kind === "url") return <a href={block.value} target="_blank" rel="noopener noreferrer">{block.value}</a>;
-  return block.value;
-}
 
 type Field = "name" | "email" | "phone" | "subject" | "message";
 type FormState = { status: "idle" | "sending" | "sent" | "error" | "offline"; message: string };
@@ -527,14 +439,9 @@ function PageSixContact() {
     </Panel>
 
     <Panel span={{ c: 5, r: 4, cs: 8, rs: 1, tc: 12, mc: 6, mr: 5 }} shape="jag-l" tone="purple" num={2} tilt={.8} className="cb-hotline"
-      overlay={<><Sfx className="cb-sfx-pop cb-sfx-ring">Ring! Ring!</Sfx><figure className="cb-hotline-photo" aria-hidden="true"><img src="/seriousGraffiti.webp" alt="" loading="lazy" decoding="async" /><figcaption>Caller ID: unknown</figcaption></figure></>}>
-      <h3 className="cb-panel-title">The hotline directory</h3>
-      <ul className="cb-hotline-list">
-        {contactBlocks.map(block => <li key={block.label}>
-          {block.kind === "phone" ? <Phone aria-hidden="true" size={18} /> : <Mail aria-hidden="true" size={18} />}
-          <div><p className="cb-hotline-label">{block.label}</p><p className="cb-hotline-value">{contactValue(block)}</p></div>
-        </li>)}
-      </ul>
+      overlay={<Sfx className="cb-sfx-pop cb-sfx-ring">Ring! Ring!</Sfx>}>
+      <h3 className="cb-panel-title">The hotline</h3>
+      <HotlineDesk />
     </Panel>
 
     <Panel span={{ c: 5, r: 4, cs: 8, rs: 5, tc: 12, mc: 6, mr: 6 }} shape="slant-l" tone="ink" num={3} tilt={-.6} className="cb-location"

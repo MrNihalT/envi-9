@@ -328,5 +328,8 @@
   .jg-controls { gap:.15rem; }
 }
 .joker-game:not([data-phase=playing]) :is(.jg-fx,.jg-quip) { visibility:hidden; }
-.jg-over[data-won=true] { box-shadow:6px 6px var(--jg-ink),12px 12px var(--jg-neon); }
-.jg-over[data-won=true] h2 { color:var(--jg-deep); }
+
+.jg-integrity { display:flex; gap:2px; margin-top:.25rem; }
+.jg-integrity i { flex:1; height:.3rem; background:var(--jg-ink); }
+.jg-integrity i[data-gone=true] { opacity:.2; }
+.jg-wild { padding:.15rem .25rem; font:700 .65rem/1 var(--jg-mono); color:var(--jg-neon); background:var(--jg-deep); text-transform:uppercase; }

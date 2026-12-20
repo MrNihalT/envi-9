@@ -641,10 +641,17 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     add(gun, shape("guard", () => new THREE.TorusGeometry(.05, .01, 5, 10, Math.PI)), dark, [0, -.03, -1.0], [0, Math.PI / 2, Math.PI], 1, false);
     add(gun, rounded, dark, [0, .16, -.88], [-.4, 0, 0], [.03, .06, .05], false);
     const burst = group(shoulder);
-    add(burst,rounded,0x21354c,[0,.055,-1.16],[0,0,0],[.2,.26,.76]);
-    add(burst,rounded,0xf6b96a,[0,-.16,-1.12],[.25,0,0],[.13,.32,.19]);
-    for(let i=0;i<4;i++) add(burst,rounded,toxic,[0,.12,-1.1-i*.11],[0,0,0],[.215,.09,.05],false);
-    add(burst,can,dark,[0,.1,-1.57],[Math.PI/2,0,0],[.069,.32,.069]);
+    add(burst, rounded, 0x21354c, [0, 0.055, -1.16], [0, 0, 0], [0.2, 0.26, 0.76]);
+    add(burst, rounded, 0xf6b96a, [0, -0.16, -1.12], [0.25, 0, 0], [0.13, 0.32, 0.19]);
+    for (let i = 0; i < 4; i++) add(burst, rounded, toxic, [0, 0.12, -1.1 - i * 0.11], [0, 0, 0], [0.215, 0.09, 0.05], false);
+    add(burst, can, dark, [0, 0.1, -1.57], [Math.PI / 2, 0, 0], [0.069, 0.32, 0.069]);
+    // A forked arc emitter and insulated coils distinguish the Jester at shoulder distance.
+    const coil = shape("jesterCoil", () => new THREE.TorusGeometry(0.14, 0.024, 6, 16));
+    for (let i = 0; i < 3; i++) add(burst, coil, i === 1 ? 0xffbe56 : 0xadff49, [0, 0.1, -1.48 - i * 0.105], [0, 0, 0], 1, false);
+    for (const side of [-1, 1]) {
+      add(burst, rounded, 0x8339bc, [side * 0.125, 0.2, -1.61], [-0.23, 0, 0], [0.065, 0.09, 0.5]);
+      add(burst, rounded, 0xbaff48, [side * 0.125, 0.26, -1.85], [0, 0, 0.785], [0.095, 0.095, 0.095], false);
+    }
     const shotgun = group(shoulder);
     add(shotgun, rounded, purple, [0, .04, -1.0], [0, 0, 0], [.16, .18, .5]);
     for (const sx of [-.045, .045]) add(shotgun, can, 0x3a3640, [sx, .12, -1.38], [Math.PI / 2, 0, 0], [.04, .8, .04], "fine");

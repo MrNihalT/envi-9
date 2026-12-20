@@ -95,25 +95,22 @@ export function choreograph(root: HTMLElement, o: Options) {
     each(q(".cb-event"), i => doors[i % doors.length]);
     enter(q(".cb-db"), "right");
 
-    // 6 · Cast: ink spreads across the sheet; plaques are nailed up one by one; mugshots flip in.
+    // 6 · Cast: ink spreads across the sheet; plaques are nailed up one by one; the switchboard jacks pop in.
     pageTurn(cast, "ink");
     const wall = one(".cb-wall");
     enter(q(".cb-wall"), "wipe-t");
     enter(q(".cb-plaques > li"), "drop", { trigger: wall, stagger: .1, delay: .45 });
     scrub(q(".cb-bg-wall"), { yPercent: -8, scale: 1.2 }, { yPercent: 8, scale: 1.2 }, wall);
     enter(q(".cb-ad"), "spin");
-    enter(q(".cb-cast-title"), "right");
-    gsap.from(q(".cb-cutout-joker"), { yPercent: 70, opacity: 0, duration: .9, delay: .35, ease: "power3.out", clearProps: "transform,opacity", scrollTrigger: { trigger: one(".cb-cast-title"), start: "top 80%", once: true } });
-    enter(q(".cb-roster-panel"), "up");
-    // The line-up is a sideways scroller: a 3D flip would widen its scrollable area mid-animation and make it
-    // drift, so the ID cards pop in (scaling never grows past their own box).
-    enter(q(".cb-mug, .cb-casting > *"), "pop", { trigger: one(".cb-roster-panel"), stagger: .07, delay: .3 });
+    enter(q(".cb-switch-title"), "right");
+    enter(q(".cb-switch-panel"), "up");
+    // The jacks pop in one after another; opening one later changes layout instantly (no height animation).
+    enter(q(".cb-jack-slot"), "pop", { trigger: one(".cb-switch-panel"), stagger: .04, delay: .3 });
 
     // 7 · Communication: the advert is announced; the hotline rings in; the map irises open.
     pageTurn(contact, "slide-r");
     enter(q(".cb-advert"), "zoom");
     enter(q(".cb-hotline"), "right");
-    enter(q(".cb-hotline-photo"), "drop", { trigger: one(".cb-hotline"), delay: .45 });
     enter(q(".cb-location"), "up");
     scrub(q(".cb-bg-overlook"), { yPercent: -10, scale: 1.2 }, { yPercent: 10, scale: 1.2 }, one(".cb-location"));
     enter(q(".cb-map-panel"), "iris");
