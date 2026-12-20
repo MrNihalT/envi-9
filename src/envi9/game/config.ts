@@ -1,73 +1,154 @@
-/** Tunable rules for "Joker's Last Laugh". Times are milliseconds unless noted. */
+/** Campaign tuning. Durations are simulation milliseconds, distances are scene units. */
 export const GAME_CONFIG = {
-  roundDuration: 60_000,
   startingLives: 3,
-  spawnIntervalMin: 850,
-  spawnIntervalMax: 1650,
-  /** Exposure of a Lookout at level 0; other types scale this. */
-  baseExposureDuration: 1700,
-  minimumExposureDuration: 650,
-  difficultyIncreaseInterval: 10_000,
-  /** Highest difficulty level (levels start at 0). */
-  maxLevel: 5,
-  emergeDuration: 220,
-  retreatDuration: 200,
-  /** A spawn point rests this long after use. */
-  spawnCooldown: 700,
-  /** Shots that land just after an enemy starts retreating show "TOO SLOW!". */
-  closeCallWindow: 160,
-  /** Inner fraction of a hitbox (each axis) that counts as a perfect shot. */
-  perfectZone: .34,
-  comboBonus: 50,
-  perfectBonus: 100,
-  timerWarning: 10_000,
-} as const;
+  run: 3100,
+  opening: 1300,
+  spacing: 12,
+  lane: 4.6,
+  projectile: 640,
+  impactGrace: 1450,
+  attackGap: 1150,
+  burstGap: 170,
+  crouchSpeed: 13,
+  moveSpeed: 5,
+  sprintSpeed: 8,
+  peekDuration: 540,
+  hitPoints: 100,
+  perfectBonus: 75,
+  multiBonus: 150,
+  clearBonus: 500,
+  rewardEvery: 5,
+  precision: 0.21,
+  shieldScale: 0.5,
+  comboSteps: [3, 5, 8],
+};
+export const WEAPONS = {
+  pistol: {
+    name: "Trick Revolver",
+    capacity: 8,
+    reserve: 48,
+    reload: 850,
+    delay: 245,
+    damage: 2,
+    reward: 3,
+    bonus: [12, 12, 12, 12, 12, 12],
+  },
+  shotgun: { name: "Shotgun", capacity: 6, reserve: 18, reload: 1650, delay: 720, damage: 4, reward: 1, bonus: [1, 1, 2, 2, 3, 3] },
+  burst: {
+    name: "Jester Burst",
+    capacity: 24,
+    reserve: 72,
+    reload: 1400,
+    delay: 410,
+    damage: 1,
+    reward: 6,
+    bonus: [12, 16, 20, 24, 28, 32],
+  },
+};
+export const SHOTGUN = { maxKills: 3, radius: 1.75, range: 11 };
+export const VOLLEY = { rounds: 3, interval: 88 };
+export type Weapon = keyof typeof WEAPONS;
+export const order = Object.keys(WEAPONS) as Weapon[];
+export const comboMultiplier = (combo: number) => 1 + GAME_CONFIG.comboSteps.filter((step) => combo >= step).length;
 
-/**
- * The Joker's second gun. A blast hits every exposed goon whose centre is within `radius` world units of the
- * aim line (up to `maxKills`, nearest first), as long as a car isn't in the way. Shells are limited per round;
- * one comes back every `refillEvery` ms of play while the gun is below `shells`.
- */
-export const SHOTGUN = {
-  shells: 6,
-  refillEvery: 30_000,
-  maxKills: 3,
-  radius: 3,
-  /** Pump time between blasts. */
-  cooldown: 650,
-  /** Extra points for each goon after the first in one blast. */
-  multiKillBonus: 150,
-} as const;
-
-export type Weapon = "pistol" | "shotgun";
-
-export type EnemyKind = "lookout" | "sneaky" | "showoff";
-
-export type EnemyType = {
-  kind: EnemyKind;
-  label: string;
-  points: number;
-  /** Multiplies the level's exposure time. */
+export const CAST = {
+  lookout: { hp: 2, speed: 0.8, shots: 0 },
+  sneaky: { hp: 2, speed: 1.4, shots: 0 },
+  showoff: { hp: 2, speed: 1, shots: 0 },
+  patrol: { hp: 2, speed: 1, shots: 1 },
+  scout: { hp: 2, speed: 1.6, shots: 1 },
+  heavy: { hp: 5, speed: 0.8, shots: 2 },
+  shield: { hp: 4, speed: 0.7, shots: 1 },
+  elite: { hp: 10, speed: 1.25, shots: 3 },
+};
+export type EnemyKind = keyof typeof CAST;
+type Wave = {
+  title: string;
+  sign: string;
+  color: number;
+  roster: EnemyKind[];
+  active: number;
+  spawn: number;
   exposure: number;
-  /** Relative chance to be picked once unlocked. */
-  weight: number;
-  /** First difficulty level at which this type appears. */
-  unlockLevel: number;
-  /** Times it may duck and reappear elsewhere before an escape costs a life. */
-  hops: number;
+  warn: number;
+  recover: number;
+  travel: number;
 };
-
-export const ENEMY_TYPES: Record<EnemyKind, EnemyType> = {
-  lookout: { kind: "lookout", label: "Lookout", points: 100, exposure: 1, weight: 6, unlockLevel: 0, hops: 0 },
-  sneaky: { kind: "sneaky", label: "Sneaky One", points: 200, exposure: .62, weight: 3, unlockLevel: 1, hops: 1 },
-  showoff: { kind: "showoff", label: "Show-off", points: 300, exposure: 1.25, weight: 1.4, unlockLevel: 2, hops: 0 },
-};
-
-/** Combo multiplier for a run of consecutive hits. */
-export const comboMultiplier = (combo: number) => (combo >= 8 ? 4 : combo >= 5 ? 3 : combo >= 3 ? 2 : 1);
-
-/** How many enemies may be out at once, by level. */
-export const maxActiveEnemies = (level: number) => (level >= 4 ? 3 : level >= 2 ? 2 : 1);
+export const WAVES: Wave[] = [
+  {
+    title: "The Beginning",
+    sign: "GRIN CLUB",
+    color: 0xa1f36b,
+    roster: ["lookout", "showoff", "sneaky"],
+    active: 1,
+    spawn: 900,
+    exposure: 5400,
+    warn: 0,
+    recover: 900,
+    travel: 0.75,
+  },
+  {
+    title: "City of Chaos",
+    sign: "ACE IRON",
+    color: 0xf6b96a,
+    roster: ["sneaky", "lookout", "showoff", "sneaky", "lookout"],
+    active: 2,
+    spawn: 980,
+    exposure: 3800,
+    warn: 0,
+    recover: 700,
+    travel: 1.2,
+  },
+  {
+    title: "First Response",
+    sign: "NIGHT MARKET",
+    color: 0xc18bf2,
+    roster: ["patrol", "patrol", "scout"],
+    active: 2,
+    spawn: 1900,
+    exposure: 1950,
+    warn: 1650,
+    recover: 2100,
+    travel: 0.55,
+  },
+  {
+    title: "Crossfire",
+    sign: "RAIN CHECK",
+    color: 0x81ccff,
+    roster: ["scout", "patrol", "scout", "patrol", "heavy"],
+    active: 3,
+    spawn: 1450,
+    exposure: 1550,
+    warn: 1350,
+    recover: 1650,
+    travel: 0.86,
+  },
+  {
+    title: "Tactical Pursuit",
+    sign: "LOCKDOWN",
+    color: 0xfa6a76,
+    roster: ["shield", "scout", "heavy", "patrol", "shield", "heavy"],
+    active: 3,
+    spawn: 1180,
+    exposure: 1270,
+    warn: 1150,
+    recover: 1500,
+    travel: 1,
+  },
+  {
+    title: "Final Laugh",
+    sign: "LAST CALL",
+    color: 0xf6b96a,
+    roster: ["heavy", "shield", "scout", "elite", "heavy", "scout"],
+    active: 3,
+    spawn: 1050,
+    exposure: 1050,
+    warn: 1000,
+    recover: 1300,
+    travel: 1.1,
+  },
+];
+export const streetZ = (index: number) => (WAVES.length - 1 - index) * GAME_CONFIG.spacing;
 
 export type CarStyle = "sedan" | "hatch" | "coupe" | "van";
 
@@ -76,42 +157,102 @@ export type CarStyle = "sedan" | "hatch" | "coupe" | "van";
  * `gloss` is the clear-coat (0 matte primer … 1 polished).
  */
 export type CarSpec = {
-  id: string; style: CarStyle; length: number;
-  color: number; trim: number; gloss: number; metal: number; wear: number; rust: number;
+  id: string;
+  style: CarStyle;
+  length: number;
+  color: number;
+  trim: number;
+  gloss: number;
+  metal: number;
+  wear: number;
+  rust: number;
   /** Landscape placement: one row across the street. */
-  x: number; z: number; angle: number;
+  x: number;
+  z: number;
+  angle: number;
   /** Portrait placement: two staggered rows, so every car fits a phone screen without panning. */
   portrait: { x: number; z: number; angle: number };
-  chrome: boolean; tag?: string;
+  chrome: boolean;
+  tag?: string;
 };
 
 /** Cars across the street, left to right. Each is cover with its own spawn points. */
 export const CARS: CarSpec[] = [
-  { id: "car_01", style: "sedan", length: 3.9, color: 0x3c5a33, trim: 0x23361f, gloss: .55, metal: .45, wear: .5, rust: .15, x: -8.4, z: -10.2, angle: .08, portrait: { x: -3.4, z: -7.7, angle: .05 }, chrome: true },
-  { id: "car_02", style: "coupe", length: 4.2, color: 0x4b1a7a, trim: 0x2a0d47, gloss: .8, metal: .55, wear: .25, rust: 0, x: -2.8, z: -10.8, angle: -.04, portrait: { x: -3, z: -12.6, angle: -.04 }, chrome: true, tag: "HA HA" },
-  { id: "car_03", style: "hatch", length: 3.8, color: 0x8a2a28, trim: 0x5c1a19, gloss: .3, metal: .25, wear: .75, rust: .45, x: 2.8, z: -10.3, angle: .06, portrait: { x: 3.25, z: -12.3, angle: .05 }, chrome: false },
-  { id: "car_04", style: "van", length: 4.1, color: 0x5e6168, trim: 0x3c3e44, gloss: .12, metal: .2, wear: .6, rust: .7, x: 8.4, z: -10.9, angle: -.08, portrait: { x: 3.45, z: -7.9, angle: -.06 }, chrome: false },
-];
-
-export type SpawnMode = "rise" | "left" | "right";
-
-export type SpawnSpec = { id: string; car: number; mode: SpawnMode; /** offset along the car, -1 left end … 1 right end */ along: number; unlockLevel: number };
-
-/** Data-driven spawn points; harder levels unlock more of them. */
-export const SPAWNS: SpawnSpec[] = [
-  { id: "car_01_roof", car: 0, mode: "rise", along: .1, unlockLevel: 0 },
-  { id: "car_02_roof", car: 1, mode: "rise", along: -.15, unlockLevel: 0 },
-  { id: "car_03_roof", car: 2, mode: "rise", along: .15, unlockLevel: 0 },
-  { id: "car_04_roof", car: 3, mode: "rise", along: 0, unlockLevel: 1 },
-  { id: "car_01_right", car: 0, mode: "right", along: 1, unlockLevel: 1 },
-  { id: "car_02_left", car: 1, mode: "left", along: -1, unlockLevel: 2 },
-  { id: "car_03_left", car: 2, mode: "left", along: -1, unlockLevel: 2 },
-  { id: "car_04_left", car: 3, mode: "left", along: -1, unlockLevel: 3 },
-  { id: "car_02_right", car: 1, mode: "right", along: 1, unlockLevel: 3 },
+  {
+    id: "car_01",
+    style: "sedan",
+    length: 3.9,
+    color: 0x3c5a33,
+    trim: 0x23361f,
+    gloss: 0.55,
+    metal: 0.45,
+    wear: 0.5,
+    rust: 0.15,
+    x: -8.4,
+    z: -10.2,
+    angle: 0.08,
+    portrait: { x: -3.4, z: -7.7, angle: 0.05 },
+    chrome: true,
+  },
+  {
+    id: "car_02",
+    style: "coupe",
+    length: 4.2,
+    color: 0x4b1a7a,
+    trim: 0x2a0d47,
+    gloss: 0.8,
+    metal: 0.55,
+    wear: 0.25,
+    rust: 0,
+    x: -2.8,
+    z: -10.8,
+    angle: -0.04,
+    portrait: { x: -3, z: -12.6, angle: -0.04 },
+    chrome: true,
+    tag: "HA HA",
+  },
+  {
+    id: "car_03",
+    style: "hatch",
+    length: 3.8,
+    color: 0x8a2a28,
+    trim: 0x5c1a19,
+    gloss: 0.3,
+    metal: 0.25,
+    wear: 0.75,
+    rust: 0.45,
+    x: 2.8,
+    z: -10.3,
+    angle: 0.06,
+    portrait: { x: 3.25, z: -12.3, angle: 0.05 },
+    chrome: false,
+  },
+  {
+    id: "car_04",
+    style: "van",
+    length: 4.1,
+    color: 0x5e6168,
+    trim: 0x3c3e44,
+    gloss: 0.12,
+    metal: 0.2,
+    wear: 0.6,
+    rust: 0.7,
+    x: 8.4,
+    z: -10.9,
+    angle: -0.08,
+    portrait: { x: 3.45, z: -7.9, angle: -0.06 },
+    chrome: false,
+  },
 ];
 
 export const BURST_WORDS = ["BANG!", "POW!", "HA!", "WHAM!", "BOOM!", "ZAP!"];
 export const PALETTE = {
-  deepPurple: 0x4b1a7a, purple: 0xab5dee, lightPurple: 0xbe80ff,
-  toxic: 0x1da11f, neon: 0x1ddd33, red: 0xe3102b, white: 0xf5f5f5, ink: 0x0d0d0d,
+  deepPurple: 0x422451,
+  purple: 0xa88bcc,
+  lightPurple: 0xc18bf2,
+  toxic: 0x1da11f,
+  neon: 0xa1f36b,
+  red: 0xe3102b,
+  white: 0xf5f5f5,
+  ink: 0x0d0d0d,
 } as const;

@@ -1,59 +1,115 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
+import { INTRO_FONTS, INTRO_STYLES } from "./introStyles";
+import "../styles/intro-multiverse.css";
 
 interface JokerIntroLoaderProps {
   onReveal: (ready: boolean) => void;
 }
 
-/** Opening curtain: prepare the scene behind the logo, then reveal the site. */
+/** Each of the 50 styles shows for about this long, rounded to whole display frames: about 3 s for the run. */
+const STEP_MS = 60;
+/** After the scene is ready, the run waits at most this long for the page to draw smoothly again. */
+const QUIET_WAIT_MS = 1200;
+/** A beat on the closing card before the curtain lifts. */
+const SETTLE_MS = 120;
+/** The styles wait this long at most for their fonts (about 45 KB, preloaded by index.html). */
+const FONT_WAIT_MS = 400;
+/** Start the run anyway if the 3D scene has not reported ready by then (a very slow device or a failure). */
+const LIMIT_MS = 15000;
+
+/**
+ * Opening curtain. The ENVI 9 card holds while the 3D asylum loads (AsylumScene sends "envi9-scene-ready" once
+ * its first textured frame is on screen). The scene's setup keeps the main thread and the GPU too busy for an
+ * even animation, so the 50 design styles (components/introStyles.ts) play only after it, each for the same
+ * time, then the curtain lifts on the Arkham card.
+ */
 export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
   const reducedMotion = useReducedMotion() === true;
   const [visible, setVisible] = useState(true);
   const [blocking, setBlocking] = useState(true);
+  const [fontsReady, setFontsReady] = useState(false);
+  const [sceneReady, setSceneReady] = useState(() => document.documentElement.dataset.envi9SceneReady === "true");
+  /** -1: the opening card, shown while the 3D scene loads; 0–49: a style; 50: the closing card. */
+  const [step, setStep] = useState(-1);
   const finished = useRef(false);
+  // The parent may pass a new callback on every render; keep the sequence from restarting when it does.
+  const revealRef = useRef(onReveal);
+  useEffect(() => { revealRef.current = onReveal; }, [onReveal]);
+  const skipRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const lenis = useLenis();
 
   const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
-    onReveal(true);
+    delete document.documentElement.dataset.envi9IntroRun;
+    window.dispatchEvent(new Event("envi9-intro-done"));
+    revealRef.current(true);
     setVisible(false);
-  }, [onReveal]);
+  }, []);
+
+  useEffect(() => { if (reducedMotion) finish(); }, [finish, reducedMotion]);
 
   useEffect(() => {
-    if (finished.current) return;
-    if (reducedMotion) { finish(); return; }
-    const imageReady = Promise.allSettled(["/logo/Logo-fast.webp"].map(src => {
-      const image = new Image();
-      image.src = src;
-      return image.decode();
-    }));
-    const fontsReady = document.fonts?.ready ?? Promise.resolve();
-    let sceneReadyListener: (() => void) | undefined;
-    const sceneReady = new Promise<void>(resolve => {
-      if (document.documentElement.dataset.envi9SceneReady === "true") resolve();
-      else {
-        sceneReadyListener = () => resolve();
-        window.addEventListener("envi9-scene-ready", sceneReadyListener, { once: true });
-      }
-    });
-    let minimumTimer: ReturnType<typeof setTimeout> | undefined;
-    let limitTimer: ReturnType<typeof setTimeout> | undefined;
-    const minimum = new Promise<void>(resolve => { minimumTimer = setTimeout(resolve, 1050); });
-    const limit = new Promise<void>(resolve => { limitTimer = setTimeout(resolve, 2200); });
+    if (reducedMotion) return;
     let cancelled = false;
+    const fonts = document.fonts ? Promise.allSettled(INTRO_FONTS.map(font => document.fonts.load(font, "ENVI9"))) : Promise.resolve();
+    const wait = new Promise(resolve => setTimeout(resolve, FONT_WAIT_MS));
+    void Promise.race([fonts, wait]).then(() => { if (!cancelled) setFontsReady(true); });
+    return () => { cancelled = true; };
+  }, [reducedMotion]);
 
-    Promise.all([minimum, Promise.race([Promise.allSettled([imageReady, fontsReady, sceneReady]), limit])])
-      .then(() => { if (!cancelled) finish(); });
-
+  useEffect(() => {
+    if (sceneReady) return;
+    const ready = () => setSceneReady(true);
+    window.addEventListener("envi9-scene-ready", ready);
+    const limit = window.setTimeout(ready, LIMIT_MS);
     return () => {
-      cancelled = true;
-      clearTimeout(minimumTimer);
-      clearTimeout(limitTimer);
-      if (sceneReadyListener) window.removeEventListener("envi9-scene-ready", sceneReadyListener);
+      window.removeEventListener("envi9-scene-ready", ready);
+      clearTimeout(limit);
     };
-  }, [finish, reducedMotion]);
+  }, [sceneReady]);
+
+  // The run: every style gets the same number of display frames. It starts once the page draws smoothly after the scene's setup
+  // (three quick frames in a row, or after QUIET_WAIT_MS). If the page stalls during the run, the style on screen
+  // simply stays longer and the schedule continues from there; delayed styles are never rushed to catch up.
+  useEffect(() => {
+    if (reducedMotion || !fontsReady || !sceneReady || finished.current) return;
+    let index = -1;
+    let timer = 0;
+    let previous = 0, quiet = 0, waitStart = 0, frameMs = 1000 / 60, perStyle = 4, shown = 0;
+    let frame = requestAnimationFrame(function tick(now) {
+      if (index < 0) {
+        waitStart ||= now;
+        const delta = previous ? now - previous : Infinity;
+        previous = now;
+        if (delta < 40) { quiet += 1; frameMs = quiet === 1 ? delta : Math.min(frameMs, delta); } else quiet = 0;
+        if (quiet < 3 && now - waitStart < QUIET_WAIT_MS) { frame = requestAnimationFrame(tick); return; }
+        // Every style lasts the same whole number of display frames: 4 at 60 Hz (67 ms), 7 at 120 Hz.
+        perStyle = Math.max(1, Math.round(STEP_MS / Math.min(34, Math.max(6, frameMs))));
+        shown = perStyle;
+        // AsylumScene holds its idle redraws while this is set, so they do not cost the run a frame.
+        document.documentElement.dataset.envi9IntroRun = "true";
+      }
+      if (++shown > perStyle) {
+        shown = 1;
+        index += 1;
+        const next = index;
+        // flushSync commits each step in its own frame; batched updates would merge two steps into one.
+        flushSync(() => setStep(next));
+      }
+      if (index < INTRO_STYLES.length) { frame = requestAnimationFrame(tick); return; }
+      timer = window.setTimeout(finish, SETTLE_MS);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      delete document.documentElement.dataset.envi9IntroRun;
+    };
+  }, [finish, fontsReady, reducedMotion, sceneReady]);
 
   useEffect(() => {
     if (!blocking) return;
@@ -72,12 +128,31 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
     };
   }, [blocking, lenis]);
 
-  return <AnimatePresence onExitComplete={() => setBlocking(false)}>
-    {visible && <motion.div className="intro-overlay" role="status" aria-label="Loading ENVI 9" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
-      transition={{ duration: reducedMotion ? 0 : .42, ease: [.76, 0, .24, 1] }}>
-      <div className="intro-logo">
-        <img className="intro-envi-logo" src="/logo/Logo-fast.webp" alt="" width="900" height="900" />
+  const style = step >= 0 && step < INTRO_STYLES.length ? INTRO_STYLES[step] : null;
+
+  return <AnimatePresence onExitComplete={() => {
+    setBlocking(false);
+    if (returnFocus.current) requestAnimationFrame(() => document.getElementById("main")?.focus());
+  }}>
+    {visible && <motion.div className={`intro-overlay multiverse-intro${step < 0 ? " multiverse-waiting" : ""}`} aria-label="ENVI 9 introduction" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
+      transition={{ duration: 0 }}>
+      <span className="multiverse-status" role="status">Entering ENVI 9</span>
+      <div className="multiverse-stage" aria-hidden="true">
+        <div className={`multiverse-frame ${style ? `mv-s-${style.id}` : "multiverse-frame--arkham"}`}>
+          <div className="multiverse-composition">
+            <span className="multiverse-caption">Department of Computer Science presents</span>
+            <div className="multiverse-mark">
+              <img src="/logo/Logo-intro.webp" alt="" width="520" height="520" decoding="sync" />
+              <img className="mv-pixel" src="/logo/Logo-pixel.png" alt="" width="44" height="44" />
+            </div>
+            <div className="multiverse-title"><span>E</span><span>N</span><span>V</span><span>I</span><span className="mv-gap" /><em>9</em></div>
+            <span className="multiverse-edition">The ninth edition</span>
+          </div>
+          {style && <span className="multiverse-style"><b>{String(step + 1).padStart(2, "0")}/{INTRO_STYLES.length}</b>{style.name}</span>}
+        </div>
       </div>
+      <span className="multiverse-wait" aria-hidden="true">Opening the gates</span>
+      <button ref={skipRef} className="multiverse-skip" type="button" onClick={() => { returnFocus.current = document.activeElement === skipRef.current; finish(); }}>Skip intro <span aria-hidden="true">↗</span></button>
     </motion.div>}
   </AnimatePresence>;
 }

@@ -132,7 +132,7 @@ export function ScheduleTimeline() {
         </header>
         {entries.length ? <>
           <ScheduleEntries events={entries} open={select} />
-          <p className="schedule-programme-note"><strong>Hackathon and Quiz:</strong> times and venues are pending.</p>
+          <p className="schedule-programme-note"><strong>Hackathon:</strong> time and venue are pending.</p>
         </> : <p className="schedule-programme-note">The school science fest is for school students. The programme and times will be announced.</p>}
       </motion.div>}
     </div>)}

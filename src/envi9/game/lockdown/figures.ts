@@ -1,6 +1,8 @@
 import * as T from "three";
 import type { Vec, Workshop } from "./meshWorkshop";
 import { makeBookingFace } from "./bookingFace";
+import { createPaintKit, type PaintKit } from "../painterly/kit";
+import { sculptBody, sculptHand, sculptHead, type Ring } from "../painterly/sculpt";
 
 type Role = "batman" | "joker" | "harley";
 type FigurePose = "idle" | "walk" | "search" | "pursue" | "follow" | "surrender" | "capture";
@@ -64,51 +66,91 @@ function sculptCape(shop: Workshop, parent: T.Object3D, finish: T.Material) {
   return cape;
 }
 
-function palette(shop: Workshop, role: Role, grain: T.Texture) {
+/**
+ * One painterly kit per workshop (scene). Shadows lean towards the asylum's teal and rims pick up its cold
+ * corridor light, so the painted figures sit inside the lit ward instead of floating on it.
+ */
+const kits = new WeakMap<Workshop, { kit: PaintKit; heads: Map<string, T.BufferGeometry> }>();
+function kitFor(shop: Workshop) {
+  let entry = kits.get(shop);
+  if (!entry) {
+    const kit = createPaintKit({
+      size: 256, shade: 0xb6cad6, rim: 0xbcd6ff, rimStrength: .2, ink: 0x15121b, inkWidth: .0062, brushAmount: .28,
+      own: { texture: shop.keepTexture, material: shop.material, geometry: shop.geometry },
+    });
+    entry = { kit, heads: new Map() };
+    kits.set(shop, entry);
+  }
+  return entry;
+}
+
+/** A skull with a jaw, cheekbones, brow and sockets, sized to the old lathe so the features still sit on it. */
+function skullFor(shop: Workshop, role: Role) {
+  const { heads } = kitFor(shop);
+  let head = heads.get(role);
+  if (!head) {
+    head = shop.geometry(sculptHead({
+      width: .322, height: .41, depth: .278, segments: 26,
+      jaw: role === "joker" ? .44 : role === "batman" ? .16 : .3,
+      chin: role === "batman" ? .16 : .1, cheek: role === "joker" ? .18 : .12, brow: .08, socket: .06, asym: .03,
+      // Batman's skull is the cowl; his bare chin is a separate piece below it. The others' heads carry the jaw.
+      drop: role === "batman" ? 0 : .72,
+    }));
+    heads.set(role, head);
+  }
+  return head;
+}
+
+function palette(shop: Workshop, role: Role) {
+  const { kit } = kitFor(shop);
   if (role === "batman") {
     return {
-      coat: shop.surface(0x384652, .77, .10, { bumpMap: grain, bumpScale: .008 }),
-      ink: shop.surface(0x151d28, .69),
-      trim: shop.surface(0x565e67, .72),
-      skin: shop.surface(0xbc9e84, .78),
-      detail: shop.surface(0x927639, .54, .24),
+      coat: kit.fabric({ base: 0x384652, pattern: "herringbone", patternColor: 0x46545f, seams: [.25, .75], folds: [.4, .7], energy: .5 }, [3, 3]),
+      ink: kit.paint(0x151d28),
+      trim: kit.paint(0x565e67),
+      skin: kit.skin({ base: 0xbc9e84, stubble: .5, seed: 2 }),
+      face: kit.skin({ base: 0xbc9e84, stubble: .7, seed: 3 }),
+      detail: kit.paint(0x927639, { rimStrength: .35 }),
       light: shop.flat(0xc9ddef),
+      kit,
     };
   }
   if (role === "joker") {
     return {
-      coat: shop.surface(0x634678, .81, 0, { bumpMap: grain, bumpScale: .006 }),
-      ink: shop.surface(0x2b203e, .69),
-      trim: shop.surface(0x9a71a5, .78),
-      skin: shop.surface(0xe0d5c6, .77),
-      detail: shop.surface(0xa4ae55, .77),
-      light: shop.surface(0xf2dec3, .66),
+      coat: kit.fabric({ base: 0x634678, pattern: "pinstripe", patternColor: 0x9a86c8, folds: [.35, .65], seams: [.5], energy: .5 }, [3, 3]),
+      ink: kit.paint(0x2b203e),
+      trim: kit.paint(0x9a71a5),
+      skin: kit.skin({ base: 0xe0d5c6, seed: 4 }),
+      face: kit.skin({ base: 0xe0d5c6, blush: 0xd6c4c8, seed: 5 }),
+      detail: kit.fabric({ base: 0xa4ae55, pattern: "knit", energy: .4 }, [4, 4]),
+      light: kit.paint(0xf2dec3, { brushAmount: .12 }),
+      kit,
     };
   }
   return {
-    coat: shop.surface(0x813748, .82, 0, { bumpMap: grain, bumpScale: .006 }),
-    ink: shop.surface(0x282331, .76),
-    trim: shop.surface(0xca7181, .73),
-    skin: shop.surface(0xe1c0a9, .77),
-    detail: shop.surface(0xc5a776, .77),
-    light: shop.surface(0xf9e7d4, .66),
+    coat: kit.fabric({ base: 0x813748, pattern: "diamond", alt: 0x2c2232, folds: [.35, .65], energy: .5 }, [2, 3]),
+    ink: kit.paint(0x282331),
+    trim: kit.paint(0xca7181),
+    skin: kit.skin({ base: 0xe1c0a9, seed: 6 }),
+    face: kit.skin({ base: 0xe1c0a9, seed: 7 }),
+    detail: kit.paint(0xc5a776),
+    light: kit.paint(0xf9e7d4, { brushAmount: .12 }),
+    kit,
   };
 }
 
 function makeFace(shop: Workshop, node: T.Group, role: Role, paint: ReturnType<typeof palette>) {
-  const { skin, ink, coat, trim, light, detail } = paint;
+  const { skin, ink, coat, trim, light, detail, kit } = paint;
   const front = shop.joint(node);
   front.rotation.y = FACE;
   const face = shop.parts(front);
-  const jaw = role === "joker" ? .106 : role === "batman" ? .139 : .113;
-  const lip = shop.surface(role === "joker" ? 0x7a263e : 0x64414b, .82);
-  const shadow = shop.surface(role === "joker" ? 0x8c6c78 : 0x86716a);
-  const skull = shop.contour([
-    [0, -.195], [.061, -.20], [jaw, -.146], [.146, -.08], [.157, .009],
-    [.159, .088], [.138, .158], [.091, .192], [0, .205],
-  ], 20);
-  face.add(skull, role === "batman" ? ink : skin, [0, .052, -.016], [1, 1, .86]);
-  face.add(shop.orb, skin, [0, -.192, -.016], [.068, .109, .069]);
+  // Only the skull is outlined; cheeks, lids and lips stay as painted forms on it.
+  const shell = shop.parts(front, kit.fineInk);
+  const lip = kit.paint(role === "joker" ? 0x7a263e : 0x64414b, { brushAmount: .15 });
+  const shadow = kit.paint(role === "joker" ? 0x8c6c78 : 0x86716a, { brushAmount: .15 });
+  shell.add(skullFor(shop, role), role === "batman" ? ink : paint.face, [0, .057, -.016]);
+  shell.build();
+  if (role === "batman") face.add(shop.orb, skin, [0, -.192, -.016], [.068, .109, .069]);
   if (role === "batman") {
     face.panel([[-.113, -.031], [-.065, -.045], [0, -.041], [.064, -.046], [.111, -.027],
       [.107, -.101], [.057, -.14], [-.058, -.14], [-.105, -.10]], skin, [0, .023, .121], .012, .008);
@@ -147,8 +189,8 @@ function makeFace(shop: Workshop, node: T.Group, role: Role, paint: ReturnType<t
       }
       face.line(lip, [[-.119, -.005, .112], [-.102, -.030, .131], [-.081, -.043, .135]], .004);
       face.line(lip, [[.118, .015, .111], [.107, -.028, .132], [.084, -.046, .134]], .0037);
-      const hair = shop.surface(0x294738, .68);
-      const highlight = shop.surface(0x578259, .63);
+      const hair = kit.hair(0x294738);
+      const highlight = kit.hair(0x578259);
       face.add(shop.orb, hair, [0, .158, -.053], [.164, .145, .145]);
       for (let row = 0; row < 7; row++) {
         const x = (row - 3) * .035;
@@ -171,17 +213,51 @@ function makeFace(shop: Workshop, node: T.Group, role: Role, paint: ReturnType<t
   face.build();
 }
 
-export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, grain: T.Texture, bookingArt?: T.Texture) {
+/**
+ * Sculpted limb segments in unit size (scaled like the old barrel sleeve: radius 1, height 1, centred), so they
+ * drop into the same joints. Upper arm: deltoid into a biceps, tapering to the elbow. Forearm: full below the
+ * elbow, narrow at the wrist. Thigh: full at the hip, kneecap in front. Shin: calf swelling behind, slim ankle.
+ * The figures face -z, so the forms are turned half round.
+ */
+const LIMBS: Record<"upper" | "fore" | "thigh" | "shin", Ring[]> = {
+  upper: [{ y: -.5, rx: .76, rz: .8 }, { y: -.28, rx: .84, rz: .9, front: .07 }, { y: .08, rx: .94, rz: .98, front: .1 }, { y: .36, rx: 1, rz: .97 }, { y: .5, rx: .9, rz: .88 }],
+  fore: [{ y: -.5, rx: .7, rz: .6 }, { y: -.22, rx: .8, rz: .76 }, { y: .18, rx: .98, rz: .94, back: .05 }, { y: .5, rx: .88, rz: .88 }],
+  thigh: [{ y: -.5, rx: .76, rz: .8, front: .07 }, { y: -.32, rx: .8, rz: .86, front: .05 }, { y: 0, rx: .9, rz: .95 }, { y: .34, rx: 1, rz: 1, back: .05 }, { y: .5, rx: .98, rz: .98 }],
+  shin: [{ y: -.5, rx: .7, rz: .72 }, { y: -.22, rx: .78, rz: .8 }, { y: .12, rx: .94, rz: .92, back: .14 }, { y: .38, rx: .92, rz: .9, back: .05 }, { y: .5, rx: .86, rz: .86 }],
+};
+function limbFor(shop: Workshop, kind: keyof typeof LIMBS) {
+  const { heads } = kitFor(shop);
+  let limb = heads.get(kind);
+  if (!limb) {
+    limb = shop.geometry(sculptBody(LIMBS[kind], { radial: 14, rows: 3, capTop: true, capBottom: true }).rotateY(Math.PI));
+    heads.set(kind, limb);
+  }
+  return limb;
+}
+
+/** Sculpted hands, built once per workshop: gloves for Batman (broader), bare hands for the others. */
+function handFor(shop: Workshop, side: number, broad: boolean) {
+  const { heads } = kitFor(shop);
+  const key = `hand${side}${broad}`;
+  let hand = heads.get(key);
+  if (!hand) {
+    hand = shop.geometry(sculptHand({ size: broad ? .112 : .102, curl: .42, thumb: side < 0 ? 1 : -1, spread: .1, segments: 8 }));
+    heads.set(key, hand);
+  }
+  return hand;
+}
+
+export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, bookingArt?: T.Texture) {
   const root = shop.joint(parent);
   const hips = shop.joint(root);
   const body = shop.joint(hips);
   const head = shop.joint(body, [0, role === "batman" ? 1.75 : 1.68, 0]);
-  const paint = palette(shop, role, grain);
-  const { coat, ink, trim, light, detail, skin } = paint;
+  const paint = palette(shop, role);
+  const { coat, ink, trim, light, detail, skin, kit } = paint;
   const broad = role === "batman";
   const waist = broad ? .30 : .224;
   const shoulder = broad ? .37 : .285;
-  const chest = shop.parts(body);
+  const chest = shop.parts(body, kit.ink);
   const torso = shop.contour([
     [0, -.51], [.83, -.51], [.85, -.34], [.82, -.15], [.94, .16], [1.04, .32],
     [.92, .44], [.48, .52], [0, .52],
@@ -239,17 +315,17 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, gra
     const palm = shop.joint(elbow, [0, -.247, -.007]);
     const thigh = shop.joint(hips, [side * (broad ? .155 : .125), .823, 0]);
     const knee = shop.joint(thigh, [0, -.369, 0]);
-    const tip = shop.parts(upper);
-    const fore = shop.parts(elbow);
-    const hand = shop.parts(palm);
-    const pants = shop.parts(thigh);
-    const boot = shop.parts(knee);
+    const tip = shop.parts(upper, kit.ink);
+    const fore = shop.parts(elbow, kit.ink);
+    const hand = shop.parts(palm, kit.fineInk);
+    const pants = shop.parts(thigh, kit.ink);
+    const boot = shop.parts(knee, kit.ink);
     const arm = broad ? .109 : .086;
     const leg = broad ? .116 : .093;
-    tip.add(shop.sleeve, coat, [0, -.139, 0], [arm, .34, arm * .97]);
+    tip.add(limbFor(shop, "upper"), coat, [0, -.139, 0], [arm, .34, arm * .97]);
     tip.add(shop.orb, broad ? ink : coat, [side * arm * .13, -.03, 0], [arm * 1.0, broad ? .107 : .087, arm * 1.06]);
     fore.add(shop.orb, broad ? ink : coat, [0, -.001, 0], [arm * .70, .062, arm * .80]);
-    fore.add(shop.sleeve, broad ? ink : coat, [0, -.121, 0], [arm * .85, .271, arm * .94]);
+    fore.add(limbFor(shop, "fore"), broad ? ink : coat, [0, -.121, 0], [arm * .85, .271, arm * .94]);
     fore.add(shop.sleeve, broad ? coat : detail, [0, -.222, 0], [arm * .84, .073, arm * .85]);
     if (broad) {
       fore.add(shop.rounded, coat, [side * .024, -.114, -.063], [.112, .18, .035]);
@@ -259,15 +335,11 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, gra
     } else {
       for (const y of [-.174, -.147, -.120]) fore.add(shop.bead, trim, [side * .051, y, -.042], [.008, .008, .007]);
     }
-    hand.add(shop.orb, broad ? ink : skin, [0, -.048, -.009], [.048, .067, .030]);
-    for (let i = 0; i < 4; i++) {
-      const x = (i - 1.5) * .021;
-      hand.add(shop.orb, broad ? ink : skin, [x, -.095, -.014 - i * .003], [.013, .033 - Math.abs(i - 1.4) * .005, .018]);
-    }
-    hand.add(shop.orb, broad ? ink : skin, [-side * .037, -.048, -.025], [.021, .042, .024], [0, 0, side * .32]);
-    pants.add(shop.sleeve, broad ? coat : ink, [0, -.178, 0], [leg, .427, leg * 1.01]);
+    // A sculpted hand (palm, two-jointed fingers, thumb towards the body), relaxed and slightly curled.
+    hand.add(handFor(shop, side, broad), broad ? ink : skin, [0, -.004, -.009]);
+    pants.add(limbFor(shop, "thigh"), broad ? coat : ink, [0, -.178, 0], [leg, .427, leg * 1.01]);
     boot.add(shop.orb, broad ? coat : ink, [0, -.013, -.004], [leg * .78, .062, leg * .81]);
-    boot.add(shop.sleeve, ink, [0, -.176, -.006], [leg * .82, .405, leg * .88]);
+    boot.add(limbFor(shop, "shin"), ink, [0, -.176, -.006], [leg * .82, .405, leg * .88]);
     boot.add(shop.rounded, broad ? ink : coat, [0, -.355, -.057], [leg * 1.80, .134, .305]);
     boot.add(shop.rounded, ink, [0, -.406, -.060], [leg * 1.85, .034, .316]);
     if (broad) {
@@ -284,9 +356,7 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, gra
     [tip, fore, hand, pants, boot].forEach(segment => segment.build());
     return { upper, elbow, palm, thigh, knee };
   });
-  const cape = broad ? sculptCape(shop, hips, shop.surface(0x171e2b, .76, 0, {
-    side: T.DoubleSide, bumpMap: grain, bumpScale: .005,
-  })) : null;
+  const cape = broad ? sculptCape(shop, hips, kit.fabric({ base: 0x171e2b, folds: [.3, .6, .85], energy: .7, grime: .4 }, [3, 2], { side: T.DoubleSide })) : null;
 
   // Feet use distance from the simulation, so slower strides and the boot sounds stay in step.
   function pose({ mode, time, stride = 0, intensity = 1, reduced }: Pose) {
@@ -302,20 +372,25 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, gra
     const march = mode === "pursue" ? 1.26 : 1;
     const surrender = caught ? intensity : 0;
     const capture = mode === "capture" ? intensity : 0;
-    hips.position.y = motion * Math.abs(Math.sin(stride)) * .027;
-    body.rotation.set(motion * .084 * march + capture * .11, motion * Math.sin(stride) * .050 - capture * .14, breath * .010 + surrender * -.06);
+    // Standing still is never rigid: weight shifts slowly between the legs, the head drifts, shoulders breathe.
+    const idle = !reduced && mode === "idle";
+    const shift = idle ? Math.sin(time * .55) : 0;
+    const drift = idle ? Math.sin(time * .41) : 0;
+    hips.position.set(shift * .014, motion * Math.abs(Math.sin(stride)) * .027 - Math.abs(shift) * .006, 0);
+    body.rotation.set(motion * .084 * march + capture * .11 + breath * .006, motion * Math.sin(stride) * .050 - capture * .14 + drift * .03, breath * .010 + surrender * -.06 - shift * .018);
     head.rotation.set(
-      search ? -.11 + breath * .085 : surrender * -.23,
-      search ? (reduced ? .24 : Math.sin(time * 2.62) * .39) : -.05 * motion * Math.sin(stride),
-      surrender * -.15 + breath * .014,
+      search ? -.11 + breath * .085 : surrender * -.23 + (idle ? Math.sin(time * .7) * .02 : 0),
+      search ? (reduced ? .24 : Math.sin(time * 2.62) * .39) : -.05 * motion * Math.sin(stride) + drift * .07,
+      surrender * -.15 + breath * .014 + shift * .02,
     );
     for (const [i, limb] of limbs.entries()) {
       const side = i === 0 ? -1 : 1;
       const swing = Math.cos(stride + i * Math.PI);
       limb.thigh.rotation.x = swing * .48 * motion * march;
-      limb.knee.rotation.x = Math.max(0, -swing) * .65 * motion;
+      // The unweighted leg softens at the knee while standing.
+      limb.knee.rotation.x = Math.max(0, -swing) * .65 * motion + Math.max(0, side * shift) * .09;
       const reach = i === 1 ? capture : capture * .28;
-      limb.upper.rotation.set(-swing * .44 * motion - surrender * .12 + reach * 1.36, -side * reach * .18, side * (.09 + surrender * .81 + reach * .12));
+      limb.upper.rotation.set(-swing * .44 * motion - surrender * .12 + reach * 1.36 + (idle ? breath * .02 : 0), -side * reach * .18, side * (.09 + surrender * .81 + reach * .12 + (idle ? breath * .012 : 0)));
       limb.elbow.rotation.set(-.065 - .22 * motion - surrender * .54 + reach * .33, 0, side * surrender * 1.42);
       limb.palm.rotation.set(surrender * .29, side * (surrender * .40 - .05), 0);
     }

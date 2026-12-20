@@ -24,6 +24,7 @@
         "kind": { "type": "string", "description": "Format label, e.g. \"Hackathon\"." },
         "category": { "enum": ["Build", "Battle", "Create", "Explore"] },
         "description": { "type": "string", "description": "Shown only once preview is false." },
+        "hidden": { "type": "boolean", "description": "true = keep the record but show the event nowhere on the site." },
         "preview": { "type": "boolean", "description": "true = details unconfirmed: pending wording, no payment or registration actions." },
         "completed": { "type": "boolean", "description": "Set true after the event has taken place." },
         "day": { "enum": [1, 2, null], "description": "Festival day, or null while unscheduled." },

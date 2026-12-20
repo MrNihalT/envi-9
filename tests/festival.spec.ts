@@ -18,7 +18,7 @@ test("Browse events and the mobile Events link open the event directory", async 
   await page.getByRole("link", { name: /quick register/i }).tap();
   await expect(page).toHaveURL(/#event-files$/);
   await expect(eventFiles.getByRole("heading")).toBeInViewport();
-  await expect(eventFiles.getByRole("button", { name: /open the .* event file/i })).toHaveCount(10);
+  await expect(eventFiles.getByRole("button", { name: /open the .* event file/i })).toHaveCount(9);
 
   await eventFiles.getByRole("button", { name: /open the Hackathon event file/i }).tap();
   const dialog = page.getByRole("dialog", { name: "Hackathon event card" });

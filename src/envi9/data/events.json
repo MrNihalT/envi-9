@@ -370,8 +370,8 @@
       "poster": "/arkham-gate-cinematic.png",
       "eventPoster": "/posters/web/ui-ux-design.jpg",
       "card": {
-        "src": "/cardImages/scarecrow.webp",
-        "focus": "50% 42%"
+        "src": "/cardImages/scarecrowArkhamAsylum.jpg",
+        "focus": "60% 18%"
       },
       "hallPosters": [],
       "comic": {
@@ -420,6 +420,7 @@
     },
     {
       "id": "quiz",
+      "hidden": true,
       "title": "Quiz",
       "kind": "Quiz",
       "category": "Battle",

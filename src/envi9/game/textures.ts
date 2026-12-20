@@ -1,3 +1,4 @@
+import { stroke } from "./painterly/brush";
 /**
  * Procedural canvas textures for the Gotham backstreet. Each painter returns plain canvases; world.ts wraps
  * them in Three.js textures with the right colour space (colour maps sRGB, roughness/emissive data linear).
@@ -70,6 +71,9 @@ export function asphalt(size: number, rnd: Rand) {
     c.fillStyle = "#1e1a22"; c.fillRect(x, y, w, h); c.strokeStyle = "#332d39"; c.lineWidth = Math.max(1, size / 512); c.strokeRect(x, y, w, h);
     r.fillStyle = grey(222); r.fillRect(x, y, w, h);
   }
+  for (let i = 0; i < 480; i++) {
+    stroke(c, size, rnd, rnd()*size, rnd()*size, (rnd()-.5)*.34, size*(.02+rnd()*.14), size*.01, i%3 ? 0x9886b1 : 0x100d17, .12);
+  }
   grain(c, size, size, 34, rnd, [1, .94, 1.08]);
   for (let i = 0; i < size * size * .004; i++) { c.fillStyle = `rgba(210,200,225,${.08 + rnd() * .16})`; c.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 1.5, 1 + rnd() * 1.5); }
   c.strokeStyle = "rgba(8,6,10,.85)"; c.lineWidth = Math.max(1, size / 420);
@@ -126,6 +130,7 @@ export function facade(width: number, rnd: Rand, style: FacadeStyle) {
     for (let y = 0; y < height; y += unit * 2) { c.beginPath(); c.moveTo(0, y); c.lineTo(width, y); c.stroke(); }
     for (let x = 0; x < width; x += unit * 1.5) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, height); c.stroke(); }
   }
+  for (let i = 0; i < 250; i++) stroke(c, width, rnd, rnd()*width, rnd()*height, i%4 ? .06 : 1.58, width*.13, width*.025, i%2 ? 0x100d17 : 0xf6b96a, .1);
   grain(c, width, height, 22, rnd);
   for (let row = 0; row < 6; row++) for (let col = 0; col < 4; col++) {
     const cx = (.75 + col * 1.5) * unit, cy = (1 + row * 2) * unit;
@@ -136,7 +141,7 @@ export function facade(width: number, rnd: Rand, style: FacadeStyle) {
     c.fillStyle = streak; c.fillRect(x + w * .1, y + h, w * .8, unit * 1.1);
     c.fillStyle = "#5c5562"; c.fillRect(x - unit * .08, y - unit * .1, w + unit * .16, unit * .1);
     c.fillStyle = "#0e0c12"; c.fillRect(x, y, w, h);
-    const lit = rnd() < .3;
+    const lit = rnd() < .49;
     const gx = x + unit * .06, gy = y + unit * .06, gw = w - unit * .12, gh = h - unit * .12;
     if (lit) {
       const tone = style.lit[Math.floor(rnd() * style.lit.length)];
@@ -146,7 +151,13 @@ export function facade(width: number, rnd: Rand, style: FacadeStyle) {
         g.addColorStop(0, tone); g.addColorStop(1, "#1a1020");
         ctx.fillStyle = g; ctx.fillRect(gx, gy, gw, gh);
         ctx.fillStyle = "rgba(0,0,0,.55)";
-        if (dressing < .5) for (let s = gy + 2; s < gy + gh * .55; s += Math.max(2, unit / 14)) ctx.fillRect(gx, s, gw, Math.max(1, unit / 40));
+        if (dressing > .75) {
+          for (const side of [0,1]) {
+            const edge = gx + side * gw;
+            ctx.beginPath(); ctx.moveTo(edge, gy); ctx.lineTo(edge + (1-2*side)*gw*.44, gy);
+            ctx.lineTo(edge + (1-2*side)*gw*.1, gy+gh*.7); ctx.lineTo(edge, gy+gh); ctx.fill();
+          }
+        } else if (dressing < .5) for (let s = gy + 2; s < gy + gh * .55; s += Math.max(2, unit / 14)) ctx.fillRect(gx, s, gw, Math.max(1, unit / 40));
         else if (dressing < .75) { ctx.beginPath(); ctx.ellipse(gx + gw * .55, gy + gh * .45, gw * .13, gw * .15, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(gx + gw * .35, gy + gh * .58, gw * .4, gh * .42); }
       }
     } else {
@@ -359,11 +370,74 @@ export function label(text: string, background: string, foreground: string, w = 
 /** A cast-iron manhole cover. */
 export function manhole(rnd: Rand) {
   const [canvas, c] = make(128, 128);
-  c.fillStyle = "#1b181f"; c.beginPath(); c.arc(64, 64, 63, 0, Math.PI * 2); c.fill();
-  c.strokeStyle = "#3a3540"; c.lineWidth = 3;
-  for (let r = 14; r < 60; r += 12) { c.beginPath(); c.arc(64, 64, r, 0, Math.PI * 2); c.stroke(); }
-  for (let i = 0; i < 8; i++) { c.save(); c.translate(64, 64); c.rotate(i * Math.PI / 4); c.beginPath(); c.moveTo(0, 14); c.lineTo(0, 58); c.stroke(); c.restore(); }
+  c.fillStyle = "#1b181f";
+  c.beginPath();
+  c.arc(64, 64, 63, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#3a3540";
+  c.lineWidth = 3;
+  for (let r = 14; r < 60; r += 12) {
+    c.beginPath();
+    c.arc(64, 64, r, 0, Math.PI * 2);
+    c.stroke();
+  }
+  for (let i = 0; i < 8; i++) {
+    c.save();
+    c.translate(64, 64);
+    c.rotate((i * Math.PI) / 4);
+    c.beginPath();
+    c.moveTo(0, 14);
+    c.lineTo(0, 58);
+    c.stroke();
+    c.restore();
+  }
   grain(c, 128, 128, 20, rnd);
-  c.font = "700 12px 'Space Mono', monospace"; c.fillStyle = "#4a4452"; c.textAlign = "center"; c.fillText("GOTHAM", 64, 68);
+  c.font = "700 12px 'Space Mono', monospace";
+  c.fillStyle = "#4a4452";
+  c.textAlign = "center";
+  c.fillText("GOTHAM", 64, 68);
   return canvas;
+}
+
+/** Torn, screen-printed pennants hanging from the gantry. */
+export function pennant(index: number, accent: number, rnd: Rand) {
+  const [sheet, ctx] = make(256, 512);
+  const color = "#" + accent.toString(16).padStart(6, "0");
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(256, 0);
+  for (let x = 256; x >= 0; x -= 4) ctx.lineTo(x, 425 + Math.abs(128 - x) * 0.5 - rnd() * 22);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = "#1b1026";
+  ctx.fillRect(0, 0, 256, 512);
+  ctx.fillStyle = color;
+  for (let i = -6; i < 10; i++) {
+    ctx.save();
+    ctx.translate(128, 130);
+    ctx.rotate((i * Math.PI) / 8);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-25, 400);
+    ctx.lineTo(25, 400);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = "#21152e";
+  ctx.fillRect(22, 24, 212, 346);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(30, 32, 196, 330);
+  ctx.textAlign = "center";
+  ctx.fillStyle = color;
+  ctx.font = "152px Georgia";
+  ctx.fillText(["♣", "♦", "♠", "♥", "♣", "♠"][index], 128, 172);
+  ctx.fillStyle = "#f2ede2";
+  ctx.font = "84px Bangers";
+  ctx.fillText(["HA!", "ACE", "9TH", "WET", "STOP", "FIN"][index], 128, 267, 174);
+  ctx.font = "700 32px Space Mono";
+  ctx.fillText("— 0" + (index + 1) + " —", 128, 330);
+  for (let i = 0; i < 240; i++) stroke(ctx, 256, rnd, rnd() * 256, rnd() * 512, 0.85, 50, 4, 0x181022, 0.22);
+  grain(ctx, 256, 512, 45, rnd);
+  return sheet;
 }

@@ -106,11 +106,18 @@ export function workshop() {
   const ring = cachedGeometry("ring", () => new T.TorusGeometry(1, .115, 6, 24));
   const sleeve = contour([[0, -.5], [.75, -.5], [.91, -.37], [1, -.11], [.94, .17], [.86, .42], [.78, .5], [0, .5]]);
 
-  function parts(parent: T.Object3D) {
+  /**
+   * Collects parts for one rigid joint. With `ink`, each part that is not tiny also gets an outline copy
+   * (the ink material pushes it out along its normals), merged into one extra mesh for the joint.
+   */
+  function parts(parent: T.Object3D, ink?: T.Material) {
     const objects: Part[] = [];
     function save(mesh: T.BufferGeometry, finish: T.Material, transient = false) {
       matrix.updateMatrix();
       objects.push({ geometry: mesh, finish, matrix: matrix.matrix.clone(), transient });
+      if (ink && !transient && Math.max(matrix.scale.x, matrix.scale.y, matrix.scale.z) * (mesh.boundingSphere?.radius ?? 1) >= .02) {
+        objects.push({ geometry: mesh, finish: ink, matrix: matrix.matrix.clone(), transient: false });
+      }
     }
     function add(mesh: T.BufferGeometry, finish: T.Material, at: Vec = [0, 0, 0], size: Vec = [1, 1, 1], rotation: Vec = [0, 0, 0], transient = false) {
       matrix.position.set(...at);
@@ -155,12 +162,17 @@ export function workshop() {
     return { add, link, line, panel, build };
   }
 
+  /** Takes ownership of a texture made elsewhere (disposed with the workshop). */
+  function keepTexture<X extends T.Texture>(map: X) {
+    textures.add(map);
+    return map;
+  }
   function dispose() {
     owned.forEach(mesh => mesh.dispose());
     made.forEach(finish => finish.dispose());
     textures.forEach(map => map.dispose());
   }
-  return { geometry, material, texture, surface, flat, contour, joint, parts, cube, rounded, orb, bead, barrel, taper, ring, sleeve, finishTexture, dispose };
+  return { geometry, material, texture, keepTexture, surface, flat, contour, joint, parts, cube, rounded, orb, bead, barrel, taper, ring, sleeve, finishTexture, dispose };
 }
 
 export type Workshop = ReturnType<typeof workshop>;

@@ -100,9 +100,9 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
             exit={reducedMotion ? { opacity: 0 } : { rotateY: 90, opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : .22, ease: "easeInOut" }}
             onAnimationComplete={() => { if (didFlip.current) flipButtonRef.current?.focus({ preventScroll: true }); }}>
+            {art && <img className="evd-front-art" src={art.src} alt="" aria-hidden="true" style={{ objectPosition: art.focus }} />}
             <div className="evd-face-scroll" data-lenis-prevent>
               <header className="evd-hero">
-                {art && <img className="evd-hero-art" src={art.src} alt="" style={{ objectPosition: art.focus }} />}
                 <span className="evd-corner" aria-hidden="true"><b>{file}</b>{suit}</span>
                 <div className="evd-hero-text">
                   <p className="evd-eyebrow">{event.kind}</p>

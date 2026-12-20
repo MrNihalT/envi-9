@@ -392,9 +392,8 @@ export function createWorld(renderer: T.WebGLRenderer) {
     return { root, beacon, task, evidence, intercom };
   });
 
-  const grain = shop.finishTexture("cloth");
-  const bat = createFigure(shop, scene, "batman", grain);
-  const harley = createFigure(shop, scene, "harley", grain);
+  const bat = createFigure(shop, scene, "batman");
+  const harley = createFigure(shop, scene, "harley");
   const eyeLamp = new T.SpotLight(0xbae5ff, 25, 9, .35, .48, 1.7);
   eyeLamp.position.set(.27, 1.12, -.4); eyeLamp.target.position.set(0, .65, -6);
   bat.root.add(eyeLamp, eyeLamp.target);

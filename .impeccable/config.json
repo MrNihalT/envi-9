@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-12-05T06:31:30.347Z",
         "reason": "Design brief (pasted spec, section 16) requires social icons inside thick black circular frames; ink border is the comic outline, not an accent"
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/envi9/styles/intro-multiverse.css"
+        ],
+        "createdAt": "2026-12-20T17:49:12.721Z",
+        "reason": "agent decision: the Y2K frame imitates chrome lettering, a core element of the Y2K style in the user's style catalogue"
+      },
+      {
+        "rule": "overused-font",
+        "value": "fraunces",
+        "files": [
+          "src/envi9/styles/intro-multiverse.css"
+        ],
+        "createdAt": "2026-12-20T17:56:08.923Z",
+        "reason": "agent decision: Fraunces is the homepage's existing hero serif; the intro frames reuse it so the curtain matches the site"
       }
     ]
   }

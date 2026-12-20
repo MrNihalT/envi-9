@@ -86,9 +86,8 @@ export function createCapture(renderer: T.WebGLRenderer, bookingArt: T.Texture) 
   scene.background = new T.Color(0x141d23);
   scene.fog = new T.Fog(0x141d23, 7.0, 15.5);
   const camera = new T.PerspectiveCamera(37, 1, .06, 24);
-  const fabric = shop.finishTexture("cloth");
-  const joker = createFigure(shop, scene, "joker", fabric, bookingArt);
-  const bat = createFigure(shop, scene, "batman", fabric);
+  const joker = createFigure(shop, scene, "joker", bookingArt);
+  const bat = createFigure(shop, scene, "batman");
   bookingBoard(shop, scene);
   const floor = intakeFloor(shop, scene);
   const fill = new T.HemisphereLight(0xc0d0cb, 0x63536b, 1.46);

@@ -6,7 +6,7 @@ import shotgunUrl from "./shot_gun.mp3?url";
  * shot_gun.mp3 for the shotgun); every other cue is synthesized. The context is created only from a user gesture (Start), every cue is short, and overlapping
  * repeats of the same cue are rate limited. Until a sample has decoded (or if it fails) that shot is synthesized.
  */
-export type Cue = "shoot" | "blast" | "reload" | "empty" | "hit" | "perfect" | "miss" | "emerge" | "retreat" | "combo" | "warning" | "lifeLost" | "laugh" | "gameOver" | "button";
+export type Cue = "burst" | "siren" | "step" | "radio" | "incoming" | "block" | "city" | "shoot" | "blast" | "reload" | "empty" | "hit" | "perfect" | "miss" | "emerge" | "retreat" | "combo" | "warning" | "lifeLost" | "laugh" | "gameOver" | "button";
 
 export function createGameAudio() {
   let context: AudioContext | null = null;
@@ -102,6 +102,17 @@ export function createGameAudio() {
     lastPlayed.set(cue, now);
     const t = audio.currentTime;
     switch (cue) {
+      case "city": hiss(340, 520, t, 3.1, .042); tone("sine", 67, 66, t, 3, .026); break;
+      case "step": hiss(390, 90, t, .12, .29); break;
+      case "radio": hiss(1400, 1000, t, .42, .13); tone("square", 850, 810, t + .42, .08, .05); break;
+      case "siren":
+        for (let i=0;i<3;i++) {
+          tone("triangle",430,890,t+i,.54,.22); tone("triangle",890,430,t+i+.5,.5,.21);
+        }
+        break;
+      case "incoming": hiss(2700,350,t,.18,.4); tone("sawtooth",670,130,t,.13,.12); break;
+      case "block": hiss(3500,1600,t,.16,.24); tone("triangle",1600,950,t,.19,.15); break;
+      case "burst": hiss(3400,750,t,.07,.45); tone("sawtooth",290,82,t,.08,.18); break;
       case "shoot":
         if (samples.shoot) sample(samples.shoot, t);
         else { hiss(3200, 600, t, .09, .5); tone("square", 220, 70, t, .07, .18); }

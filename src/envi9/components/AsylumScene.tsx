@@ -1449,6 +1449,16 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   return { leaves, posterMeshes, posterGlows, scheduleBoard, setForeground, setClock, wings, dispose: () => { disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
+/**
+ * Tells the intro curtain (JokerIntroLoader) that the opening view is on screen: the first textured frame has
+ * been presented, or there is nothing 3D to wait for (no WebGL, reduced motion, or the page opened below the scene).
+ */
+function announceSceneReady() {
+  if (document.documentElement.dataset.envi9SceneReady === "true") return;
+  document.documentElement.dataset.envi9SceneReady = "true";
+  window.dispatchEvent(new Event("envi9-scene-ready"));
+}
+
 export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewChange, onPosterChange, onPosterHoverChange, onPosterSelect, onWalk, onWingChange }: AsylumSceneProps) {
   const host = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -1463,7 +1473,10 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const journey = element?.closest<HTMLDivElement>(".asylum-journey");
     const hall = journey?.querySelector<HTMLElement>("#hall");
     const surface = canvas.current;
-    if (!journey || !hall || !element || !surface || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!journey || !hall || !element || !surface || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      announceSceneReady();
+      return;
+    }
 
     const narrowLayout = matchMedia("(max-width: 760px)");
     const mobile = narrowLayout.matches;
@@ -1475,6 +1488,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     } catch {
       surface.style.display = "none";
       element.classList.add("asylum-world-no-webgl");
+      announceSceneReady();
       return;
     }
     renderer.setPixelRatio(scenePixelRatio(mobile, element.clientWidth, element.clientHeight));
@@ -1507,6 +1521,16 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     let texturesLoaded = false;
     let sceneReadySent = false;
     const model = makeAsylum(scene, mobile, loadingManager);
+    /* Linking ~30 lit shader programs in the first render froze the main thread for several seconds on
+       Windows (ANGLE/D3D11), stalling the intro and the page. Where the browser can compile in parallel,
+       compile first and draw once the programs are ready; the sky plate shows meanwhile. */
+    let shadersReady = !renderer.extensions.has("KHR_parallel_shader_compile");
+    if (!shadersReady) {
+      renderer.compileAsync(scene, camera).catch(() => undefined).then(() => {
+        shadersReady = true;
+        render();
+      });
+    }
     const current = new THREE.Vector3();
     const target = new THREE.Vector3();
     const start = new THREE.Vector3();
@@ -1679,7 +1703,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     let previousGateAngle = NaN;
     const draw = () => {
       renderFrame = 0;
-      if (disposed || !sceneVisible || document.hidden) return;
+      if (disposed || !sceneVisible || document.hidden || !shadersReady) return;
       if (cameraDirty) {
         setCamera(state.progress, walking);
         cameraDirty = walking = false;
@@ -1691,8 +1715,10 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       renderer.render(scene, camera);
       if (texturesLoaded && !sceneReadySent) {
         sceneReadySent = true;
-        document.documentElement.dataset.envi9SceneReady = "true";
-        window.dispatchEvent(new Event("envi9-scene-ready"));
+        // Shown only once textured, so an untextured first draw never flashes; the intro curtain covers the switch.
+        surface.classList.add("asylum-canvas-ready");
+        // Two frames later the textured view has been presented, not just queued.
+        requestAnimationFrame(() => requestAnimationFrame(announceSceneReady));
       }
     };
     // ScrollTrigger, the damped camera, and texture loading can all update in one frame.
@@ -1780,8 +1806,12 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       model.wings.setVisible(visible);
       if (visible) queueCamera();
     };
+    let visibilityKnown = false;
     const visibilityObserver = new IntersectionObserver(([entry]) => {
       sceneVisible = entry.isIntersecting;
+      // Opened scrolled past the scene (a link to #events, restored scroll): nothing 3D is on screen to wait for.
+      if (!visibilityKnown && !sceneVisible) announceSceneReady();
+      visibilityKnown = true;
       syncSceneVisibility();
     });
     visibilityObserver.observe(element);
@@ -1792,7 +1822,9 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     let clockSecond = -1;
     let nextClockCheck = 0;
     const tickClock = (time: number) => {
-      if (time < nextClockCheck) return;
+      // While the intro curtain plays its style run (JokerIntroLoader), skip the hidden clock redraws so the
+      // run keeps an even pace; the clock catches up when the curtain lifts.
+      if (time < nextClockCheck || document.documentElement.dataset.envi9IntroRun === "true") return;
       nextClockCheck = time + 1;
       const now = new Date();
       if (now.getSeconds() === clockSecond) return;
@@ -1837,6 +1869,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         }
       } else if (sponsorHover.index >= 0) hideSponsorCard();
     };
+    const onIntroDone = () => { clockSecond = -1; nextClockCheck = 0; };
+    window.addEventListener("envi9-intro-done", onIntroDone);
     gsap.ticker.add(tick);
     const trackSponsorPointer = (event: PointerEvent) => {
       sponsorHover.pointerType = event.pointerType || "mouse";
@@ -1985,6 +2019,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       observer.disconnect();
       visibilityObserver.disconnect();
       gsap.ticker.remove(tick);
+      window.removeEventListener("envi9-intro-done", onIntroDone);
       surface.removeEventListener("click", selectPoster);
       surface.removeEventListener("pointerdown", trackSponsorPointer);
       surface.removeEventListener("pointermove", trackSponsorPointer);

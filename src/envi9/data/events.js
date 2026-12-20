@@ -27,7 +27,8 @@ function clean(raw, index) {
 export const postersConfirmed = data.postersConfirmed === true;
 
 /** @type {import('./types').Envi9Event[]} */
-export const events = data.events.map(clean);
+/** Records marked `hidden: true` (e.g. a cancelled event) stay in the JSON but appear nowhere on the site. */
+export const events = data.events.filter(raw => raw.hidden !== true).map(clean);
 
 if (import.meta.env.DEV) {
   const ids = events.map(event => event.id);
