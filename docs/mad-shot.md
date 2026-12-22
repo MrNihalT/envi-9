@@ -445,19 +445,34 @@ and each is removed after 750 ms.
 All sound is made in `audio.ts` with the Web Audio API. The audio context is created only from a user
 gesture (Start), so browsers allow it.
 
-- **Recorded samples:** `gun_shot.mp3` (pistol, about 7.9 KB) and `shot_gun.mp3` (shotgun, about 10.4 KB).
-  Both are fetched and decoded once per context. Each play varies the pitch (0.94–1.06×) and level
-  (0.85–1.0) so rapid fire doesn't sound looped. Until a sample has decoded, or if it fails, that shot is
-  synthesized instead.
+- **Recorded samples:** `gun_shot.mp3` (pistol, about 7.9 KB), `shot_gun.mp3` (shotgun, about 10.4 KB),
+  `jesterGun.mp3` (Jester Burst, about 119 KB) and `jokerLaugh.mp3` (the Joker's laugh, about 55 KB, 2.8 s).
+  - All four are downloaded as soon as the game opens, while the title screen shows, and decoded once the
+    audio context exists, so on Start only the quick decode is left.
+  - Each gunshot play varies the pitch (0.94–1.06×) and level (0.85–1.0) so rapid fire doesn't sound looped.
+    The laugh plays as recorded.
+  - Until a gunshot has decoded, or if it fails, that shot is synthesized instead.
+  - A laugh asked for before its recording is ready waits up to 2.5 s for it, then plays. This covers the
+    round's opening laugh, which is requested on the Start click. If the recording fails to load, the
+    synthesized laugh plays instead.
+- **Jester Burst cuts:** `jesterGun.mp3` is 7.6 s of automatic fire (bursts of 14, 6 and 3 shots). The game
+  uses only its last three shots and their echo, at 4.10, 4.19 and 4.29 s. Each round of a volley plays one
+  of them, chosen by how many rounds the volley has left: the first of three plays the 4.10 s shot (90 ms),
+  the second the 4.19 s shot (95 ms), and the last round always plays the 4.29 s shot with its echo (0.55 s).
+  A volley cut short by an empty magazine therefore still ends on the echo. Each cut fades its end so it
+  never clicks.
 - **Synthesized cues:** everything else, built from oscillators and a 0.5 s white-noise buffer.
 - **Master volume:** 0.55. Muting ramps it to 0 over about 20 ms.
 - **Rate limits:** repeats of the same cue are skipped within: shoot 60 ms, blast 300 ms, empty 200 ms,
-  emerge 120 ms, retreat 120 ms, miss 80 ms, warning 400 ms.
+  emerge 120 ms, retreat 120 ms, miss 80 ms, warning 400 ms, laugh 2600 ms (so the 2.8 s laugh never
+  overlaps itself).
 
 | Cue | When | Sound |
 | --- | --- | --- |
 | `shoot` | Pistol shot | Sample, or a noise crack plus a falling square tone |
+| `incoming` | A police officer fires | The `gun_shot.mp3` sample at 0.82× pitch and 62 % level (enemy fire from up the street) with a soft incoming whoosh; before the sample decodes, a noise whoosh plus a falling sawtooth |
 | `blast` | Shotgun shot | Sample, or a longer, lower noise boom |
+| `burst` | Jester Burst round | One cut from `jesterGun.mp3` (see above), or a short noise crack plus a falling sawtooth |
 | `reload` | Gun switch or shell refill | Two short clicks |
 | `empty` | Empty shotgun | One high click |
 | `hit` | A goon hit | Rising triangle chirp plus noise |
@@ -468,7 +483,7 @@ gesture (Start), so browsers allow it.
 | `combo` | Multiplier steps up | Three-note major arpeggio from 440 Hz |
 | `warning` | Each second of the last 10 | 880 Hz beep |
 | `lifeLost` | A goon escapes | Falling sawtooth |
-| `laugh` | Round won | Five synthesized "ha" syllables (sawtooth through two vowel formants, 800 and 1200 Hz), falling in pitch |
+| `laugh` | Round start ("Showtime! HAHAHA!") and each street cleared after the first | The `jokerLaugh.mp3` recording; if it fails to load, five synthesized "ha" syllables (sawtooth through two vowel formants, 800 and 1200 Hz), falling in pitch |
 | `gameOver` | Round lost | Three descending notes |
 | `button` | Start, Exit | Short rising blip |
 
@@ -867,7 +882,8 @@ The public controls are `startRound`, `pause`, `resume`, `fire`, `setWeapon`, `t
 | `painterly/material.ts` | 116 | Painterly toon shader and brush-pen ink outline |
 | `painterly/brush.ts` | 302 | Brush strokes, cloth, skin, hair and the brush field |
 | `painterly/sculpt.ts` | 296 | Head, body, hand, shoe, nose, ear, lock and panel builders |
-| `gun_shot.mp3`, `shot_gun.mp3` | | Pistol and shotgun samples |
+| `gun_shot.mp3`, `shot_gun.mp3`, `jesterGun.mp3` | | Pistol, shotgun and Jester Burst samples |
+| `jokerLaugh.mp3` | | The Joker's laugh |
 
 **Palette** (`PALETTE`):
 

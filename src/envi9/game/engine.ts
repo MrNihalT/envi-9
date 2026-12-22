@@ -182,7 +182,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const aim = { x: 0.5, y: 0.45 };
 
   const jokerAnim = { shootT: -1e9, cheerT: -1e9, sulkT: -1e9, heavy: false, final: false };
-  const play = (cue: Cue) => audio.play(cue);
+  const play = (cue: Cue, left?: number) => audio.play(cue, left);
   const setPhase = (next: Phase) => {
     phase = next;
     callbacks.onPhase(next);
@@ -833,7 +833,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const post = postAt(impact?.object);
     const candidates = shotgun ? blastTargets() : direct.enemy && direct.hit ? [{ enemy: direct.enemy, point: direct.hit.point }] : [];
     const targets = candidates.filter((t) => !obstacle(from, t.point));
-    play(shotgun ? "blast" : weapon === "burst" ? "burst" : "shoot");
+    // arsenal.queued already counts this round off: +1 is the rounds left in the volley, this one included.
+    play(shotgun ? "blast" : weapon === "burst" ? "burst" : "shoot", arsenal.queued + 1);
     kick = shotgun ? 1 : 0.38;
     shots++;
     const at = { x: aim.x * size.w, y: aim.y * size.h };
@@ -1376,6 +1377,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       audio.unlock();
       play("button");
       resetRound();
+      play("laugh");
       callbacks.onFeedback({ type: "quip", text: "Showtime! HAHAHA!" });
     },
     pause() {

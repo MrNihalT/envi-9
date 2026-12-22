@@ -8,8 +8,9 @@
  * extension code. Each extension lists its `Operator`s, and every operator carries ready-made `Line`s (call,
  * WhatsApp, email), so the UI never formats a number or builds a link itself. Photos are deliberately left out.
  */
-import { desks, deskById, searchPeople, whatsappLink, whatsappNumber, type Desk, type Person } from "../../../data/supportDirectory";
+import { desks, deskById, searchPeople, websiteDesk, whatsappLink, whatsappNumber, type Desk, type Person } from "../../../data/supportDirectory";
 import { emailParts, telOf } from "../../../data/contacts";
+import developers from "virtual:developers";
 
 export type LineKind = "call" | "chat" | "mail";
 export type Line = {
@@ -78,6 +79,32 @@ export const eventExtensions: Extension[] = eventDesks.map((desk, i) => toExtens
 export const helpExtensions: Extension[] = helpDesks.map(desk => toExtension(desk, desk.general ? "EXT-00" : "EXT-99", desk.general ? "help" : "bug"));
 export const extensions: Extension[] = [...helpExtensions.filter(ext => ext.kind === "help"), ...eventExtensions, ...helpExtensions.filter(ext => ext.kind === "bug")];
 export const generalExtension = extensions.find(ext => ext.kind === "help") ?? null;
+/** The website team, one file each, for the footer's developer cards. Read at build time from
+ *  public/envi9/devImages/developerInfo.json (edit it and rebuild). Empty fields are left out; `image` is the
+ *  photo's path as served (for example /contactAndSupport/Nihal-T.jpg), used on the card and in the file. */
+export type CrewProfile = { bio: string; skills: string[]; links: { label: string; href: string }[] };
+export type CrewMember = { ext: Extension; photo: string; card: string; profile: CrewProfile };
+const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const LINK_NAMES: Record<string, string> = { github: "GitHub", linkedin: "LinkedIn", portfolio: "Portfolio", instagram: "Instagram", x: "X", twitter: "X", medium: "Medium" };
+export const crew: CrewMember[] = developers.filter(dev => str(dev.name)).map((dev, i) => {
+  const person: Person = { name: str(dev.name), role: str(dev.role), email: str(dev.email), phone: str(dev.phone), image: str(dev.image), id: `dev-${i}`, desks: ["website"] };
+  const base = extensions.find(ext => ext.kind === "bug");
+  return {
+    ext: {
+      id: `crew-${i}`, code: "CREW", kind: "bug", suit: "★",
+      title: person.name, subtitle: person.role || "Website team",
+      description: str(dev.bio) || "Built this website. A fuller profile is on the way; until then, reach out here, bug reports welcome.",
+      operators: [{ id: person.id, name: person.name, role: person.role, lines: linesFor(person, (base && deskById.get(base.id)) || websiteDesk) }],
+    },
+    photo: person.image,
+    card: person.image,
+    profile: {
+      bio: str(dev.bio),
+      skills: (Array.isArray(dev.skills) ? dev.skills : []).map(str).filter(Boolean),
+      links: Object.entries(dev.links ?? {}).map(([key, href]) => ({ label: LINK_NAMES[key] ?? key, href: str(href) })).filter(link => /^https?:\/\//.test(link.href)),
+    },
+  };
+});
 const codeOf = new Map(extensions.map(ext => [ext.id, ext.code]));
 
 /** Everyone whose name, role or extensions match every word of the query, with the extensions they answer. */

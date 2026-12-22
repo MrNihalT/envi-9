@@ -9,6 +9,7 @@ import type { Envi9Event } from "../data/types";
 import { EventQRModal } from "../components/EventQRModal";
 import { known } from "../data/eventMeta";
 import "../styles/schedule.css";
+import { festivalDateRange, festivalDays, festivalYear } from "../data/festival";
 
 const programme: Envi9Event[] = events;
 const previewImages = ["/arkham-gate-cinematic.webp", "/arkham-hall-cinematic.webp", "/arkham-overlook.webp", "/joker-cinema.webp", "/harley-cinema.jpg", "/arkham-asylum-reference.webp"];
@@ -56,10 +57,7 @@ export function EventsSection() {
   </section>;
 }
 
-const days = [
-  { id: 1, date: "Jan 11", label: "School science fest" },
-  { id: 2, date: "Jan 12", label: "ENVI events" },
-] as const;
+const days = festivalDays;
 const preEvents = programme.filter(event => event.preEvent);
 
 function scheduleOrder(event: Envi9Event) {
@@ -110,7 +108,7 @@ export function ScheduleTimeline() {
   return <section id="schedule" className="schedule-section wrap" aria-labelledby="schedule-title">
     <div className="schedule-head">
       <div>
-        <p className="kicker"><CalendarDays size={16} aria-hidden="true" /> JANUARY 11–12, 2027</p>
+        <p className="kicker"><CalendarDays size={16} aria-hidden="true" /> {festivalDateRange.toUpperCase()}</p>
         <h2 className="section-title" id="schedule-title">The <em>schedule.</em></h2>
       </div>
       <div className="schedule-days" role="tablist" aria-label="Festival day" ref={tabs}>
@@ -128,7 +126,7 @@ export function ScheduleTimeline() {
         animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : .2 }}>
         <header className="schedule-programme-head">
           <h3>{label}</h3>
-          <span>{date}, 2027</span>
+          <span>{date}, {festivalYear}</span>
         </header>
         {entries.length ? <>
           <ScheduleEntries events={entries} open={select} />

@@ -1,3 +1,5 @@
+import { festivalDateRange } from "../../../data/festival";
+
 /**
  * Editable facts for the /comic Arkham edition. Only organizer-confirmed values belong here.
  * `null` means pending: the page shows a labeled placeholder and never invents a value.
@@ -13,11 +15,14 @@ export const siteConfig = {
   state: "Kerala",
   country: "India",
   postalCode: null as string | null,
-  /** ISO 8601 date-time with offset, for example "2027-01-20T09:30:00+05:30". Drives the countdown. */
-  eventStart: null as string | null,
-  /** Human-readable dates and time, shown once confirmed. */
-  eventDates: null as string | null,
-  eventTime: null as string | null,
+  /**
+   * ISO 8601 date-time with offset. Drives the countdown: the ENVI events day (Day 2, Jan 12), whose first
+   * events in events.json start at 9:00 AM.
+   */
+  eventStart: "2027-01-12T09:00:00+05:30" as string | null,
+  /** Human-readable dates and time, from the shared festival calendar and the Day 2 programme. */
+  eventDates: festivalDateRange as string | null,
+  eventTime: "ENVI events from 9:00 AM, Jan 12" as string | null,
   festivalDays: 2,
   /** Set to a real registration page to show REGISTER actions. */
   registrationUrl: null as string | null,

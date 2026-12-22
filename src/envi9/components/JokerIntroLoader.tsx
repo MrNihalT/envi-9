@@ -32,6 +32,11 @@ const SETTLE_MS = 80;
 const FONT_WAIT_MS = 400;
 /** Start the run anyway if the 3D scene has not reported ready by then (a very slow device or a failure). */
 const LIMIT_MS = 15000;
+/**
+ * The style run closes the intro after this long even if styles remain: on a device too slow to draw the
+ * planned frames (about 3 s on a healthy screen) it would otherwise hold the page for tens of seconds.
+ */
+const RUN_LIMIT_MS = 6000;
 
 /**
  * Opening curtain. The ENVI 9 card holds while the 3D asylum loads (AsylumScene sends "envi9-scene-ready" once
@@ -94,17 +99,23 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
     if (reducedMotion || !fontsReady || !sceneReady || finished.current) return;
     let index = -1;
     let timer = 0;
-    let previous = 0, quiet = 0, waitStart = 0, frameMs = 1000 / 60, perStyle = 4, shown = 0;
+    let previous = 0, quiet = 0, waitStart = 0, frameMs = 1000 / 60, perStyle = 4, shown = 0, runStart = 0;
+    const recent: number[] = [];
     let frame = requestAnimationFrame(function tick(now) {
       if (index < 0) {
         waitStart ||= now;
         const delta = previous ? now - previous : Infinity;
         previous = now;
+        if (Number.isFinite(delta)) { recent.push(delta); if (recent.length > 8) recent.shift(); }
         if (delta < 40) { quiet += 1; frameMs = quiet === 1 ? delta : Math.min(frameMs, delta); } else quiet = 0;
         if (quiet < 3 && now - waitStart < QUIET_WAIT_MS) { frame = requestAnimationFrame(tick); return; }
+        // Never found three quick frames in a row: the device is slow, so pace by its typical (median) recent
+        // frame rather than assuming 60 Hz, which would triple the run.
+        if (quiet < 3 && recent.length) frameMs = [...recent].sort((a, b) => a - b)[recent.length >> 1];
         // Every style lasts the same whole number of display frames: 4 at 60 Hz (67 ms), 7 at 120 Hz.
         perStyle = Math.max(1, Math.round(STEP_MS / Math.min(34, Math.max(6, frameMs))));
         shown = perStyle;
+        runStart = now;
         // AsylumScene holds its idle redraws while this is set, so they do not cost the run a frame.
         document.documentElement.dataset.envi9IntroRun = "true";
       }
@@ -119,7 +130,7 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
       // last, so a stall pauses both together. This loop is the only owner of the composition's transform.
       const progress = Math.min(1, (index * perStyle + shown) / (INTRO_STYLES.length * perStyle));
       if (compositionRef.current) compositionRef.current.style.transform = zoomAt(progress);
-      if (index < INTRO_STYLES.length) { frame = requestAnimationFrame(tick); return; }
+      if (index < INTRO_STYLES.length && now - runStart < RUN_LIMIT_MS) { frame = requestAnimationFrame(tick); return; }
       timer = window.setTimeout(finish, SETTLE_MS);
     });
     return () => {

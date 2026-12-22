@@ -1,11 +1,12 @@
-import { useId, useMemo, useRef, useState } from "react";
-import { Lightbox } from "./Lightbox";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useLenis } from "lenis/react";
 import { ArrowLeft, Maximize2, Search, X } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { PageLink } from "./link";
-import { caseFiles, categories, dayLabel, findCase, known, statusLabel, type CaseFile, type Status } from "./eventModel";
+import { caseFiles, categories, dayLabel, findCase, known, organizerOf, statusLabel, type CaseFile, type Status } from "./eventModel";
 import { siteConfig } from "./data/siteConfig";
 import { COMIC_EVENTS, homeSection } from "./routes";
 import { CellDoor, GrinMark, Pending, StatusTag } from "./ui";
@@ -17,7 +18,17 @@ import { flowLayout } from "./eventLayouts";
 import { ComicProgress } from "./ComicNav";
 import { useComicMotion, useLenisRef } from "./comicHooks";
 import { telOf } from "../../data/contacts";
+import "@fontsource/shantell-sans/latin-500.css";
+import "@fontsource/shantell-sans/latin-600.css";
+import "@fontsource/shantell-sans/latin-700.css";
 import "./comic-book.css";
+import { useArtTint } from "./useArtTint";
+
+/** The "Related experiments" page at the end of each event page; hidden for now, kept for later. */
+const SHOW_RELATED = false;
+
+/** Print colour per category until (or unless) the artwork's own colour is read. */
+const categoryTint: Record<CaseFile["category"], string> = { Build: "#1ddd33", Battle: "#e3102b", Create: "#ab5dee", Explore: "#f6e94a" };
 
 type Sort = "date" | "alpha" | "category";
 const statuses = (Object.keys(statusLabel) as Status[]).filter(s => caseFiles.some(f => f.status === s));
@@ -138,13 +149,109 @@ export function EventsDirectory() {
   </div>;
 }
 
+type EvidenceId = "art" | "case" | "poster" | "facts" | "objectives" | "rules" | "contact";
+type EvidenceSection = { title: string; tone: "paper" | "purple" | "ink"; teaser: string; body: ReactNode; image?: boolean };
+
+/** Every panel of the case page is one button (stretched over the panel) that zooms its part open in a sheet. */
+function EvidenceOpen({ label, teaser, cue = "Open", onOpen }: { label: string; teaser?: string; cue?: string; onOpen: (from: HTMLElement) => void }) {
+  return <button type="button" className="cb-ev-open" aria-haspopup="dialog" onClick={event => onOpen(event.currentTarget)}>
+    {teaser && <span className="cb-ev-teaser">{teaser}</span>}
+    <span className="cb-ev-cue" aria-hidden="true">{cue} <Maximize2 size={12} strokeWidth={3} /></span>
+    <span className="asy-sr">: open {label}</span>
+  </button>;
+}
+
+/** A slanted comic panel that zooms out of the tapped tile and shows one evidence section in full. */
+function EvidenceSheet({ section, from, onClose }: { section: EvidenceSection; from: { x: number; y: number }; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const lenis = useLenis();
+  const reduced = useReducedMotion() === true;
+  const titleId = useId();
+
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    const opener = document.activeElement;
+    node.showModal();
+    node.querySelector<HTMLElement>(".cb-ev-sheet-close")?.focus({ preventScroll: true });
+    return () => {
+      node.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const previous = document.body.style.overflow;
+    const resume = lenis && !lenis.isStopped;
+    document.body.style.overflow = "hidden";
+    if (resume) lenis.stop();
+    return () => { document.body.style.overflow = previous; if (resume) lenis.start(); };
+  }, [lenis]);
+
+  const away = { opacity: 0, scale: .22, x: from.x, y: from.y, rotate: -7 };
+  return <dialog ref={dialog} className="asy-lightbox cb-ev-modal" aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <motion.div className="asy-lightbox-backdrop cb-ev-modal-backdrop"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .2 }}
+      onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <motion.section className={`cb-cell cb-ev-sheet cb-case-doc${section.tone === "paper" ? "" : " cb-case-dark"}${section.image ? " cb-ev-sheet-image" : ""}`}
+        initial={reduced ? false : away} animate={{ opacity: 1, scale: 1, x: 0, y: 0, rotate: -1 }} exit={reduced ? { opacity: 0 } : away}
+        transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 330, damping: 27 }}>
+        <div className={`cb-frame cb-tone-${section.tone}`}>
+          <div className="cb-face" data-lenis-prevent>
+            <header className="cb-ev-sheet-head">
+              <h2 id={titleId} className="cb-panel-title">{section.title}</h2>
+              <button type="button" className="cb-ev-sheet-close" onClick={onClose} aria-label={`Close ${section.title}`}><X aria-hidden="true" size={22} strokeWidth={3} /></button>
+            </header>
+            <div className="cb-ev-sheet-body">{section.body}</div>
+          </div>
+        </div>
+      </motion.section>
+    </motion.div>
+  </dialog>;
+}
+
 /** /comic/events/:slug: one case file as a short comic. Unknown slugs show a not-found page. */
 export function EventCaseFile({ slug }: { slug: string }) {
   const root = useRef<HTMLDivElement>(null);
   const lenisRef = useLenisRef();
-  const [posterOpen, setPosterOpen] = useState(false);
+  const [sheet, setSheet] = useState<{ id: EvidenceId; from: { x: number; y: number } } | null>(null);
   const file = findCase(slug);
   useComicMotion(root, lenisRef);
+  // The case page is one screen at every size. On desktop the panels show their text, shrunk (CSS zoom on
+  // their contents) just enough to fit; a panel still too long at the smallest size fades out at the bottom
+  // and is read in full from its zoom sheet, like every other panel.
+  useLayoutEffect(() => {
+    const page = root.current?.querySelector<HTMLElement>(".cb-ev-page");
+    if (!page) return;
+    const wide = matchMedia("(min-width:1100px)");
+    let raf = 0;
+    const fit = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        for (const face of page.querySelectorAll<HTMLElement>(".cb-ev:not(.cb-ev-image) .cb-face")) {
+          const cell = face.closest(".cb-ev");
+          face.style.removeProperty("--ev-z");
+          cell?.classList.remove("cb-ev-clip");
+          if (!wide.matches) continue;
+          let z = 1;
+          while (z > .66 && face.scrollHeight > face.clientHeight + 1) {
+            z -= .03;
+            face.style.setProperty("--ev-z", z.toFixed(2));
+          }
+          if (face.scrollHeight > face.clientHeight + 1) cell?.classList.add("cb-ev-clip");
+        }
+      });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(page);
+    wide.addEventListener("change", fit);
+    void document.fonts?.ready.then(fit);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); wide.removeEventListener("change", fit); };
+  }, [file?.id]);
+  // The page is printed in its artwork's own colour: halftone screens, a slipped colour plate, ghosted titles.
+  const tint = useArtTint(file ? eventArt[file.id]?.src : undefined, file ? categoryTint[file.category] : "#1ddd33");
 
   if (!file) return <div ref={root} className="cb-book cb-book-case">
     <ComicPage number={1} title="File not found" labelledBy="asy-missing-title">
@@ -159,7 +266,8 @@ export function EventCaseFile({ slug }: { slug: string }) {
   </div>;
 
   const art = eventArt[file.id];
-  const related = caseFiles.filter(f => f.id !== file.id && f.category === file.category).concat(caseFiles.filter(f => f.id !== file.id && f.category !== file.category)).slice(0, 3);
+  // Related experiments page: hidden for now (set SHOW_RELATED to true to bring it back).
+  const related = !SHOW_RELATED ? [] : caseFiles.filter(f => f.id !== file.id && f.category === file.category).concat(caseFiles.filter(f => f.id !== file.id && f.category !== file.category)).slice(0, 3);
   const rules = file.rules.filter(rule => !/will be announced/i.test(rule));
   const facts: [string, string | null][] = [
     ["Category", file.category],
@@ -171,84 +279,115 @@ export function EventCaseFile({ slug }: { slug: string }) {
     ["Venue", known(file.venue)],
     ["Fee", known(file.fee)],
     ["Prize pool", known(file.prizePool)],
-    ["Registration deadline", file.registrationDeadline ?? null],
+    ["Registration deadline", known(file.registrationDeadline)],
   ];
-  const chapters = ["The case file", "The evidence", ...(related.length ? ["Related files"] : [])];
+  const chapters = ["The case file", ...(related.length ? ["Related files"] : [])];
+  const poster = eventPoster[file.id];
+  const caseBody = <>
+    <p className="cb-narration">{file.preview ? (file.registrationUrl ? "Registration is open. The organizers will announce the format, objectives and rules for this event soon." : "The organizers will announce the format, objectives, rules and registration for this event soon.") : file.description}</p>
+    {file.status === "open" && file.registrationUrl
+      ? <a className="asy-btn asy-btn-red asy-btn-big" href={file.registrationUrl} target="_blank" rel="noopener noreferrer">Register for {file.title}<span className="asy-sr"> (opens the registration form in a new tab)</span></a>
+      : <p className="asy-closed cb-case-closed"><span className="asy-led asy-led-red" /> {file.status === "completed" ? "This event has finished." : "Registration is not open for this event yet."}</p>}
+  </>;
 
-  return <div ref={root} className="cb-book cb-book-case">
+  // Each evidence section once: shown in its panel on desktop, in a sheet from its tile on smaller screens.
+  const knownFacts = facts.filter(([, value]) => value).length;
+  const people = file.coordinators?.map(person => person.name.split(" ")[0]) ?? [];
+  const sections: Record<EvidenceId, EvidenceSection> = {
+    art: { title: `${file.title}: case art`, tone: "ink", image: true, teaser: "",
+      body: art ? <img className="cb-ev-sheet-img" src={art.src} alt={`${file.title} case artwork`} decoding="async" />
+        : <CellDoor number={file.number} label={file.category} tone={file.number % 2 ? "purple" : "paper"} /> },
+    case: { title: file.title, tone: "paper", teaser: `${file.category} · ${file.kind}`,
+      body: <><p className="cb-dir-code">Case file {file.code} · {file.category} · {file.kind}</p><StatusTag status={file.status} />{caseBody}</> },
+    poster: { title: "Exhibit A · the official poster", tone: "ink", image: true, teaser: "",
+      body: !poster ? null : posterDetailsConfirmed
+        ? <img className="cb-ev-sheet-img" src={posterOriginal(poster)} alt={`${file.title} event poster for ${siteConfig.festivalName}`} decoding="async" />
+        // Title section only until the poster's printed fee, date, contacts and QR code are confirmed.
+        : <><img className="cb-ev-sheet-img" src={displayPoster(poster)} alt={`${file.title} event poster title for ${siteConfig.festivalName}`} decoding="async" {...displayPosterSize} />
+            <p className="cb-ev-sheet-note">Poster cropped until its printed details are confirmed: fee, date and venue are in the facts on file.</p></> },
+    facts: { title: "Facts on file", tone: "paper", teaser: `${knownFacts} details · date, venue, fee`,
+      body: <dl className="asy-address">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? <Pending />}</dd></div>)}</dl> },
+    objectives: { title: "Objectives", tone: "purple", teaser: file.objectives?.length ? `${file.objectives.length} objective${file.objectives.length > 1 ? "s" : ""} · eligibility` : "Eligibility",
+      body: <>
+        {file.objectives?.length ? <ul className="asy-list">{file.objectives.map(o => <li key={o}>{o}</li>)}</ul> : <p><Pending>To be published</Pending></p>}
+        <h2 className="cb-panel-title">Eligibility</h2>
+        <p>{file.eligibility ?? <Pending>To be published</Pending>}</p>
+      </> },
+    rules: { title: "Rules and regulations", tone: "ink", teaser: rules.length ? `${rules.length} rule${rules.length > 1 ? "s" : ""}` : "To be published",
+      body: rules.length ? <ol className="asy-list">{rules.map(r => <li key={r}>{r}</li>)}</ol> : <p><Pending>Rules will be published with the programme</Pending></p> },
+    contact: { title: "Organizer and contact", tone: "paper", teaser: people.length ? `Call ${people.join(" or ")}` : "Festival help desk",
+      body: <>
+        <dl className="asy-address">
+          <div><dt>Organizer</dt><dd>{organizerOf(file, siteConfig.departmentName, siteConfig.collegeName)}</dd></div>
+          <div><dt>Contact</dt><dd>{file.coordinators?.length
+            ? <ul className="asy-coordinators">{file.coordinators.map(person => <li key={person.name}>{person.name}: <a href={`tel:${telOf(person.phone)}`}>{person.phone}</a>{person.whatsapp && <> · <a href={person.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp<span className="asy-sr"> {person.name} (opens WhatsApp with a message ready to send)</span></a></>}</li>)}</ul>
+            : file.contact?.trim() || <>No event coordinator is listed yet. Ask the <PageLink to={homeSection("asy-support")}>festival help desk (EXT-00 General support)</PageLink>.</>}</dd></div>
+        </dl>
+        <PageLink className="asy-inline-link" to={homeSection("asy-contact")}>General contact center</PageLink>
+      </> },
+  };
+  const openSheet = (id: EvidenceId) => (from: HTMLElement) => {
+    const r = (from.closest(".cb-cell") ?? from).getBoundingClientRect();
+    setSheet({ id, from: { x: r.left + r.width / 2 - innerWidth / 2, y: r.top + r.height / 2 - innerHeight / 2 } });
+  };
+  const tile = (id: EvidenceId, headingId?: string) => <>
+    <h2 id={headingId} className="cb-panel-title">{sections[id].title}</h2>
+    <EvidenceOpen label={sections[id].title} teaser={sections[id].teaser} onOpen={openSheet(id)} />
+    <div className="cb-ev-body">{sections[id].body}</div>
+  </>;
+
+  return <div ref={root} className="cb-book cb-book-case cb-case-printed" style={{ "--tint": tint } as CSSProperties}>
     <ComicProgress chapters={chapters} lenisRef={lenisRef} />
 
-    <ComicPage as="article" number={1} title={`Case file ${file.code}`} labelledBy="asy-case-title" next="The evidence is laid out on the next page…">
-      <p className="cb-case-crumb"><PageLink className="asy-back" to={COMIC_EVENTS}><ArrowLeft aria-hidden="true" size={18} /> All classified files</PageLink></p>
-      <Panel span={{ c: 5, r: 6, tc: 6, tr: 6, mc: 6, mr: 6 }} shape="kite" tone={file.number % 2 ? "deep" : "night"} tilt={-.8} num={file.code} bleed enter="iris" className="cb-case-poster"
+    <ComicPage as="article" number={1} title={`Case file ${file.code}`} labelledBy="asy-case-title" className={`cb-page-evidence cb-ev-page cb-case-onepage${poster ? "" : " cb-ev-noposter"}`}>
+      <p className="cb-case-crumb"><PageLink className="asy-back" to={COMIC_EVENTS}><ArrowLeft aria-hidden="true" size={16} /> All classified files</PageLink></p>
+      <Panel span={{ c: 3, r: 1, mc: 3, mr: 1 }} shape="kite" tone={file.number % 2 ? "deep" : "night"} tilt={-.8} num={file.code} bleed enter="iris" className="cb-case-poster cb-ev cb-ev-image cb-ev-art"
         overlay={<>
           <span className="asy-stamp cb-case-stamp" aria-hidden="true">{file.preview ? "Preview record" : "Approved"}</span>
           <Sfx className="cb-sfx-pop cb-case-sfx">Classified!</Sfx>
         </>}>
         {art ? <Backdrop src={art.src} pos={art.pos} drift eager /> : <CellDoor number={file.number} label={file.category} tone={file.number % 2 ? "purple" : "paper"} />}
+        <EvidenceOpen label={sections.art.title} cue="Zoom" onOpen={openSheet("art")} />
       </Panel>
-      <Panel span={{ c: 7, r: 6, tc: 6, tr: 6, mc: 6, mr: 6 }} shape="slant-l" tone="paper" tilt={.6} num="A" enter="right" className="cb-case-main"
+      <Panel span={{ c: 5, r: 1, mc: 3, mr: 1 }} shape="slant-l" tone="paper" tilt={.6} num="A" enter="right" className="cb-case-main cb-ev cb-ev-case"
         overlay={<Caption tone="ink" className="cb-case-cap">Subject: {file.category} · {file.kind}</Caption>}>
         <p className="cb-dir-code">Case file {file.code} · {file.category}</p>
         <h1 id="asy-case-title" className="cb-panel-title cb-panel-title-xl">{file.title}</h1>
         <StatusTag status={file.status} />
-        <p className="cb-narration">{file.preview ? (file.registrationUrl ? "Registration is open. The organizers will announce the format, objectives and rules for this event soon." : "The organizers will announce the format, objectives, rules and registration for this event soon.") : file.description}</p>
-        {file.status === "open" && file.registrationUrl
-          ? <a className="asy-btn asy-btn-red asy-btn-big" href={file.registrationUrl} target="_blank" rel="noopener noreferrer">Register for {file.title}<span className="asy-sr"> (opens the registration form in a new tab)</span></a>
-          : <p className="asy-closed cb-case-closed"><span className="asy-led asy-led-red" /> {file.status === "completed" ? "This event has finished." : "Registration is not open for this event yet."}</p>}
+        <EvidenceOpen label={`the ${file.title} case file`} teaser={sections.case.teaser} onOpen={openSheet("case")} />
+        <div className="cb-ev-body">{caseBody}</div>
+        {file.status === "open" && file.registrationUrl && <a className="cb-ev-cta" href={file.registrationUrl} target="_blank" rel="noopener noreferrer">Register<span className="asy-sr"> for {file.title} (opens the registration form in a new tab)</span></a>}
       </Panel>
-    </ComicPage>
-
-    <ComicPage number={2} title="The evidence" labelledBy="asy-case-facts" turn="unfold" horizontal next={related.length ? "Other files mention the same suspects…" : undefined} className="cb-page-evidence">
-      {eventPoster[file.id] && <Panel as="figure" span={{ c: 5, r: 5, tc: 12, mc: 6, mr: 5 }} shape="torn" tone="ink" tilt={-1.2} bleed enter="drop" className="cb-case-poster-panel"
+      {poster && <Panel as="figure" span={{ c: 4, r: 1, mc: 3, mr: 1 }} shape="torn" tone="ink" tilt={-1.2} bleed enter="drop" className="cb-case-poster-panel cb-ev cb-ev-image cb-ev-poster"
         overlay={<>
           <span className="cb-tape cb-poster-tape cb-poster-tape-l" aria-hidden="true" />
           <span className="cb-tape cb-poster-tape cb-poster-tape-r" aria-hidden="true" />
-          <Caption tone="paper" className="cb-poster-cap">Exhibit A · the official poster</Caption>
         </>}>
-        {posterDetailsConfirmed
-          ? <button type="button" className="cb-poster-window cb-poster-btn" onClick={() => setPosterOpen(true)} aria-haspopup="dialog">
-              <img src={eventPoster[file.id]} alt={`${file.title} event poster for ${siteConfig.festivalName}`} loading="lazy" decoding="async" width={900} height={1200} />
-              <span className="cb-poster-zoom" aria-hidden="true"><Maximize2 size={16} /><span className="cb-poster-zoom-text">View full poster</span></span>
-              <span className="asy-sr">: open the full poster</span>
-            </button>
-          // Title section only until the poster's printed fee, date, contacts and QR code are confirmed.
-          : <div className="cb-poster-window cb-poster-top">
-              <img src={displayPoster(eventPoster[file.id])} alt={`${file.title} event poster title for ${siteConfig.festivalName}`} loading="lazy" decoding="async" {...displayPosterSize} />
-              <p className="cb-poster-pending">Fees, dates, contacts &amp; QR codes pending confirmation</p>
-            </div>}
+        <div className="cb-poster-window">
+          {posterDetailsConfirmed
+            ? <img src={poster} alt={`${file.title} event poster for ${siteConfig.festivalName}`} loading="lazy" decoding="async" width={900} height={1200} />
+            : <img src={displayPoster(poster)} alt={`${file.title} event poster title for ${siteConfig.festivalName}`} loading="lazy" decoding="async" {...displayPosterSize} />}
+        </div>
+        <EvidenceOpen label={sections.poster.title} cue="Zoom" onOpen={openSheet("poster")} />
       </Panel>}
-      <Panel as="section" labelledBy="asy-case-facts" span={{ c: 7, r: 5, tc: 12, mc: 6, mr: 6 }} shape="wedge-t" tone="paper" num="1" tilt={-.5} enter="left" className="cb-case-doc cb-case-facts">
-        <h2 id="asy-case-facts" className="cb-panel-title">Facts on file</h2>
-        <dl className="asy-address">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? <Pending />}</dd></div>)}</dl>
+      <Panel as="section" labelledBy="asy-case-facts" span={{ c: 4, r: 1, mc: 3, mr: 1 }} shape="wedge-t" tone="paper" num="1" tilt={-.5} enter="left" className="cb-case-doc cb-case-facts cb-ev cb-ev-facts">
+        {tile("facts", "asy-case-facts")}
       </Panel>
-      <Panel as="section" labelledBy="asy-case-objectives" span={{ c: eventPoster[file.id] ? 4 : 5, r: 5, tc: 6, mc: 6, mr: 5 }} shape="lean" tone="purple" num="2" tilt={.7} enter="drop" className="cb-case-doc cb-case-dark">
-        <h2 id="asy-case-objectives" className="cb-panel-title">Objectives</h2>
-        {file.objectives?.length ? <ul className="asy-list">{file.objectives.map(o => <li key={o}>{o}</li>)}</ul> : <p><Pending>To be published</Pending></p>}
-        <h2 className="cb-panel-title">Eligibility</h2>
-        <p>{file.eligibility ?? <Pending>To be published</Pending>}</p>
+      <Panel as="section" labelledBy="asy-case-objectives" span={{ c: 3, r: 1, mc: 3, mr: 1 }} shape="lean" tone="purple" num="2" tilt={.7} enter="drop" className="cb-case-doc cb-case-dark cb-ev cb-ev-obj">
+        {tile("objectives", "asy-case-objectives")}
       </Panel>
-      <Panel as="section" labelledBy="asy-case-rules" span={{ c: eventPoster[file.id] ? 4 : 6, r: 5, tc: 6, mc: 6, mr: 5 }} shape="jag-l" tone="ink" num="3" tilt={-.4} enter="zoom" className="cb-case-doc cb-case-dark"
+      <Panel as="section" labelledBy="asy-case-rules" span={{ c: 5, r: 1, mc: 3, mr: 1 }} shape="jag-l" tone="ink" num="3" tilt={-.4} enter="zoom" className="cb-case-doc cb-case-dark cb-ev cb-ev-rules"
         overlay={<Sfx className="cb-sfx-pop cb-case-rules-sfx">No cheating!</Sfx>}>
-        <h2 id="asy-case-rules" className="cb-panel-title">Rules and regulations</h2>
-        {rules.length ? <ol className="asy-list">{rules.map(r => <li key={r}>{r}</li>)}</ol> : <p><Pending>Rules will be published with the programme</Pending></p>}
+        {tile("rules", "asy-case-rules")}
       </Panel>
-      <Panel as="section" labelledBy="asy-case-contact" span={{ c: eventPoster[file.id] ? 4 : 6, r: 5, tc: 12, mc: 6, mr: 5 }} shape="slant-r" tone="paper" num="4" tilt={.5} enter="right" className="cb-case-doc">
-        <h2 id="asy-case-contact" className="cb-panel-title">Organizer and contact</h2>
-        <dl className="asy-address">
-          <div><dt>Organizer</dt><dd>{file.organizer ?? <Pending />}</dd></div>
-          <div><dt>Contact</dt><dd>{file.coordinators?.length
-            ? <ul className="asy-coordinators">{file.coordinators.map(person => <li key={person.name}>{person.name}: <a href={`tel:${telOf(person.phone)}`}>{person.phone}</a>{person.whatsapp && <> · <a href={person.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp<span className="asy-sr"> {person.name} (opens WhatsApp with a message ready to send)</span></a></>}</li>)}</ul>
-            : file.contact?.trim() || <Pending />}</dd></div>
-        </dl>
-        <PageLink className="asy-inline-link" to={homeSection("asy-contact")}>General contact center</PageLink>
+      <Panel as="section" labelledBy="asy-case-contact" span={{ c: 3, r: 1, mc: 6, mr: 1 }} shape="slant-r" tone="paper" num="4" tilt={.5} enter="right" className="cb-case-doc cb-ev cb-ev-contact">
+        {tile("contact", "asy-case-contact")}
       </Panel>
     </ComicPage>
 
-    {eventPoster[file.id] && posterDetailsConfirmed && <Lightbox label={`${file.title} poster viewer`} className="asy-lightbox-poster" index={posterOpen ? 0 : null} onChange={() => {}} onClose={() => setPosterOpen(false)}
-      items={[{ src: posterOriginal(eventPoster[file.id]), original: posterOriginal(eventPoster[file.id]), alt: `${file.title} event poster for ${siteConfig.festivalName}`, caption: `${file.title} poster`, year: "Official poster", category: file.category }]} />}
+    <AnimatePresence>{sheet && <EvidenceSheet key={sheet.id} section={sections[sheet.id]} from={sheet.from} onClose={() => setSheet(null)} />}</AnimatePresence>
 
-    {related.length > 0 && <ComicPage number={3} title="Related experiments" labelledBy="asy-related-title" turn="ink" className="cb-page-related">
+    {related.length > 0 && <ComicPage number={2} title="Related experiments" labelledBy="asy-related-title" turn="ink" className="cb-page-related">
       <Panel span={{ c: 12, r: 1, mc: 6, mr: 1 }} shape="jag-r" tone="purple" enter="wipe-r" className="cb-dir-count">
         <h2 id="asy-related-title" className="cb-panel-title">Related experiments</h2>
       </Panel>

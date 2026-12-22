@@ -1,0 +1,112 @@
+/* ENVI comic footer (Chrome.tsx, AsylumFooter): a slim closing strip. Apart from the ENVI 9 logo, every image is a small copy in
+   public/envi9/footer made from public/envi9/arkhamPin or public/envi9/cardImages: the Gotham skyline
+   background, the card thumbnails and the Harley and Joker portrait cards. */
+.cbf {
+  --cast:clamp(0px, 16vw, 12.5rem);
+  position:relative; isolation:isolate; overflow:hidden;
+  padding:.6rem max(clamp(.8rem, 3vw, 2.5rem), env(safe-area-inset-right)) calc(.5rem + env(safe-area-inset-bottom)) max(clamp(.8rem, 3vw, 2.5rem), env(safe-area-inset-left));
+  border-top:3px solid var(--ink); box-shadow:inset 0 3px 0 var(--green-neon); color:var(--white); font:400 .8rem/1.35 var(--body);
+  background:
+    radial-gradient(circle, #0d0d0d55 1.1px, transparent 1.5px) 0 0/8px 8px,
+    linear-gradient(#4b1a7aad, #2c0c4cd9),
+    url("/footer/sky.webp") center 60%/cover var(--purple-deep);
+}
+.cbf-row { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem 1rem; max-width:1240px; margin:0 auto; padding-right:var(--cast); }
+
+.cbf-brand { display:flex; align-items:center; gap:.45rem; margin:0; }
+/* The logo tile: a slow searchlight beam sweeps round behind the logo. */
+.cbf-logo { position:relative; display:grid; place-items:center; width:40px; height:40px; overflow:hidden; isolation:isolate;
+  background:var(--white); border:2px solid var(--ink); border-radius:7px; box-shadow:2px 2px 0 var(--ink); rotate:-4deg; }
+.cbf-logo::before { content:""; position:absolute; z-index:-1; inset:-40%; pointer-events:none;
+  background:conic-gradient(from 0deg, transparent 0 58%, #1ddd3366 70%, #be80ff8c 80%, transparent 92%);
+  animation:cbf-sweep 5.5s linear infinite; }
+.cbf-logo::after { content:""; position:absolute; z-index:-1; inset:0; pointer-events:none;
+  background:radial-gradient(circle, #4b1a7a26 .8px, transparent 1.2px) 0 0/4px 4px; }
+.cbf-brand .cbf-logo img { width:100%; height:100%; padding:1px; object-fit:contain; }
+.cbf-logo:hover::before { animation-duration:1.4s; }
+@keyframes cbf-sweep { to { transform:rotate(1turn); } }
+.cbf-brand > span:not(.cbf-bubble) { display:flex; flex-direction:column; }
+.cbf-brand strong { font:400 1.3rem/.9 var(--display); letter-spacing:.05em; -webkit-text-stroke:1.2px var(--ink); paint-order:stroke fill; text-shadow:2px 2px 0 var(--ink); }
+.cbf-brand small { font:700 .56rem/1 var(--mono); letter-spacing:.22em; color:var(--green-neon); margin-top:.15rem; }
+.cbf-bubble { position:relative; margin-left:.55rem; padding:.22rem .55rem .18rem; background:var(--white); color:var(--ink);
+  border:2px solid var(--ink); border-radius:50% 46% 48% 44% / 60% 56% 48% 52%; box-shadow:2px 2px 0 var(--ink);
+  font:400 .82rem/1 var(--display); letter-spacing:.04em; white-space:nowrap; rotate:-2deg; }
+.cbf-bubble::before { content:""; position:absolute; left:-10px; top:50%; width:11px; height:9px; translate:0 -50%; background:var(--ink); clip-path:polygon(100% 0, 0 55%, 100% 100%); }
+
+.cbf nav { margin-left:auto; }
+.cbf-deck { display:flex; flex-wrap:wrap; gap:.4rem; margin:0; padding:0; list-style:none; }
+.cbf-card { display:inline-flex; align-items:center; gap:.3rem; min-height:34px; padding:0 .55rem 0 .2rem; background:var(--white); color:var(--ink);
+  border:2px solid var(--ink); border-radius:6px; box-shadow:2px 2px 0 var(--ink); text-decoration:none;
+  font:400 .92rem/1 var(--display); letter-spacing:.05em; rotate:var(--r, 0deg); transition:rotate .15s ease, translate .15s ease, box-shadow .15s ease, background-color .15s ease; }
+.cbf-deck li:nth-child(odd) .cbf-card { --r:-2deg; }
+.cbf-deck li:nth-child(even) .cbf-card { --r:1.5deg; }
+.cbf-thumb { width:26px; height:26px; object-fit:cover; border:2px solid var(--ink); border-radius:4px; background:var(--purple-deep); }
+.cbf-pip { font:700 .85rem/1 Georgia, serif; }
+.cbf-red .cbf-pip { color:var(--red); }
+.cbf-joker { background:var(--purple-light); }
+.cbf-joker .cbf-pip { color:var(--purple-deep); }
+.cbf-card:is(:hover, :focus-visible) { --r:0deg; translate:0 -2px; background:var(--green-neon); box-shadow:3px 4px 0 var(--ink); }
+.cbf-card:active { translate:2px 2px; box-shadow:0 0 0 var(--ink); }
+.cbf-card:focus-visible { outline:3px solid var(--green-neon); outline-offset:3px; }
+
+.cbf-social { display:flex; flex-wrap:wrap; gap:.4rem; margin:0; padding:0; list-style:none; }
+.cbf-social a { display:inline-grid; place-items:center; min-height:34px; padding:0 .6rem; border:2px solid var(--green-neon); color:var(--white); font:400 .92rem/1 var(--display); text-decoration:none; }
+
+/* Credits on one dotted line, wrapping only when the screen is narrow. */
+.cbf-credits { display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem 1rem; max-width:1240px; margin:.45rem auto 0; padding:.35rem var(--cast) 0 0; border-top:1px dashed #be80ff59; color:var(--grey); font-size:.74rem; }
+.cbf-credits > * { margin:0; font-style:normal; }
+.cbf-credits > *::before { content:"♦"; margin-right:.35rem; font-size:.6rem; color:var(--purple-light); }
+.cbf-credits address { color:var(--white); font-weight:700; }
+.cbf-status { font:700 .62rem/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--green-neon); }
+
+/* Harley and the Joker lean into the corner of the strip. */
+/* The developer cards in the corner: character art deals every second; a held card shows the developer. */
+.cbf-cast { position:absolute; z-index:1; right:clamp(.4rem, 1.6vw, 1.8rem); top:50%; translate:0 -50%; height:4.7rem; }
+.cbf-crew { display:flex; align-items:center; height:100%; }
+.cbf-crew-card { position:relative; display:block; height:100%; aspect-ratio:3/4; padding:0; overflow:hidden; cursor:pointer;
+  border:2px solid var(--white); outline:2px solid var(--ink); border-radius:5px; box-shadow:3px 3px 0 var(--ink); background:var(--ink);
+  rotate:var(--r); transition:rotate .18s ease, translate .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.cbf-crew-card + .cbf-crew-card { margin-left:-.9rem; }
+.cbf-crew-card:nth-child(1) { --r:-7deg; }
+.cbf-crew-card:nth-child(2) { --r:2deg; translate:0 .3rem; }
+.cbf-crew-card:nth-child(3) { --r:8deg; }
+.cbf-crew-card img { display:block; width:100%; height:100%; object-fit:cover; }
+.cbf-crew-card:is(:hover, :focus-visible) { z-index:2; --r:0deg; translate:0 -.5rem; border-color:var(--green-neon); box-shadow:4px 6px 0 var(--ink); }
+.cbf-crew-card:focus-visible { outline:3px solid var(--green-neon); outline-offset:3px; }
+/* Each new picture turns in like a dealt card: it swings round from edge-on, overshoots a touch and settles.
+   Transform and opacity only. */
+.cbf-crew-card img { pointer-events:none; transform-origin:50% 50%; animation:cbf-deal .42s cubic-bezier(.2,.9,.3,1.25) both; }
+.cbf-crew-card { perspective:22rem; }
+@keyframes cbf-deal {
+  0% { transform:rotateY(-88deg) scale(.92); opacity:.2; }
+  60% { opacity:1; }
+  100% { transform:none; opacity:1; }
+}
+
+
+@media (max-width:760px) {
+  .cbf { --cast:0px; padding-top:.55rem; }
+  .cbf-row { padding-right:0; }
+  .cbf-brand { width:100%; min-height:3.9rem; padding-right:7.6rem; }
+  .cbf nav { margin-left:0; width:100%; }
+  .cbf-deck { gap:.35rem; }
+  .cbf-card { min-height:44px; font-size:.86rem; padding-right:.45rem; }
+  .cbf-thumb { width:24px; height:24px; }
+  .cbf-cast { top:.5rem; translate:none; height:3.6rem; right:.5rem; }
+  .cbf-crew-card + .cbf-crew-card { margin-left:-.55rem; }
+  .cbf-credits { font-size:.7rem; }
+}
+@media (max-width:420px) {
+  .cbf-brand { flex-wrap:wrap; row-gap:.3rem; }
+  .cbf-bubble { margin-left:.6rem; font-size:.74rem; }
+}
+@media (max-width:1099px) {
+  /* Room for the fixed page pill on the comic pages. */
+  .cbf { padding-bottom:calc(4.2rem + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .cbf-card, .cbf-crew-card { transition:none; }
+  .cbf-crew-card img { animation:none; }
+  .cbf-logo::before { animation:none; rotate:200deg; }
+  .cbf-card:is(:hover, :focus-visible), .cbf-crew-card:is(:hover, :focus-visible) { translate:none; }
+}

@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 import { PageLink } from "./link";
 import { siteConfig, socialLinks } from "./data/siteConfig";
 import { COMIC_EVENTS, COMIC_HOME, homeSection, type ComicRoute } from "./routes";
 import { JesterCard } from "./ui";
+import { crew } from "./data/switchboard";
+import { CrewCards } from "./CrewCards";
+import "./footer.css";
 
 const sections = [
   { id: "asy-top", label: "Home" },
@@ -72,37 +75,46 @@ export function AsylumNav({ route }: { route: ComicRoute }) {
   </header>;
 }
 
+/** A slim closing strip: the ENVI 9 logo, the sign-off, playing-card links with thumbnails, the address and the
+ *  credits. Apart from the ENVI 9 logo, images are small copies in public/envi9/footer made from
+ *  public/envi9/arkhamPin and public/envi9/cardImages; no inline artwork. */
 export function AsylumFooter({ route }: { route: ComicRoute }) {
-  const to = (id: string) => (route.view === "home" ? <a href={`#${id}`}>{sections.find(s => s.id === id)?.label}</a> : <PageLink to={homeSection(id)}>{sections.find(s => s.id === id)?.label}</PageLink>);
-  return <footer className="asy-footer">
-    <div className="asy-wrap">
-      <div className="asy-suits" aria-hidden="true"><span /> ♠ ♥ ♣ ♦ <span /></div>
-      <div className="asy-footer-grid">
-        <div>
-          <p className="asy-wordmark asy-wordmark-static"><JesterCard size={30} /><span>ARKHAM<small>{siteConfig.festivalName}</small></span></p>
-          <p className="asy-footer-about">{siteConfig.festivalName}, the technology festival of the {siteConfig.departmentName}, {siteConfig.collegeName}, {siteConfig.campus}, presented as a dark comic-book asylum.</p>
-        </div>
-        <nav aria-label="Footer">
-          <p className="asy-code">Quick access</p>
-          <ul>
-            <li>{to("asy-archive")}</li>
-            <li><PageLink to={COMIC_EVENTS}>All events</PageLink></li>
-            <li>{to("asy-sponsors")}</li>
-            <li>{to("asy-contact")}</li>
-            <li><a href="/">Main ENVI 9 site</a></li>
-          </ul>
-        </nav>
-        <div>
-          <p className="asy-code">Facility address</p>
-          <address>{siteConfig.departmentName}<br />{siteConfig.collegeName}<br />{siteConfig.campus}, {siteConfig.city}, {siteConfig.state}</address>
-          {socialLinks.length > 0 && <ul className="asy-social">
-            {socialLinks.map(link => <li key={link.href}><a href={link.href} rel="noopener noreferrer" target="_blank">{link.label}</a></li>)}
-          </ul>}
-        </div>
-      </div>
-      <p className="asy-footer-line asy-display">The asylum never sleeps.</p>
-      <p className="asy-footer-meta"><span>© {new Date().getFullYear()} {siteConfig.departmentName}, {siteConfig.collegeName}</span><span className="asy-code">Facility status: active // end of transmission</span></p>
-      <p className="asy-footer-note">Design study. Values marked “pending” await organizer confirmation. All artwork on this page is original SVG and CSS.</p>
+  const label = (id: string) => sections.find(s => s.id === id)?.label;
+  const home = (id: string, className: string, children: ReactNode) => route.view === "home"
+    ? <a className={className} href={`#${id}`}>{children}</a>
+    : <PageLink className={className} to={homeSection(id)}>{children}</PageLink>;
+  const card = (img: string, suit: string, text: ReactNode) => <>
+    <img className="cbf-thumb" src={`/footer/${img}.webp`} alt="" width="96" height="96" loading="lazy" decoding="async" />
+    <span className="cbf-pip" aria-hidden="true">{suit}</span>{text}
+  </>;
+  return <footer className="cbf">
+    <div className="cbf-row">
+      <p className="cbf-brand">
+        <span className="cbf-logo"><img src="/logo/Logo-intro.webp" alt="ENVI 9 logo" width="520" height="520" loading="lazy" decoding="async" /></span>
+        <span><strong>ARKHAM</strong><small>{siteConfig.festivalName}</small></span>
+        <span className="cbf-bubble">The asylum never sleeps.</span>
+      </p>
+      <nav aria-label="Footer">
+        <ul className="cbf-deck">
+          <li>{home("asy-archive", "cbf-card", card("archive", "♠", label("asy-archive")))}</li>
+          <li><PageLink className="cbf-card cbf-red" to={COMIC_EVENTS}>{card("events", "♥", "All events")}</PageLink></li>
+          <li>{home("asy-sponsors", "cbf-card", card("sponsors", "♣", label("asy-sponsors")))}</li>
+          <li>{home("asy-contact", "cbf-card cbf-red", card("contact", "♦", label("asy-contact")))}</li>
+          <li><a className="cbf-card cbf-joker" href="/">{card("main", "★", "Main ENVI 9 site")}</a></li>
+        </ul>
+      </nav>
+      {socialLinks.length > 0 && <ul className="cbf-social">
+        {socialLinks.map(link => <li key={link.href}><a href={link.href} rel="noopener noreferrer" target="_blank">{link.label}<span className="asy-sr"> (opens in a new tab)</span></a></li>)}
+      </ul>}
+    </div>
+    <div className="cbf-credits">
+      <address>{siteConfig.departmentName}, {siteConfig.collegeName}, {siteConfig.campus}, {siteConfig.city}, {siteConfig.state}</address>
+      <p>© {new Date().getFullYear()} {siteConfig.departmentName}, {siteConfig.collegeName}</p>
+      <p className="cbf-status">Facility status: active // end of transmission</p>
+      <p className="cbf-note">Design study. Values marked “pending” await organizer confirmation.</p>
+    </div>
+    <div className="cbf-cast">
+      {crew.length > 0 && <CrewCards />}
     </div>
   </footer>;
 }

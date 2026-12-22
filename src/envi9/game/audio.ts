@@ -1,10 +1,14 @@
 import gunShotUrl from "./gun_shot.mp3?url";
 import shotgunUrl from "./shot_gun.mp3?url";
+import laughUrl from "./jokerLaugh.mp3?url";
+import jesterGunUrl from "./jesterGun.mp3?url";
 
 /**
- * Sound effects for the game: the Joker's two guns are recorded samples (gun_shot.mp3 for the pistol,
- * shot_gun.mp3 for the shotgun); every other cue is synthesized. The context is created only from a user gesture (Start), every cue is short, and overlapping
- * repeats of the same cue are rate limited. Until a sample has decoded (or if it fails) that shot is synthesized.
+ * Sound effects for the game: the Joker's three guns and his laugh are recorded samples (gun_shot.mp3 for the
+ * pistol and, lower and quieter, for police fire; shot_gun.mp3 for the shotgun, jesterGun.mp3 for the Jester Burst, jokerLaugh.mp3 for the laugh); every
+ * other cue is synthesized. The context is created only from a user gesture (Start), every cue is short, and overlapping
+ * repeats of the same cue are rate limited. Until a gunshot has decoded (or if it fails) that shot is synthesized.
+ * A laugh asked for before its recording is ready (the round's opening "HAHAHA") waits briefly for it instead.
  */
 export type Cue = "burst" | "siren" | "step" | "radio" | "incoming" | "block" | "city" | "shoot" | "blast" | "reload" | "empty" | "hit" | "perfect" | "miss" | "emerge" | "retreat" | "combo" | "warning" | "lifeLost" | "laugh" | "gameOver" | "button";
 
@@ -13,9 +17,22 @@ export function createGameAudio() {
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let muted = false;
-  const samples: Partial<Record<"shoot" | "blast", AudioBuffer>> = {};
+  type Sampled = "shoot" | "blast" | "burst" | "laugh";
+  const samples: Partial<Record<Sampled, AudioBuffer>> = {};
+  const failed = new Set<Sampled>();
+  /** A laugh requested before its recording decoded plays when it arrives, if that is before this time. */
+  let laughWaitUntil = 0;
+  /** How long an early laugh may wait for the recording to decode after Start. */
+  const LAUGH_WAIT_MS = 2500;
+  // Download the recordings straight away, while the title screen shows: no gesture is needed to fetch, so on
+  // Start only the (quick) decode is left. Each context decodes its own copy, since decoding detaches the bytes.
+  const downloads = ([["shoot", gunShotUrl], ["blast", shotgunUrl], ["burst", jesterGunUrl], ["laugh", laughUrl]] as const).map(([cue, url]) => [cue,
+    fetch(url).then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.arrayBuffer(); }),
+  ] as const);
+  for (const [, download] of downloads) download.catch(() => undefined);
   const lastPlayed = new Map<Cue, number>();
-  const minGap: Partial<Record<Cue, number>> = { shoot: 60, blast: 300, empty: 200, emerge: 120, retreat: 120, miss: 80, warning: 400 };
+  // The recorded laugh is ~2.8 s long: a second one never starts on top of it.
+  const minGap: Partial<Record<Cue, number>> = { shoot: 60, blast: 300, empty: 200, emerge: 120, retreat: 120, miss: 80, warning: 400, laugh: 2600 };
 
   const ensure = () => {
     if (context || typeof window.AudioContext !== "function") return context;
@@ -26,27 +43,53 @@ export function createGameAudio() {
     noise = context.createBuffer(1, context.sampleRate * .5, context.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    // Fetch and decode both gunshots once per context; they are ~8-10 KB, so ready long before the first shot.
+    // Decode the downloaded recordings once per context: the gunshots are ~8-10 KB, the laugh ~56 KB.
     const owner = context;
-    for (const [cue, url] of [["shoot", gunShotUrl], ["blast", shotgunUrl]] as const) {
-      fetch(url)
-        .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.arrayBuffer(); })
-        .then(bytes => owner.decodeAudioData(bytes))
-        .then(buffer => { if (context === owner) samples[cue] = buffer; })
-        .catch(error => { if (import.meta.env.DEV) console.info(`Joker game: ${cue} sample unavailable, using a synthesized shot.`, error); });
+    for (const [cue, download] of downloads) {
+      download
+        .then(bytes => owner.decodeAudioData(bytes.slice(0)))
+        .then(buffer => {
+          if (context !== owner) return;
+          samples[cue] = buffer;
+          if (cue === "laugh") playWaitingLaugh();
+        })
+        .catch(error => {
+          failed.add(cue);
+          if (cue === "laugh") laughWaitUntil = 0;
+          if (import.meta.env.DEV) console.info(`Joker game: ${cue} sample unavailable, using a synthesized one.`, error);
+        });
     }
     return context;
   };
-  /** The recorded shot, with a little pitch and level variation so rapid fire doesn't sound like a loop. */
-  const sample = (buffer: AudioBuffer, start: number) => {
+  /**
+   * A recorded sample. Shots get a little pitch and level variation so rapid fire doesn't sound like a loop;
+   * the laugh is a voice and plays as recorded.
+   */
+  const sample = (buffer: AudioBuffer, start: number, vary = true, slice?: { from: number; length: number; fade: number }, tone = { rate: 1, level: 1 }) => {
     const audio = context!, out = master!;
     const source = audio.createBufferSource(), gain = audio.createGain();
     source.buffer = buffer;
-    source.playbackRate.value = .94 + Math.random() * .12;
-    gain.gain.value = .85 + Math.random() * .15;
+    source.playbackRate.value = (vary ? .94 + Math.random() * .12 : 1) * tone.rate;
+    const level = (vary ? .85 + Math.random() * .15 : 1) * tone.level;
+    gain.gain.value = level;
     source.connect(gain).connect(out);
-    source.start(start);
+    if (!slice) { source.start(start); return; }
+    // A cut from a longer recording: fade its end so the cut never clicks.
+    const length = slice.length / source.playbackRate.value;
+    gain.gain.setValueAtTime(level, start + length - slice.fade);
+    gain.gain.linearRampToValueAtTime(.0001, start + length);
+    source.start(start, slice.from, slice.length);
   };
+  /**
+   * jesterGun.mp3 is 7.6 s of automatic fire; its last three shots (4.10, 4.19, 4.29 s) and their echo are one
+   * clean volley. Each Jester Burst round plays one of those shots, chosen by how many rounds its volley has
+   * left, so the final round of every volley, even one cut short by an empty magazine, carries the echo.
+   */
+  const JESTER_SHOTS = [
+    { from: 4.285, length: .55, fade: .2 },
+    { from: 4.19, length: .095, fade: .015 },
+    { from: 4.1, length: .09, fade: .015 },
+  ] as const;
 
   const tone = (type: OscillatorType, from: number, to: number, start: number, length: number, level: number) => {
     const audio = context!, out = master!;
@@ -92,9 +135,23 @@ export function createGameAudio() {
     hiss(2600, 1800, start, .05, level * .6);
   };
 
-  const play = (cue: Cue) => {
+  /** Plays a laugh that was asked for while its recording (or the audio context) was still getting ready. */
+  const playWaitingLaugh = () => {
+    if (!laughWaitUntil || performance.now() > laughWaitUntil || muted || !samples.laugh || context?.state !== "running") return;
+    laughWaitUntil = 0;
+    lastPlayed.set("laugh", performance.now());
+    sample(samples.laugh, context.currentTime, false);
+  };
+
+  /** `left`: for the Jester Burst, the rounds of its volley still to fire, this one included. */
+  const play = (cue: Cue, left = 1) => {
     if (muted) return;
     const audio = ensure();
+    // The opening laugh is requested on the Start click, before the context has resumed or the file decoded.
+    if (cue === "laugh" && !failed.has("laugh") && (!samples.laugh || audio?.state !== "running")) {
+      laughWaitUntil = performance.now() + LAUGH_WAIT_MS;
+      return;
+    }
     if (!audio || audio.state !== "running") return;
     const now = performance.now();
     const gap = minGap[cue];
@@ -110,9 +167,17 @@ export function createGameAudio() {
           tone("triangle",430,890,t+i,.54,.22); tone("triangle",890,430,t+i+.5,.5,.21);
         }
         break;
-      case "incoming": hiss(2700,350,t,.18,.4); tone("sawtooth",670,130,t,.13,.12); break;
+      // Police fire: the same recorded gunshot as the Joker's revolver, lower and quieter so it reads as enemy
+      // fire from up the street, with a softer incoming whoosh that still warns of the bullet.
+      case "incoming":
+        if (samples.shoot) { sample(samples.shoot, t, true, undefined, { rate: .82, level: .62 }); hiss(2700, 350, t + .03, .16, .22); }
+        else { hiss(2700,350,t,.18,.4); tone("sawtooth",670,130,t,.13,.12); }
+        break;
       case "block": hiss(3500,1600,t,.16,.24); tone("triangle",1600,950,t,.19,.15); break;
-      case "burst": hiss(3400,750,t,.07,.45); tone("sawtooth",290,82,t,.08,.18); break;
+      case "burst":
+        if (samples.burst) sample(samples.burst, t, true, JESTER_SHOTS[Math.min(JESTER_SHOTS.length, Math.max(1, left)) - 1]);
+        else { hiss(3400,750,t,.07,.45); tone("sawtooth",290,82,t,.08,.18); }
+        break;
       case "shoot":
         if (samples.shoot) sample(samples.shoot, t);
         else { hiss(3200, 600, t, .09, .5); tone("square", 220, 70, t, .07, .18); }
@@ -131,7 +196,10 @@ export function createGameAudio() {
       case "combo": [0, .07, .14].forEach((delay, i) => tone("square", 440 * 2 ** (i * 4 / 12), 440 * 2 ** (i * 4 / 12), t + delay, .08, .12)); break;
       case "warning": tone("square", 880, 880, t, .06, .1); break;
       case "lifeLost": tone("sawtooth", 300, 90, t, .35, .2); break;
-      case "laugh": [0, .19, .37, .54, .7].forEach((delay, i) => ha(t + delay, 190 - i * 9, .5)); break;
+      case "laugh":
+        if (samples.laugh) sample(samples.laugh, t, false);
+        else [0, .19, .37, .54, .7].forEach((delay, i) => ha(t + delay, 190 - i * 9, .5));
+        break;
       case "gameOver": tone("triangle", 392, 392, t, .2, .22); tone("triangle", 311, 311, t + .22, .2, .22); tone("triangle", 233, 233, t + .44, .45, .25); break;
       case "button": tone("sine", 660, 880, t, .05, .12); break;
     }
@@ -139,13 +207,13 @@ export function createGameAudio() {
 
   return {
     /** Call from a user gesture before the first cue. */
-    unlock() { const audio = ensure(); if (audio?.state === "suspended") void audio.resume(); },
+    unlock() { const audio = ensure(); if (audio?.state === "suspended") void audio.resume().then(playWaitingLaugh); },
     play,
     get muted() { return muted; },
     setMuted(value: boolean) { muted = value; if (master && context) master.gain.setTargetAtTime(value ? 0 : .55, context.currentTime, .02); },
     suspend() { if (context?.state === "running") void context.suspend(); },
     resume() { if (context?.state === "suspended" && !muted) void context.resume(); },
-    dispose() { const audio = context; context = null; master = null; delete samples.shoot; delete samples.blast; if (audio && audio.state !== "closed") void audio.close(); },
+    dispose() { const audio = context; context = null; master = null; delete samples.shoot; delete samples.blast; delete samples.burst; delete samples.laugh; laughWaitUntil = 0; if (audio && audio.state !== "closed") void audio.close(); },
   };
 }
 

@@ -31,14 +31,17 @@ type PanelProps = {
   labelledBy?: string;
   /** Entrance used by the movement engine (comicMotion.enter). */
   enter?: Enter;
+  /** Extra CSS custom properties for the cell, such as an event's `--tint`. */
+  vars?: Record<`--${string}`, string>;
   children?: ReactNode;
 };
 
-export function Panel({ span, shape = "rect", tone = "night", tilt = 0, num, bleed = false, interactive = false, className = "", faceClassName = "", overlay, as: Tag = "div", id, labelledBy, enter, children }: PanelProps) {
+export function Panel({ span, shape = "rect", tone = "night", tilt = 0, num, bleed = false, interactive = false, className = "", faceClassName = "", overlay, as: Tag = "div", id, labelledBy, enter, vars, children }: PanelProps) {
   const style = {
     "--c": span.c, "--r": span.r ?? 2, "--tc": span.tc ?? span.c, "--tr": span.tr ?? span.r ?? 2,
     "--mc": span.mc ?? 6, "--mr": span.mr ?? span.r ?? 2, "--tilt": `${tilt}deg`,
     ...(span.cs ? { "--cs": span.cs } : {}), ...(span.rs ? { "--rs": span.rs } : {}),
+    ...vars,
   } as CSSProperties;
   return <Tag id={id} aria-labelledby={labelledBy} data-enter={enter} className={`cb-cell cb-shape-${shape}${span.cs ? " cb-placed" : ""}${interactive ? " cb-interactive" : ""} ${className}`} style={style}>
     <div className={`cb-frame cb-tone-${tone}`}>

@@ -1,0 +1,160 @@
+/* Developer file (DevModal.tsx): one comic page that fits the screen without scrolling.
+   Desktop: ID column (portrait, contacts, links) | case notes (the bio on ruled notepaper) | GitHub file and skills.
+   Tablet: ID | notes on top, the GitHub file as a strip below. Phones: full screen, compact header row, the notes
+   take the free height, slim GitHub strip and skills at the foot. Only the bio flexes: DevModal shrinks its
+   lettering (--fit) until it fits the paper. */
+.dv-modal .dv-backdrop {
+  --pad-y:clamp(.8rem, 3vh, 2rem);
+  position:fixed; inset:0; display:grid; place-items:center; padding:var(--pad-y) clamp(.8rem, 3vw, 2rem);
+  background:radial-gradient(circle, #ffffff10 1px, transparent 1.5px) 0 0/10px 10px, #0d0d0df2;
+}
+.dv-sheet {
+  display:grid; grid-template-rows:auto minmax(0, 1fr); width:min(100%, 1140px); height:min(47rem, calc(100dvh - 2 * var(--pad-y) - 14px));
+  color:var(--ink); background:radial-gradient(circle, #cfc6b6 .9px, transparent 1.3px) 0 0/7px 7px, #ece6da;
+  border:4px solid var(--ink); box-shadow:10px 10px 0 var(--ink), 10px 10px 0 4px var(--purple);
+}
+
+/* Header: the developer's comic pattern behind a name plate. */
+.dv-head { display:flex; align-items:center; gap:1rem; padding:.7rem .9rem; border-bottom:4px solid var(--ink); }
+.dv-plate { flex:1; min-width:0; padding:.35rem .9rem .3rem; background:var(--white); border:3px solid var(--ink); box-shadow:4px 4px 0 var(--ink); rotate:-.6deg; }
+.dv-kicker { margin:0; font:700 .66rem/1.2 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:#4a4350; }
+.dv-name { margin:.1rem 0 0; font:400 clamp(1.7rem, 3.2vw, 2.6rem)/.95 var(--display); letter-spacing:.03em; }
+.dv-close { flex:none; display:grid; place-items:center; width:46px; height:46px; color:var(--white); background:var(--red); border:3px solid var(--ink); box-shadow:3px 3px 0 var(--ink); cursor:pointer; }
+.dv-close:hover { translate:-1px -1px; box-shadow:4px 4px 0 var(--ink); }
+.dv-close:focus-visible { outline:3px solid var(--green-neon); outline-offset:3px; }
+
+.dv-body { display:grid; grid-template-columns:12.5rem minmax(0, 1fr) minmax(16rem, 20rem); gap:1.1rem; min-height:0; padding:1rem 1.1rem 1.1rem; }
+.dv-body > * { min-width:0; min-height:0; }
+
+/* ID column. */
+.dv-id { display:flex; flex-direction:column; gap:.75rem; }
+.dv-photo { flex:none; width:100%; height:auto; aspect-ratio:1; object-fit:cover; background:var(--white); border:3px solid var(--ink); border-radius:8px; box-shadow:5px 5px 0 var(--ink); rotate:-2deg; }
+.dv-reach { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; margin:0; padding:0; list-style:none; }
+.dv-reach li:has(.dv-btn-call, .dv-btn-chat, .dv-btn-mail) { grid-column:1 / -1; }
+.dv-btn { display:flex; align-items:center; gap:.4rem; min-height:36px; padding:0 .55rem; color:var(--ink); background:var(--white);
+  border:2px solid var(--ink); box-shadow:2px 2px 0 var(--ink); font:700 .8rem/1.1 var(--mono); text-decoration:none; white-space:nowrap; overflow:hidden; }
+.dv-btn > span:not(.asy-sr) { overflow:hidden; text-overflow:ellipsis; }
+.dv-btn-call { background:#f6e94a; }
+.dv-btn-chat { background:var(--green-neon); }
+.dv-btn-link { background:var(--purple-light); font:400 .92rem/1 var(--display); letter-spacing:.05em; }
+.dv-btn:is(:hover, :focus-visible) { translate:-1px -1px; box-shadow:3px 3px 0 var(--ink); }
+.dv-btn:focus-visible { outline:3px solid var(--green-neon); outline-offset:2px; }
+
+/* Case notes: the bio on its own yellowed, ruled notepaper with a red margin; the lettering sits on the rules. */
+.dv-notes { position:relative; display:flex; flex-direction:column; padding-top:.9rem; }
+.dv-label { display:flex; justify-content:space-between; align-items:baseline; gap:.8rem; margin:0; }
+.dv-label > span { font:400 1.05rem/1 var(--display); letter-spacing:.07em; }
+.dv-notes-label { position:absolute; z-index:1; top:0; left:1rem; }
+.dv-notes-label > span { display:inline-block; padding:.3rem .7rem .2rem; background:var(--ink); color:#f6e94a; rotate:-2deg; box-shadow:3px 3px 0 var(--purple); }
+.dv-bio {
+  --fit:1; --rule:1.62em;
+  flex:1; min-height:0; overflow:hidden; padding:1.3rem 1.1rem .8rem 3.1em;
+  font:500 calc(1.02rem * var(--fit))/var(--rule) "Shantell Sans", "Comic Neue", var(--body); color:#241c2b;
+  background:
+    linear-gradient(90deg, transparent 2.2em, #e3102b8c 2.2em, #e3102b8c calc(2.2em + 2px), transparent calc(2.2em + 2px)),
+    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), #4b1a7a33 calc(var(--rule) - 1px) var(--rule)) 0 1.3rem / 100% calc(100% - 1.3rem) no-repeat,
+    #fbf3d6;
+  border:3px solid var(--ink); box-shadow:6px 6px 0 var(--ink); rotate:.35deg;
+}
+.dv-bio p { margin:0; text-indent:1.4em; }
+.dv-bio p:first-child { text-indent:0; }
+.dv-bio p:first-child::first-letter { font:400 2.1em/1 var(--display); float:left; margin:.05em .12em 0 0; color:var(--purple-deep); }
+/* Last resort on a very short screen: the bio paper scrolls rather than cutting text. */
+.dv-bio.is-overflowing { overflow-y:auto; overscroll-behavior:contain; }
+
+/* GitHub file and skills. */
+.dv-side { display:flex; flex-direction:column; gap:.8rem; }
+.dv-gh { display:grid; gap:.6rem; padding:.75rem .8rem .8rem; color:var(--white); background:var(--ink); border:3px solid var(--ink); box-shadow:5px 5px 0 var(--purple); rotate:-.5deg; }
+.dv-gh .dv-label > span { color:var(--green-neon); }
+.dv-gh .dv-label a { font:700 .74rem/1 var(--mono); color:var(--purple-light); text-underline-offset:3px; }
+.dv-gh-note { margin:0; font:700 .85rem/1.4 var(--body); color:var(--grey); }
+.dv-gh-stats { display:grid; grid-template-columns:1fr 1fr; gap:.45rem; margin:0; }
+.dv-gh-stats div { padding:.35rem .5rem .3rem; color:var(--ink); background:var(--white); border:2px solid var(--ink); box-shadow:3px 3px 0 var(--green); }
+.dv-gh-stats dt { font:700 .58rem/1.2 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--purple-deep); }
+.dv-gh-stats dd { margin:.05rem 0 0; font:400 1.65rem/1 var(--display); letter-spacing:.03em; }
+.dv-gh-cal { display:flex; justify-content:flex-end; gap:2px; overflow:hidden; }
+.dv-gh-cal span { display:grid; gap:2px; }
+.dv-gh-cal i { width:8px; height:8px; border-radius:1.5px; background:#2a2235; }
+.dv-gh-cal i[data-l="1"] { background:#14532d; } .dv-gh-cal i[data-l="2"] { background:#1da11f; }
+.dv-gh-cal i[data-l="3"] { background:#1ddd33; } .dv-gh-cal i[data-l="4"] { background:#b9ffb9; }
+.dv-gh-langs { display:grid; gap:.35rem; }
+.dv-gh-bar { display:flex; height:9px; margin:0; border:2px solid var(--white); }
+.dv-gh-bar span { min-width:4px; }
+.dv-gh-langs ul { display:flex; flex-wrap:wrap; gap:.2rem .7rem; margin:0; padding:0; list-style:none; font:700 .76rem/1.2 var(--body); }
+.dv-gh-langs i { display:inline-block; width:.62rem; height:.62rem; margin-right:.3rem; border:1px solid var(--white); vertical-align:-1px; }
+.dv-gh-langs small { font-weight:400; color:var(--grey); }
+.dv-gh-bar span:nth-child(1), .dv-gh-langs li:nth-child(1) i { background:var(--green-neon); }
+.dv-gh-bar span:nth-child(2), .dv-gh-langs li:nth-child(2) i { background:var(--purple-light); }
+.dv-gh-bar span:nth-child(3), .dv-gh-langs li:nth-child(3) i { background:var(--red); }
+.dv-gh-bar span:nth-child(4), .dv-gh-langs li:nth-child(4) i { background:#f6e94a; }
+.dv-gh-bar span:nth-child(5), .dv-gh-langs li:nth-child(5) i { background:var(--grey); }
+.dv-gh-since { margin:0; font:700 .6rem/1 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--grey); }
+.dv-skills { display:flex; flex-wrap:wrap; gap:.35rem; margin:0; padding:0; list-style:none; }
+.dv-skills li { padding:.25rem .5rem; color:var(--green-neon); background:var(--ink); font:700 .66rem/1.2 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+.dv-skills li:nth-child(odd) { rotate:-1.2deg; } .dv-skills li:nth-child(even) { rotate:1deg; }
+
+/* Tablet and short laptops: ID | notes, with the GitHub file and skills as a strip underneath. */
+@media (max-width:1060px), (max-height:640px) {
+  .dv-sheet { height:min(64rem, calc(100dvh - 2 * var(--pad-y) - 14px)); }
+  .dv-body { grid-template-columns:11rem minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) auto; }
+  .dv-side { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr); align-items:start; }
+  .dv-gh { grid-template-columns:auto minmax(0, 1fr); align-items:start; column-gap:.9rem; }
+  .dv-gh > .dv-label, .dv-gh > .dv-gh-note { grid-column:1 / -1; }
+  .dv-gh-stats { grid-row:span 3; }
+  .dv-gh-stats dd { font-size:1.35rem; }
+}
+
+/* Phones: the whole screen. Header row, a compact ID row (small portrait + icon buttons), the notes, then the
+   GitHub numbers in one row and the skills. */
+@media (max-width:640px) {
+  .dv-modal .dv-backdrop { padding:0; }
+  .dv-modal .dv-backdrop { --pad-y:0px; }
+  .dv-sheet { width:100%; height:100dvh; border:0; box-shadow:none; }
+  .dv-head { padding:.5rem .6rem; border-bottom-width:3px; }
+  .dv-plate { padding:.25rem .6rem .2rem; }
+  .dv-kicker { font-size:.56rem; }
+  .dv-name { font-size:1.55rem; }
+  .dv-close { width:44px; height:44px; }
+  .dv-body { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr) auto; gap:.7rem; padding:.7rem .7rem calc(.7rem + env(safe-area-inset-bottom)); }
+  .dv-id { flex-direction:row; align-items:center; gap:.7rem; }
+  .dv-photo { width:4.6rem; border-width:2px; box-shadow:3px 3px 0 var(--ink); }
+  .dv-reach { flex:1; display:flex; flex-wrap:wrap; gap:.35rem; }
+  .dv-btn { justify-content:center; width:44px; min-height:44px; padding:0; }
+  .dv-btn > span:not(.asy-sr) { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .dv-notes { padding-top:.75rem; }
+  .dv-notes-label { left:.6rem; }
+  .dv-notes-label > span { font-size:.9rem; }
+  .dv-bio { --rule:1.5em; padding:1.1rem .7rem .6rem 2.4em; font-size:calc(.95rem * var(--fit));
+    background:
+      linear-gradient(90deg, transparent 1.7em, #e3102b8c 1.7em, #e3102b8c calc(1.7em + 2px), transparent calc(1.7em + 2px)),
+      repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), #4b1a7a33 calc(var(--rule) - 1px) var(--rule)) 0 1.1rem / 100% calc(100% - 1.1rem) no-repeat,
+      #fbf3d6; box-shadow:4px 4px 0 var(--ink); }
+  .dv-side { display:flex; flex-direction:column; gap:.55rem; }
+  .dv-gh { display:grid; grid-template-columns:minmax(0, 1fr); gap:.45rem; padding:.55rem .6rem .6rem; rotate:0deg; box-shadow:3px 3px 0 var(--purple); }
+  .dv-gh-stats { grid-row:auto; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:.3rem; }
+  .dv-gh-stats div { padding:.25rem .35rem .2rem; box-shadow:2px 2px 0 var(--green); }
+  .dv-gh-stats dt { font-size:.48rem; letter-spacing:.06em; }
+  .dv-gh-stats dd { font-size:1.15rem; }
+  .dv-gh-cal, .dv-gh-since { display:none; }
+  .dv-gh-langs ul { font-size:.7rem; }
+  .dv-skills li { font-size:.58rem; padding:.2rem .4rem; }
+}
+
+/* Small phones: the language breakdown gives way so the bio keeps readable lettering. */
+@media (max-width:640px) and (max-width:380px), (max-width:640px) and (max-height:760px) {
+  .dv-gh-langs { display:none; }
+  .dv-head { padding:.4rem .5rem; }
+  .dv-kicker { display:none; }
+  .dv-name { font-size:1.4rem; }
+  .dv-body { gap:.5rem; padding-top:.5rem; }
+  .dv-photo { width:3.4rem; }
+  .dv-reach { gap:.25rem; }
+  .dv-bio { padding:1rem .55rem .4rem 2.3em; }
+  .dv-gh { padding:.45rem .5rem .5rem; gap:.35rem; }
+  .dv-gh-stats dd { font-size:1rem; }
+  .dv-skills { gap:.25rem; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .dv-btn:is(:hover, :focus-visible), .dv-close:hover { translate:none; }
+}
