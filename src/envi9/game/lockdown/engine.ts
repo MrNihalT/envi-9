@@ -1,20 +1,16 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
 import { chargesLeft, clamp, equipNext, getScore, gadget, gadgetReady, interact, makeRun, patrolSense, restartRun, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
-import { createCapture } from "./capture";
-import { CAPTURE_APPROACH_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
-import { loadBookingFace } from "./bookingFace";
+import { CAPTURE_DURATION_MS } from "./captureTiming";
 import { createSound } from "./sound";
 
-type CaptureStage = "hall" | "booking" | null;
-
-export function view(run: Run, torch = true, captureStage: CaptureStage = null) {
+export function view(run: Run, torch = true, capturing = false) {
   const sense = patrolSense(run);
   const target = targetAt(run);
   const prompt = target?.kind === "G" && (!run.key || run.contract === "blackout" && !run.power) ? "Inspect Cell 09" :
     target?.kind === "F" && !run.key ? "Inspect the locked relay" : target?.name ?? "";
   return {
-    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, captureStage,
+    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, capturing,
     alarm: Math.round(run.alert * 100), seen: run.visible, power: run.power, key: run.key,
     rescued: run.rescued, cards: run.cards, charges: chargesLeft(run), torch, tricked: run.tricked,
     kit: run.kit, popCharges: run.charges, fogCharges: run.fogCharges, assisted: run.assisted,
@@ -39,8 +35,6 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.32;
   const world = createWorld(renderer);
-  const bookingArt = loadBookingFace();
-  let bookingRoom: ReturnType<typeof createCapture> | null = null;
   let captureStart = 0, captureElapsed = 0, captureFrame = -1, capturing = false;
   let run = makeRun(contract), input = idle, torch = true;
   let frame = 0, last = 0, debt = 0, lastDraw = 0, lastHud = 0, slow = 0, dynScale = 1;
@@ -49,20 +43,11 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   let touchYaw = 0, touchPitch = 0;
   const sound = createSound(audio);
   const { tone } = sound;
-  const hallCapture = () => capturing && !reduced.matches && captureElapsed < CAPTURE_APPROACH_MS;
   const redraw = (dt: number) => {
-    if (run.phase === "caught" && bookingRoom) {
-      if (hallCapture()) {
-        world.draw(run, false, dt, torch, captureElapsed / CAPTURE_APPROACH_MS);
-        return;
-      }
-      const progress = clamp((captureElapsed - CAPTURE_APPROACH_MS) / (CAPTURE_TOTAL_MS - CAPTURE_APPROACH_MS), 0, 1);
-      bookingRoom.draw(progress, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)), reduced.matches);
-    } else {
-      world.draw(run, reduced.matches, dt, torch);
-    }
+    if (run.phase === "caught" && !capturing) return;
+    world.draw(run, reduced.matches, dt, torch, capturing ? captureElapsed / CAPTURE_DURATION_MS : undefined);
   };
-  const emit = () => onHud(view(run, torch, capturing ? (hallCapture() ? "hall" : "booking") : null));
+  const emit = () => onHud(view(run, torch, capturing));
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -78,38 +63,29 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     if (!capturing) return;
     stop();
     capturing = false;
-    captureElapsed = CAPTURE_TOTAL_MS;
     sound.silence();
-    redraw(0);
     emit();
   }
   function playCapture(now: number) {
     if (!capturing) return;
     const previous = captureElapsed;
     captureElapsed = now - captureStart;
-    const duration = reduced.matches ? 900 : CAPTURE_TOTAL_MS;
-    if (captureElapsed >= duration) { finishCapture(); return; }
-    if (!reduced.matches) {
-      if (previous < 480 && captureElapsed >= 480) tone(81, 39, .075, .19, "triangle");
-      if (previous < 950 && captureElapsed >= 950) {
-        tone(120, 31, .12, .22);
-        tone(186, 64, .055, .30, "triangle");
-      }
+    if (reduced.matches || captureElapsed >= CAPTURE_DURATION_MS) { finishCapture(); return; }
+    if (previous < 480 && captureElapsed >= 480) tone(81, 39, .075, .19, "triangle");
+    if (previous < 950 && captureElapsed >= 950) {
+      tone(120, 31, .12, .22);
+      tone(186, 64, .055, .30, "triangle");
     }
-    const cut = previous < CAPTURE_APPROACH_MS && captureElapsed >= CAPTURE_APPROACH_MS;
-    if (cut || !reduced.matches && now - captureFrame >= (phone ? 30 : 12)) {
+    if (now - captureFrame >= (phone ? 30 : 12)) {
       redraw(0);
       captureFrame = now;
     }
-    if (cut) emit();
     frame = requestAnimationFrame(playCapture);
   }
   function finishRun() {
     stop();
     sound.silence();
-    if (run.phase === "caught") {
-      try { bookingRoom ??= createCapture(renderer, bookingArt); }
-      catch { emit(); return; }
+    if (run.phase === "caught" && !reduced.matches) {
       captureStart = performance.now();
       captureFrame = captureStart;
       captureElapsed = 0;
@@ -243,7 +219,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", lost);
       sound.dispose();
-      bookingRoom?.dispose(); bookingArt.dispose(); world.dispose(); renderer.dispose();
+      world.dispose(); renderer.dispose();
     },
   };
 }

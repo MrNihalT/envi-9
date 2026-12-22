@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { ArrowLeftRight, CloudFog, Crosshair, Flashlight, Footprints, Hand, Map as MapIcon, Pause, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ClipboardList, CloudFog, Crosshair, Flashlight, Footprints, Hand, LogOut, Map as MapIcon, Pause, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { launch, view } from "./engine";
 import { KIT, makeRun, nextObjective, type Contract } from "./model";
 import FloorPlan from "./FloorPlan";
 import ObjectivePointer from "./ObjectivePointer";
-import { CAPTURE_APPROACH_MS } from "./captureTiming";
+import { CAPTURE_DURATION_MS } from "./captureTiming";
+import bustedArt from "./busted-art.avif";
 
 const clearInput = { forward: 0, strafe: 0, sprint: false };
 const KEYS = new Set(["w", "a", "s", "d", "shift", "arrowleft", "arrowright", "arrowup", "arrowdown"]);
@@ -33,12 +34,11 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
   const [best, setBest] = useState(() => readBest(contract));
   const active = hud.phase === "playing" && !error;
   const won = hud.phase === "won";
-  const capturing = hud.captureStage !== null && !error;
-  const hallwayCapture = hud.captureStage === "hall";
-  const booked = hud.phase === "caught" && !error;
+  const capturing = hud.capturing && !error;
+  const caught = hud.phase === "caught" && !error;
   const danger = active && hud.seen;
   const alert = active && !hud.distraction ? (danger ? 3 : hud.threat) : 0;
-  const checkpoint = contract === "story" && hud.key && (booked || hud.phase === "timeout");
+  const checkpoint = contract === "story" && hud.key && (caught || hud.phase === "timeout");
   const tool = KIT[hud.kit];
   useEffect(() => {
     const element = canvas.current!;
@@ -166,7 +166,7 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
   const threatAdvice = alert === 2 ? "Get behind cover" : sprinting || hud.running ? "Stop sprinting" : "Walk quietly";
 
   return (
-    <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-booked={booked || undefined} onKeyDown={keyDown} onKeyUp={keyUp}>
+    <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-caught={caught || undefined} onKeyDown={keyDown} onKeyUp={keyUp}>
       <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, M opens the map.">
         <canvas className="ld-canvas" ref={canvas}
           onPointerDown={event => {
@@ -283,44 +283,42 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
           </div>
         </footer>
       </div>
-      {capturing && <section className="ld-booking" data-stage={hud.captureStage} style={{ "--ld-capture-approach": `${CAPTURE_APPROACH_MS}ms` } as CSSProperties}
-        aria-label={hallwayCapture ? "Batman caught Joker" : undefined} aria-labelledby={hallwayCapture ? undefined : "ld-busted"}>
-        {!hallwayCapture && <>
-          <header><span>ARKHAM SECURITY</span><span>BOOKING / 09</span></header>
-          <div className="ld-capture-title">
-            <p>The Joker</p>
-            <h1 id="ld-busted">Busted.</h1>
-            <p role="status">Batman caught Joker.</p>
-          </div>
-        </>}
+      {capturing && <section className="ld-capture" style={{ "--ld-capture-duration": `${CAPTURE_DURATION_MS}ms` } as CSSProperties} aria-label="Batman caught Joker">
         <button className="ld-capture-skip" type="button" ref={skipCapture} onClick={() => game.current?.skipCapture()}>Skip to results <span aria-hidden="true">↗</span></button>
       </section>}
-      {!active && !capturing && <div className="ld-curtain" data-booked={booked || undefined}>
+      {!active && !capturing && <div className="ld-curtain" data-caught={caught || undefined}>
         <section className="ld-panel" aria-labelledby="ld-result">
-          <p className="ld-eyebrow">{contract === "story" ? "Arkham / Standard" : "Arkham / Blackout"}</p>
-          <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
-          <p>{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}${hud.assisted ? " from the key checkpoint" : ""}.` : checkpoint ? "Your key is secured. Retry from Records and unlock Cell 09 in Holding." : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Use a decoy to move him or fog to break his line of sight.`}</p>
-          {won && <dl className="ld-score">
-            <div><dt>{hud.assisted ? "Checkpoint score" : "Score"}</dt><dd>{hud.score.total}</dd></div>
-            <div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div>
-            {!hud.assisted && <div><dt>Local best</dt><dd>{best}</dd></div>}
-          </dl>}
-          {hud.phase === "paused" && !error && <ul className="ld-pause-help">
-            <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Tap Sprint to toggle running.</li>
-            <li className="ld-key-copy">WASD moves. Drag the scene or use the arrow keys to look.</li>
-            <li>Use the key at the front of Cell 09. The intercom outside Records can buy you time by sending Batman west.</li>
-            <li className="ld-touch-copy">Tap the gadget name to switch between the flag gun and pocket fog.</li>
-            <li className="ld-key-copy">Q uses your gadget. R switches between the flag gun and pocket fog.</li>
-            <li>Use Map for directions. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>
-          </ul>}
-          <button type="button" className="ld-primary" ref={primaryAction} onClick={error ? onBriefing : hud.phase === "paused" ? () => game.current?.resume() : () => restart()}>
-            {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? "Play again" : checkpoint ? "Retry from Records" : "Retry rescue"}
-          </button>
-          <div className="ld-panel-options">
-            {!error && <button type="button" onClick={onBriefing}>Briefing</button>}
-            {checkpoint && <button type="button" onClick={() => restart(true)}>Restart from the beginning</button>}
-            {!error && <button type="button" aria-pressed={audio} onClick={toggleSound}>{audio ? "Sound on" : "Sound off"}</button>}
-            <a href="/#hall">Exit to ENVI</a>
+          {caught && <div className="ld-result-art"><img src={bustedArt} width="960" height="540" alt="Batman confronts the Joker" /></div>}
+          <div className="ld-result-copy">
+            <p className="ld-eyebrow">{contract === "story" ? "Arkham / Standard" : "Arkham / Blackout"}</p>
+            <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
+            <p className="ld-result-message">{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}${hud.assisted ? " from the key checkpoint" : ""}.` : checkpoint ? "Your key is secured. Retry from Records and unlock Cell 09 in Holding." : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Use a decoy to move him or fog to break his line of sight.`}</p>
+            {won && <dl className="ld-score">
+              <div><dt>{hud.assisted ? "Checkpoint score" : "Score"}</dt><dd>{hud.score.total}</dd></div>
+              <div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div>
+              {!hud.assisted && <div><dt>Local best</dt><dd>{best}</dd></div>}
+            </dl>}
+            {hud.phase === "paused" && !error && <ul className="ld-pause-help">
+              <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Tap Sprint to toggle running.</li>
+              <li className="ld-key-copy">WASD moves. Drag the scene or use the arrow keys to look.</li>
+              <li>Use the key at the front of Cell 09. The intercom outside Records can buy you time by sending Batman west.</li>
+              <li className="ld-touch-copy">Tap the gadget name to switch between the flag gun and pocket fog.</li>
+              <li className="ld-key-copy">Q uses your gadget. R switches between the flag gun and pocket fog.</li>
+              <li>Use Map for directions. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>
+            </ul>}
+            <button type="button" className="ld-primary" ref={primaryAction} onClick={error ? onBriefing : hud.phase === "paused" ? () => game.current?.resume() : () => restart()}>
+              {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? "Play again" : checkpoint ? "Retry from Records" : "Retry rescue"}
+              {caught && <ArrowRight aria-hidden="true" size={22} />}
+            </button>
+            <div className="ld-panel-options">
+              {!error && <button type="button" onClick={onBriefing}>{caught && <ClipboardList aria-hidden="true" size={16} />}<span>Briefing</span></button>}
+              {checkpoint && <button type="button" onClick={() => restart(true)}>{caught && <RotateCcw aria-hidden="true" size={16} />}<span>Restart from the beginning</span></button>}
+              {!error && <button type="button" aria-pressed={audio} onClick={toggleSound}>
+                {caught && (audio ? <Volume2 aria-hidden="true" size={16} /> : <VolumeX aria-hidden="true" size={16} />)}
+                <span>{audio ? "Sound on" : "Sound off"}</span>
+              </button>}
+              <a href="/#hall">{caught && <LogOut aria-hidden="true" size={16} />}<span>Exit to ENVI</span></a>
+            </div>
           </div>
         </section>
       </div>}
