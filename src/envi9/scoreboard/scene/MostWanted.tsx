@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef, type MouseEvent, type ReactNode, type Ref } from "react";
+import { forwardRef, useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type Ref } from "react";
 import { findMyCard, loadMyCards } from "../card/myCards";
 import { CARDS_ENABLED } from "../features";
 import { useEscapeToClose } from "../useEscapeToClose";
@@ -8,6 +8,7 @@ import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-700.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import { useLeaderboard } from "../useLeaderboard";
+import { pickMugshots } from "./mugshots";
 import "./most-wanted.css";
 
 /** Each place is dealt as a playing card: its rank and suit on a tab, a rogue's portrait, the player's name on a banner. */
@@ -64,6 +65,8 @@ export const MostWanted = forwardRef<HTMLDivElement, BoardProps>(function MostWa
   const ownTitle = useId();
   const headingId = titleId ?? ownTitle;
   const { entries, error, loading, refresh } = useLeaderboard({ refreshKey });
+  // Three different rogues, reshuffled every time the board opens; refreshes and the 30 s poll keep the same ones.
+  const [portraits] = useState(() => pickMugshots(PLACES.length));
   const firstLoad = loading && !entries;
   const failed = !!error && !entries && !loading;
   const stale = !!error && !!entries;
@@ -115,6 +118,7 @@ export const MostWanted = forwardRef<HTMLDivElement, BoardProps>(function MostWa
                 data-empty={entry ? undefined : ""}
                 data-fresh={fresh || undefined}
                 data-mine={mine ? "" : undefined}
+                style={{ "--art": `url("${portraits[i]}")` } as CSSProperties}
               >
                 <span className="mw-art" aria-hidden="true" />
                 <span className="mw-index" data-red={place.red || undefined} aria-hidden="true">
@@ -123,11 +127,11 @@ export const MostWanted = forwardRef<HTMLDivElement, BoardProps>(function MostWa
                 </span>
                 {entry ? (
                   <>
-                    <p className="mw-name" data-size={size(entry.playerName, 14, 24)}>
+                    <p className="mw-name" data-size={size(entry.playerName, 14, 24)} title={entry.playerName}>
                       <span className="mw-sr">Rank {rank}: </span>
                       <span className="mw-banner">{entry.playerName}</span>
                     </p>
-                    <p className="mw-college" data-size={size(entry.college, 36, 70)}>
+                    <p className="mw-college" data-size={size(entry.college, 36, 70)} title={entry.college}>
                       {entry.college}
                     </p>
                     <p className="mw-score">

@@ -257,3 +257,23 @@ test("Most Wanted board shows failure with retry, then face-down cards", async (
   await expect(board.getByText("Unclaimed")).toHaveCount(2);
   expect(api.boardCalls).toBe(2);
 });
+
+test("Leaderboard portraits come from the mugshots and reshuffle each time the board opens", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/mad-shot?jgq=low");
+  const portraits = () =>
+    page.locator(".mw-card").evaluateAll((cards) => cards.map((card) => (card as HTMLElement).style.getPropertyValue("--art")));
+  const sets: string[] = [];
+  for (let open = 0; open < 4; open++) {
+    await page.getByRole("button", { name: "Leaderboard" }).click();
+    await expect(page.locator(".mw-card")).toHaveCount(3);
+    const art = await portraits();
+    expect(new Set(art).size).toBe(3);
+    for (const url of art) expect(url).toMatch(/^url\("\/mugshots\/web\/[\w-]+\.webp"\)$/);
+    const image = await page.request.get(art[0].slice(5, -2));
+    expect(image.headers()["content-type"]).toContain("image/webp");
+    sets.push(art.join("|"));
+    await page.getByRole("button", { name: "Back" }).click();
+  }
+  expect(new Set(sets).size).toBeGreaterThan(1);
+});

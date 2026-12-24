@@ -129,3 +129,23 @@ test("each server error maps to the right player-facing state", () => {
   assert.equal(describeSubmitError(e("INVALID_DURATION")).lock, false);
   assert.equal(describeSubmitError(new Error("x")).retry, false);
 });
+
+test("leaderboard portraits: three different mugshots per board, every listed file exists", async () => {
+  const { existsSync } = await import("node:fs");
+  const { MUGSHOTS, pickMugshots } = await import("../src/envi9/scoreboard/scene/mugshots.ts");
+  assert.ok(MUGSHOTS.length >= 3);
+  for (const name of MUGSHOTS) assert.ok(existsSync(`public/envi9/mugshots/web/${name}`), name);
+  for (let round = 0; round < 50; round++) {
+    const picked = pickMugshots(3);
+    assert.equal(picked.length, 3);
+    assert.equal(new Set(picked).size, 3);
+    for (const url of picked) assert.match(url, /^\/mugshots\/web\/[\w-]+\.webp$/);
+  }
+  let seed = 7;
+  const seeded = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const first = pickMugshots(3, seeded);
+  seed = 7;
+  assert.deepEqual(pickMugshots(3, seeded), first);
+  const seen = new Set(Array.from({ length: 200 }, () => pickMugshots(3)).flat());
+  assert.equal(seen.size, MUGSHOTS.length); // every portrait gets its turn
+});
