@@ -333,3 +333,21 @@
 .jg-integrity i { flex:1; height:.3rem; background:var(--jg-ink); }
 .jg-integrity i[data-gone=true] { opacity:.2; }
 .jg-wild { padding:.15rem .25rem; font:700 .65rem/1 var(--jg-mono); color:var(--jg-neon); background:var(--jg-deep); text-transform:uppercase; }
+
+/* The title screen's leaderboard: a wider panel as tall as the screen allows (up to 46rem); the board takes whatever
+   the heading and Back button leave, so the card carousel fits without the panel scrolling. */
+.joker-game .jg-panel.sb-board-panel {
+  display:flex; flex-direction:column;
+  width:min(38rem, calc(100% - var(--jg-left) - var(--jg-right) - .6rem));
+  height:min(46rem, calc(100% - var(--jg-top) - var(--jg-bottom) - .6rem));
+}
+.joker-game .sb-board-panel .mw[data-standalone] { flex:1; height:auto; min-height:0; margin-top:.6rem; }
+.joker-game .sb-board-panel > .jg-kicker { flex:none; margin-bottom:0; }
+.joker-game .sb-board-panel > .jg-actions { flex:none; }
+/* Short screens: the panel's own heading steps aside and the Back row tightens, so the cards keep their size. */
+@media (max-height:640px) {
+  .joker-game .jg-panel.sb-board-panel { padding:.75rem; }
+  .joker-game .sb-board-panel > .jg-kicker { display:none; }
+  .joker-game .sb-board-panel .mw[data-standalone] { margin-top:0; }
+  .joker-game .sb-board-panel > .jg-actions { margin-top:.6rem; padding-top:0; border-top:0; }
+}

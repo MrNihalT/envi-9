@@ -239,56 +239,136 @@
 .mw-card[data-empty] .mw-score b { color:#f2ede2a0; }
 .mw-card[data-empty] .mw-score small { color:#f2ede280; }
 
-/* ---------- Wide and tall enough: a podium of standing cards ---------- */
-@container table (min-width: 540px) and (min-height: 290px) {
-  .mw-cards {
-    --col:calc((100cqw - 2.8rem) / 3);
-    padding:.5rem 0 .2rem; grid-template-rows:minmax(0,1fr); grid-template-columns:repeat(3,minmax(0,1fr));
-    align-items:end; justify-items:center; gap:1.4rem;
-  }
-  .mw-card {
-    --h:min(100%, calc(var(--col) * 1.4));
-    height:var(--h); aspect-ratio:5 / 7; width:auto; max-width:100%; padding:.5rem .5rem .45rem;
-    grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto auto;
-    grid-template-areas:"art" "name" "college" "score";
-    column-gap:0; text-align:center; border-radius:12px;
-    background:linear-gradient(180deg, var(--paper-2), var(--paper));
-  }
-  .mw-card[data-place="1"] { order:2; transform:none; }
-  .mw-card[data-place="2"] { order:1; height:calc(var(--h) * .88); transform:rotate(-3deg); transform-origin:bottom right; }
-  .mw-card[data-place="3"] { order:3; height:calc(var(--h) * .8); transform:rotate(3deg); transform-origin:bottom left; }
-  .mw-card[data-place="1"]:not([data-empty]) { box-shadow:0 0 0 3px var(--cap), 6px 6px 0 var(--ink); }
-  .mw-card[data-mine]:not([data-empty]) { box-shadow:0 0 0 3px var(--neon), 6px 6px 0 var(--ink); }
-
-  /* The portrait fills the top of the card and ends on a slanted cut; the name banner rides over the cut. */
-  .mw-art { border-radius:7px 7px 0 0; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%); }
-  .mw-art::before { inset:2px 2px 0; border-radius:5px 5px 0 0; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 20px), 0 calc(100% - 3px)); }
-  .mw-card[data-empty] .mw-art::after { inset:0 0 18px; font-size:clamp(2.4rem,7cqw,4.6rem); }
-  .mw-index { left:.75rem; top:.75rem; bottom:auto; flex-direction:column; align-items:center; gap:.12rem; padding:.3rem .32rem .26rem; font-size:clamp(1.3rem,3cqw,1.9rem); }
-
-  .mw-name { position:relative; z-index:1; margin:-1.15rem .2rem 0; transform:rotate(-2deg); line-height:1.42; font-size:clamp(.98rem,2.1cqw,1.3rem); }
-  .mw-name[data-size="medium"] { font-size:clamp(.9rem,1.85cqw,1.12rem); }
-  .mw-name[data-size="long"] { font-size:clamp(.82rem,1.6cqw,1rem); }
-  .mw-banner { padding:.1rem .5rem; background:var(--ink); color:var(--paper); }
-  .mw-card[data-place="1"] .mw-banner { background:var(--card-red); }
-  .mw-college { margin:.5rem .3rem 0; font-size:clamp(.7rem,1.4cqw,.84rem); }
-  .mw-college[data-size="medium"] { font-size:clamp(.66rem,1.28cqw,.78rem); }
-  .mw-college[data-size="long"] { font-size:clamp(.62rem,1.15cqw,.72rem); }
-  .mw-score {
-    display:flex; justify-content:center; align-self:auto; margin:.5rem 0 0; padding:.38rem 0 .1rem;
-    border:0; border-top:1.5px dashed #100d1747;
-  }
-  .mw-score b { font-size:clamp(1.3rem,3cqw,1.9rem); }
-  .mw-mine {
-    top:.75rem; left:auto; right:.75rem; flex-direction:row; gap:.3rem; width:auto;
-    padding:0 .7rem; font-size:.66rem !important; white-space:nowrap;
-  }
-  .mw-mine span[aria-hidden] { font-size:1rem; }
-
-  .mw-claim { grid-row:auto; margin-top:-1.1rem; }
-  .mw-claim .mw-banner { display:inline-block; padding:.3rem .6rem; border:1.5px dashed #f2ede280; background:#2c1838; font-size:clamp(1rem,2.4cqw,1.4rem); }
-  .mw-card[data-empty] .mw-score { justify-content:center; border-color:#f2ede238; }
+/* ---------- Standing cards: the portrait card, shared by the podium and the carousel ----------
+   The board sets data-layout="portrait" when its table is wide and tall enough (dialog) or always (title-screen carousel).
+   These selectors outrank the row rules above, and undo the few row-only tweaks that could otherwise carry over. */
+.mw-cards[data-layout="portrait"] .mw-card {
+  /* Each standing card is its own size container: the type below scales with the card (cqw = 1% of its width). */
+  container:card / size;
+  padding:.5rem .5rem .45rem;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto auto;
+  grid-template-areas:"art" "name" "college" "score";
+  column-gap:0; text-align:center; border-radius:12px;
+  background:linear-gradient(180deg, var(--paper-2), var(--paper));
 }
+.mw-cards[data-layout="portrait"] .mw-card[data-place="1"]:not([data-empty]) { box-shadow:0 0 0 3px var(--cap), 6px 6px 0 var(--ink); }
+.mw-cards[data-layout="portrait"] .mw-card[data-mine]:not([data-empty]) { box-shadow:0 0 0 3px var(--neon), 6px 6px 0 var(--ink); }
+.mw-cards[data-layout="portrait"] .mw-card[data-empty] { background:var(--suits) 0 0 / 30px 30px, repeating-linear-gradient(135deg, #3d2150 0 7px, #351c46 7px 14px); }
+
+/* The portrait fills the top of the card and ends on a slanted cut; the name banner rides over the cut. */
+.mw-cards[data-layout="portrait"] .mw-art { display:block; border-radius:7px 7px 0 0; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%); }
+.mw-cards[data-layout="portrait"] .mw-art::before { inset:2px 2px 0; border-radius:5px 5px 0 0; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 20px), 0 calc(100% - 3px)); }
+.mw-cards[data-layout="portrait"] .mw-card[data-empty] .mw-art::after { inset:0 0 18px; font-size:clamp(2rem,26cqw,4.6rem); }
+.mw-cards[data-layout="portrait"] .mw-index {
+  position:absolute; left:.75rem; top:.75rem; bottom:auto; flex-direction:column; align-items:center; gap:.12rem;
+  padding:.3rem .32rem .26rem; font-size:clamp(1rem,10cqw,1.9rem);
+}
+
+.mw-cards[data-layout="portrait"] .mw-name, .mw-cards[data-layout="portrait"] .mw-college { display:block; -webkit-line-clamp:unset; overflow:visible; }
+.mw-cards[data-layout="portrait"] .mw-name { position:relative; z-index:1; margin:-1.15rem .2rem 0; transform:rotate(-2deg); line-height:1.42; font-size:clamp(.8rem,7.4cqw,1.35rem); }
+.mw-cards[data-layout="portrait"] .mw-name[data-size="medium"] { font-size:clamp(.76rem,6.4cqw,1.15rem); }
+.mw-cards[data-layout="portrait"] .mw-name[data-size="long"] { font-size:clamp(.72rem,5.7cqw,1.02rem); }
+.mw-cards[data-layout="portrait"] .mw-banner { padding:.1rem .5rem; background:var(--ink); color:var(--paper); }
+.mw-cards[data-layout="portrait"] .mw-card[data-place="1"] .mw-banner { background:var(--card-red); }
+.mw-cards[data-layout="portrait"] .mw-college { margin:.5rem .3rem 0; font-size:clamp(.62rem,5.2cqw,.86rem); line-height:1.25; }
+.mw-cards[data-layout="portrait"] .mw-college[data-size="medium"] { font-size:clamp(.6rem,4.6cqw,.8rem); }
+.mw-cards[data-layout="portrait"] .mw-college[data-size="long"] { font-size:clamp(.58rem,4.1cqw,.74rem); }
+.mw-cards[data-layout="portrait"] .mw-score {
+  display:flex; justify-content:center; align-self:auto; margin:.5rem 0 0; padding:.38rem 0 .1rem;
+  border:0; border-top:1.5px dashed #100d1747;
+}
+.mw-cards[data-layout="portrait"] .mw-score small { display:inline; }
+.mw-cards[data-layout="portrait"] .mw-score b { font-size:clamp(1.05rem,11cqw,1.95rem); }
+.mw-cards[data-layout="portrait"] .mw-mine {
+  position:absolute; top:.75rem; bottom:auto; left:auto; right:.75rem; flex-direction:row; gap:.3rem; width:auto;
+  margin:0; padding:0 .7rem; font-size:.66rem !important; white-space:nowrap;
+}
+.mw-cards[data-layout="portrait"] .mw-mine span[aria-hidden] { font-size:1rem; }
+
+.mw-cards[data-layout="portrait"] .mw-claim { grid-row:auto; margin-top:-1.1rem; }
+.mw-cards[data-layout="portrait"] .mw-claim .mw-banner { display:inline-block; padding:.3rem .6rem; border:1.5px dashed #f2ede280; background:#2c1838; font-size:clamp(.85rem,8.4cqw,1.4rem); }
+.mw-cards[data-layout="portrait"] .mw-card[data-empty] .mw-score { justify-content:center; border-color:#f2ede238; }
+
+/* Small standing cards (landscape phones, tight podiums): name and college keep to two lines (full text in the tooltip
+   and for screen readers), the "Your card" button becomes the compact square, spacing tightens. */
+@container card (max-height: 250px) {
+  .mw-cards[data-layout="portrait"] .mw-card { padding:.35rem .35rem .3rem; }
+  .mw-cards[data-layout="portrait"] .mw-name, .mw-cards[data-layout="portrait"] .mw-college { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .mw-cards[data-layout="portrait"] .mw-name { margin-top:-.9rem; line-height:1.36; }
+  .mw-cards[data-layout="portrait"] .mw-college { margin-top:.3rem; line-height:1.2; }
+  .mw-cards[data-layout="portrait"] .mw-score { margin-top:.3rem; padding-top:.22rem; }
+  .mw-cards[data-layout="portrait"] .mw-index { top:.45rem; left:.45rem; gap:.05rem; padding:.18rem .2rem .14rem; }
+  .mw-cards[data-layout="portrait"] .mw-mine {
+    top:.4rem; right:.4rem; flex-direction:column; gap:.1rem; width:min-content; min-width:44px; padding:.22rem .28rem;
+    font-size:.5rem !important; line-height:1.05; white-space:normal;
+  }
+  .mw-cards[data-layout="portrait"] .mw-mine span[aria-hidden] { font-size:.9rem; }
+}
+@container card (max-height: 175px) {
+  .mw-cards[data-layout="portrait"] .mw-college { -webkit-line-clamp:1; }
+  .mw-cards[data-layout="portrait"] .mw-score small { display:none; }
+}
+
+/* The dialog's podium: 2 · 1 · 3, the winner tallest. */
+.mw-cards[data-arrange="podium"] {
+  --col:calc((100cqw - 2.8rem) / 3);
+  padding:.5rem 0 .2rem; grid-template-rows:minmax(0,1fr); grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:end; justify-items:center; gap:1.4rem;
+}
+.mw-cards[data-arrange="podium"] .mw-card { --h:min(100%, calc(var(--col) * 1.4)); height:var(--h); aspect-ratio:5 / 7; width:auto; max-width:100%; }
+.mw-cards[data-arrange="podium"] .mw-card[data-place="1"] { order:2; transform:none; }
+.mw-cards[data-arrange="podium"] .mw-card[data-place="2"] { order:1; height:calc(var(--h) * .88); transform:rotate(-3deg); transform-origin:bottom right; }
+.mw-cards[data-arrange="podium"] .mw-card[data-place="3"] { order:3; height:calc(var(--h) * .8); transform:rotate(3deg); transform-origin:bottom left; }
+
+/* ---------- The title screen's carousel: one card in front, its neighbours peeking either side, an endless loop ---------- */
+.mw-table[data-carousel] { position:relative; display:flex; flex-direction:column; gap:.5rem; }
+.mw-cards[data-arrange="carousel"] {
+  /* Card size: as tall as the track allows, never wider than ~70% of the board so both neighbours show. */
+  --h:min(calc(100cqh - 3.6rem), calc(100cqw * 1.08));
+  --w:calc(var(--h) * 5 / 7);
+  --step:calc(var(--w) * .74);
+  position:relative; flex:1; min-height:0; display:block; padding:0; touch-action:pan-y; user-select:none;
+}
+.mw-cards[data-arrange="carousel"] .mw-card {
+  --o:0; --s:1; --r:0deg;
+  position:absolute; top:50%; left:50%; height:var(--h); width:var(--w); aspect-ratio:auto;
+  transform:translate(calc(-50% + var(--o) * var(--step)), -50%) rotate(var(--r)) scale(var(--s));
+  transition:transform .55s cubic-bezier(.2,.9,.25,1.08), opacity .3s ease-out;
+}
+.mw-cards[data-arrange="carousel"] .mw-card[data-offset="0"] { z-index:3; }
+.mw-cards[data-arrange="carousel"] .mw-card[data-offset="1"] { --o:1; --s:.8; --r:5deg; z-index:2; cursor:pointer; }
+.mw-cards[data-arrange="carousel"] .mw-card[data-offset="-1"] { --o:-1; --s:.8; --r:-5deg; z-index:1; cursor:pointer; }
+/* Neighbours sit back under a shade (an overlay layer, so only its opacity changes), and are not interactive. */
+.mw-cards[data-arrange="carousel"] .mw-card::after {
+  content:""; position:absolute; inset:-2px; z-index:4; border-radius:12px; background:#160d1f; opacity:0;
+  pointer-events:none; transition:opacity .35s ease-out;
+}
+.mw-cards[data-arrange="carousel"] .mw-card:not([data-offset="0"])::after { opacity:.5; }
+.mw-cards[data-arrange="carousel"] .mw-card:not([data-offset="0"]) * { pointer-events:none; }
+/* The card that loops round fades across behind the others instead of sweeping over the front card. */
+.mw-cards[data-arrange="carousel"] .mw-card[data-wrap] { z-index:0; transition:none; animation:mw-loop .45s ease-out both; }
+@keyframes mw-loop { from { opacity:0; } }
+
+.mw-nav { flex:none; display:flex; align-items:center; justify-content:center; gap:.5rem; }
+.mw .mw-step, .mw .mw-dot {
+  display:grid; place-items:center; width:44px; height:44px; padding:0;
+  border:2px solid var(--ink); background:var(--paper); color:var(--ink); box-shadow:3px 3px 0 var(--ink); transition:transform .1s;
+}
+.mw .mw-step:active, .mw .mw-dot:active { transform:translate(3px,3px); box-shadow:none; }
+.mw .mw-step svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; }
+.mw .mw-step .mw-fill { fill:currentColor; stroke:none; }
+.mw .mw-play { margin-left:.4rem; background:var(--deep-2); color:var(--paper); border-color:var(--ink); }
+.mw .mw-dots { display:flex; gap:.35rem; }
+.mw .mw-dot { width:38px; height:44px; background:#2c1838; color:#f2ede2a0; box-shadow:none; border-color:#f2ede259; font:400 1.1rem/1 Arial,sans-serif; }
+.mw .mw-dot[data-red] { color:#ff6b80a0; }
+.mw .mw-dot[aria-current] { background:var(--paper); color:var(--ink); border-color:var(--ink); box-shadow:3px 3px 0 var(--ink); }
+.mw .mw-dot[aria-current][data-red] { color:var(--card-red); }
+/* A short carousel (landscape phones): no control row; the arrows float over the side cards, and it doesn't auto-advance,
+   so the dots and the pause button step aside. */
+.mw-table[data-short] .mw-cards[data-arrange="carousel"] { --h:calc(100cqh - .4rem); }
+.mw-table[data-short] .mw-nav { position:absolute; inset:0; z-index:6; justify-content:space-between; padding:0 .15rem; pointer-events:none; }
+.mw-table[data-short] .mw-nav button { pointer-events:auto; }
+.mw-table[data-short] .mw-dots, .mw-table[data-short] .mw-play { display:none; }
 
 /* ---------- States ---------- */
 .mw-cards[data-state="loading"] .mw-card { animation:mw-pulse .9s ease-in-out infinite alternate; }
@@ -304,9 +384,7 @@
   transform:rotate(8deg); visibility:hidden; pointer-events:none;
 }
 .mw-pin[data-landed] { visibility:visible; }
-@container table (min-width: 540px) and (min-height: 290px) {
-  .mw-pin { top:27%; bottom:auto; left:auto; right:-9%; width:36%; transform:rotate(10deg); }
-}
+.mw-cards[data-layout="portrait"] .mw-pin { top:27%; bottom:auto; left:auto; right:-9%; width:36%; transform:rotate(10deg); }
 
 /* ---------- Footer ---------- */
 .mw-foot { flex:none; display:flex; align-items:center; gap:.7rem; min-height:44px; font:700 .7rem/1.35 var(--mono); letter-spacing:.02em; color:var(--paper); }
@@ -319,6 +397,11 @@
 }
 .mw-btn:active { transform:translate(3px,3px); box-shadow:none; }
 
+/* The title-screen carousel on a short board: the footer hint gives its room to the cards. */
+@container mw (max-height: 470px) {
+  .mw[data-standalone] .mw-foot[data-quiet] { display:none; }
+}
+
 /* Short boards: decoration steps aside first. */
 @container mw (max-height: 380px) {
   .mw { gap:.4rem; padding-block:.55rem .4rem; }
@@ -330,6 +413,7 @@
 /* ---------- Reduced motion: fades only ---------- */
 @media (prefers-reduced-motion: reduce) {
   .mw-sheet, .mw-sub[data-reveal], .mw-card[data-fresh] { animation:mw-fade .2s both !important; }
+  .mw-cards[data-arrange="carousel"] .mw-card { transition:opacity .2s ease-out; }
   .mw-cards[data-state="loading"] .mw-card { animation:none; opacity:.7; }
 }
 .go[data-reduced] .mw-sheet, .go[data-reduced] .mw-sub[data-reveal], .go[data-reduced] .mw-card[data-fresh] { animation:mw-fade .2s both !important; }

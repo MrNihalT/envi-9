@@ -254,7 +254,7 @@ test("Most Wanted board shows failure with retry, then face-down cards", async (
   await expect(board.getByRole("alert")).toContainText("Board's offline.");
   await board.getByRole("button", { name: "Retry" }).click();
   await expect(board.getByText("Your name here")).toBeVisible();
-  await expect(board.getByText("Unclaimed")).toHaveCount(2);
+  await expect(board.getByText("Unclaimed", { exact: true })).toHaveCount(2);
   expect(api.boardCalls).toBe(2);
 });
 
@@ -276,4 +276,62 @@ test("Leaderboard portraits come from the mugshots and reshuffle each time the b
     await page.getByRole("button", { name: "Back" }).click();
   }
   expect(new Set(sets).size).toBeGreaterThan(1);
+});
+
+test("Title-screen board deals the top three as an endless carousel", async ({ page }) => {
+  await mockApi(page);
+  await page.clock.install();
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Leaderboard" }).click();
+  const cards = page.locator(".sb-board-panel .mw-cards");
+  await expect(cards).toHaveAttribute("data-arrange", "carousel");
+  const front = () => page.locator('.sb-board-panel .mw-card[data-offset="0"]').getAttribute("data-place");
+  await expect.poll(front).toBe("1");
+  // The panel never scrolls: the board grows with the screen.
+  const panel = page.locator(".sb-board-panel");
+  expect(await panel.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+
+  // Neighbours are hidden from assistive technology; only the front card's content is read.
+  await expect(page.locator('.sb-board-panel .mw-card[data-offset="1"]')).toHaveAttribute("aria-hidden", "true");
+
+  // It loops both ways: 1 → 3 going back, 3 → 1 going forward.
+  await page.getByRole("button", { name: "Previous card" }).click();
+  await expect.poll(front).toBe("3");
+  await expect(page.getByRole("button", { name: "Show rank 3" })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Next card" }).click();
+  await expect.poll(front).toBe("1");
+  await page.getByRole("button", { name: "Show rank 2" }).click();
+  await expect.poll(front).toBe("2");
+  // Using the controls stops the automatic turn and announces the front card.
+  await expect(page.getByRole("button", { name: "Play the carousel" })).toBeVisible();
+  await expect(page.locator(".sb-board-panel .mw-nav [aria-live]")).toHaveAttribute("aria-live", "polite");
+  await expect(page.locator(".sb-board-panel .mw-nav [aria-live]")).toHaveText("Rank 2 of 3: Ravi, St. Joseph's College, Devagiri, 900");
+
+  // Arrow keys work while focus is in the board (Safari doesn't focus a clicked button, so focus it as a keyboard user would).
+  await page.getByRole("button", { name: "Show rank 2" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(front).toBe("3");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(front).toBe("1");
+
+  // Clicking a side card brings it to the front.
+  // (On the part that peeks out from behind the front card.)
+  const side = page.locator('.sb-board-panel .mw-card[data-offset="1"]');
+  const sideBox = (await side.boundingBox())!;
+  await side.click({ force: true, position: { x: sideBox.width * 0.88, y: sideBox.height / 2 } });
+  await expect.poll(front).toBe("2");
+
+  // Swipe left moves forward.
+  const box = (await cards.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await cards.dispatchEvent("pointerdown", { pointerId: 7, clientX: box.x + box.width * 0.7, clientY: y, pointerType: "touch", isPrimary: true });
+  await cards.dispatchEvent("pointerup", { pointerId: 7, clientX: box.x + box.width * 0.3, clientY: y, pointerType: "touch", isPrimary: true });
+  await expect.poll(front).toBe("3");
+
+  // Resumed, it turns on its own, and loops past the last card.
+  await page.getByRole("button", { name: "Play the carousel" }).click();
+  await page.mouse.move(1, 1);
+  await page.locator("body").evaluate((el) => (document.activeElement as HTMLElement | null)?.blur?.() ?? el);
+  await page.clock.runFor(4500);
+  await expect.poll(front).toBe("1");
 });
