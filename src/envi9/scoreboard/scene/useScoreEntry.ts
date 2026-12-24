@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { submitScore, type ScoreResult } from "../api";
+import { rememberCard } from "../card/myCards";
+import { CARDS_ENABLED } from "../features";
 import { describeSubmitError } from "../messages";
 import type { GameSessionState } from "../useGameSession";
 import { fieldProblem, isValidScore, LIMITS, validatePlayer, type FieldErrors, type FieldName, type PlayerFields } from "../validation";
@@ -93,6 +95,8 @@ export function useScoreEntry({ score, session }: { score: number; session: Game
         score,
         ...(session.durationSeconds !== null ? { gameDurationSeconds: session.durationSeconds } : {}),
       });
+      // Lets the player reopen this certificate from the leaderboard later on this device.
+      if (CARDS_ENABLED) rememberCard(result);
       setStatus({ kind: "saved", result });
       return { outcome: "saved", result };
     } catch (error) {

@@ -1,13 +1,16 @@
-import { forwardRef, useId, type MouseEvent, type ReactNode, type Ref } from "react";
+import { forwardRef, useEffect, useId, useRef, type MouseEvent, type ReactNode, type Ref } from "react";
+import { findMyCard, loadMyCards } from "../card/myCards";
+import { CARDS_ENABLED } from "../features";
 import { useEscapeToClose } from "../useEscapeToClose";
 import "@fontsource/bangers/latin-400.css";
 import "@fontsource/space-mono/latin-700.css";
 import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-700.css";
+import "@fontsource/barlow-condensed/latin-700.css";
 import { useLeaderboard } from "../useLeaderboard";
 import "./most-wanted.css";
 
-/** Each place is dealt as a playing card: its rank, its suit and a rogue's portrait in the window. */
+/** Each place is dealt as a playing card: its rank and suit on a tab, a rogue's portrait, the player's name on a banner. */
 const PLACES = [
   { suit: "♥", red: true },
   { suit: "♠", red: false },
@@ -34,6 +37,8 @@ type BoardProps = {
   action?: ReactNode;
   /** On the title screen the board is a panel of its own rather than a dialog. */
   standalone?: boolean;
+  /** Opens a certificate this device issued. Without it (or with cards off) the "Your card" buttons stay hidden. */
+  onOpenCard?: (cardId: string, opener: HTMLButtonElement) => void;
 };
 
 /**
@@ -42,7 +47,18 @@ type BoardProps = {
  * The forwarded ref is the card table, which the throw shakes on impact.
  */
 export const MostWanted = forwardRef<HTMLDivElement, BoardProps>(function MostWanted(
-  { refreshKey = 0, pin = null, pinRef, pinCard, reveal, hint = "Throw your calling card to join the board.", titleId, action, standalone = false },
+  {
+    refreshKey = 0,
+    pin = null,
+    pinRef,
+    pinCard,
+    reveal,
+    hint = "Throw your calling card to join the board.",
+    titleId,
+    action,
+    standalone = false,
+    onOpenCard,
+  },
   ref,
 ) {
   const ownTitle = useId();
@@ -58,6 +74,8 @@ export const MostWanted = forwardRef<HTMLDivElement, BoardProps>(function MostWa
     </span>
   );
   const offBoard = !!pin && (pin.rank === null || pin.rank > 3);
+  // Read on every render: tiny, and fresh after a submit on this device.
+  const myCards = CARDS_ENABLED && onOpenCard ? loadMyCards() : [];
 
   return (
     <div className="mw" aria-busy={loading || undefined} data-standalone={standalone || undefined}>
@@ -88,12 +106,7 @@ export const MostWanted = forwardRef<HTMLDivElement, BoardProps>(function MostWa
             const entry = entries?.[i];
             const rank = entry?.rank ?? i + 1;
             const fresh = !!pin?.landed && pin.rank === rank;
-            const corner = (end?: boolean) => (
-              <span className={end ? "mw-corner mw-corner-end" : "mw-corner"} data-red={place.red || undefined} aria-hidden="true">
-                <b>{rank}</b>
-                <i>{place.suit}</i>
-              </span>
-            );
+            const mine = entry && onOpenCard ? findMyCard(entry, myCards) : null;
             return (
               <li
                 key={entry ? `${rank}-${entry.playerName}-${entry.score}` : `empty-${i}`}
@@ -101,35 +114,48 @@ export const MostWanted = forwardRef<HTMLDivElement, BoardProps>(function MostWa
                 data-place={i + 1}
                 data-empty={entry ? undefined : ""}
                 data-fresh={fresh || undefined}
+                data-mine={mine ? "" : undefined}
               >
-                {corner()}
-                <span className="mw-window" aria-hidden="true" />
+                <span className="mw-art" aria-hidden="true" />
+                <span className="mw-index" data-red={place.red || undefined} aria-hidden="true">
+                  <b>{rank}</b>
+                  <i>{place.suit}</i>
+                </span>
                 {entry ? (
                   <>
-                    <p className="mw-name" data-size={size(entry.playerName, 16, 28)}>
+                    <p className="mw-name" data-size={size(entry.playerName, 14, 24)}>
                       <span className="mw-sr">Rank {rank}: </span>
-                      {entry.playerName}
+                      <span className="mw-banner">{entry.playerName}</span>
                     </p>
-                    <p className="mw-college" data-size={size(entry.college, 32, 64)}>
+                    <p className="mw-college" data-size={size(entry.college, 36, 70)}>
                       {entry.college}
                     </p>
                     <p className="mw-score">
                       <small>Bounty</small> <span className="mw-sr">Score </span>
-                      {format(entry.score)}
+                      <b>{format(entry.score)}</b>
                     </p>
+                    {mine && onOpenCard && (
+                      <button
+                        type="button"
+                        className="mw-mine"
+                        aria-label="Your card: view or download your certificate"
+                        onClick={(event) => onOpenCard(mine, event.currentTarget)}
+                      >
+                        <span aria-hidden="true">♠</span> Your card
+                      </button>
+                    )}
                   </>
                 ) : (
                   <>
                     <p className="mw-name mw-claim">
                       <span className="mw-sr">Rank {rank}: </span>
-                      {firstLoad ? "Dealing…" : i === firstEmpty ? "Your name here" : "Unclaimed"}
+                      <span className="mw-banner">{firstLoad ? "Dealing…" : i === firstEmpty ? "Your name here" : "Unclaimed"}</span>
                     </p>
                     <p className="mw-score">
-                      <small>Bounty</small> ???
+                      <small>Bounty</small> <b>???</b>
                     </p>
                   </>
                 )}
-                {corner(true)}
                 {pin && pin.rank === rank && rank <= 3 && pinned}
               </li>
             );
@@ -173,20 +199,26 @@ type ModalProps = BoardProps & {
   closeDisabled?: boolean;
   closeRef?: Ref<HTMLButtonElement>;
   boardRef?: Ref<HTMLDivElement>;
+  /** Another dialog (the certificate) is open on top: this one is out of reach until it closes. */
+  covered?: boolean;
 };
 
 /**
  * The leaderboard as a dialog over the game-over scene. The scene makes everything behind it inert and moves focus
  * to the close button; Escape and a tap on the dimmed backdrop close it. Escape stops here so the game keeps running.
  */
-export function LeaderboardModal({ onClose, closeDisabled = false, closeRef, boardRef, ...board }: ModalProps) {
+export function LeaderboardModal({ onClose, closeDisabled = false, closeRef, boardRef, covered = false, ...board }: ModalProps) {
+  const modalRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (modalRef.current) modalRef.current.inert = covered;
+  }, [covered]);
   // Closing is refused mid-throw (onClose checks), but Escape must still never reach the game.
   useEscapeToClose(onClose);
   const onBackdrop = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) onClose();
   };
   return (
-    <div className="mw-modal" onClick={onBackdrop}>
+    <div className="mw-modal" ref={modalRef} onClick={onBackdrop}>
       <div className="mw-sheet" role="dialog" aria-modal="true" aria-label="Leaderboard" tabIndex={-1}>
         <MostWanted
           ref={boardRef}

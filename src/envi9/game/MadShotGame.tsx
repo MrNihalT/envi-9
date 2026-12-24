@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createJokerGame, type FeedbackEvent, type Hud, type JokerGame as Engine, type Phase, type Results } from "./engine";
 import { GAME_CONFIG, WEAPONS, WAVES } from "./config";
 import "@fontsource/bangers/latin-400.css";
@@ -9,6 +9,10 @@ import "./mad-shot.css";
 import { GameOverScene } from "../scoreboard/scene/GameOverScene";
 import { MostWanted } from "../scoreboard/scene/MostWanted";
 import { useGameSession } from "../scoreboard/useGameSession";
+import { CARDS_ENABLED } from "../scoreboard/features";
+
+// A returning player's certificate, opened from the title-screen leaderboard; loads only when asked for.
+const CardModal = lazy(() => import("../scoreboard/card/CardModal").then((module) => ({ default: module.CardModal })));
 
 type Feedback = FeedbackEvent & { id: number };
 const MUTE_KEY = "envi9-joker-muted";
@@ -46,6 +50,13 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
   const [quip, setQuip] = useState<{ id: number; text: string } | null>(null);
   const [hurt, setHurt] = useState(0);
   const [menu, setMenu] = useState<"main" | "settings" | "restart" | "leaderboard">("main");
+  const [shownCard, setShownCard] = useState<string | null>(null);
+  const cardOpenerRef = useRef<HTMLElement | null>(null);
+  const boardPanelRef = useRef<HTMLElement>(null);
+  // The certificate window covers the leaderboard panel; nothing behind it is reachable until it closes.
+  useEffect(() => {
+    if (boardPanelRef.current) boardPanelRef.current.inert = shownCard !== null;
+  }, [shownCard]);
   // Scoreboard: a fresh session token for every round.
   const { session, begin: beginSession, finish: finishSession } = useGameSession();
   const [contrast, setContrast] = useState(false);
@@ -540,9 +551,20 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
       )}
 
       {menu === "leaderboard" && (
-        <section className="jg-panel sb-board-panel" aria-label="Leaderboard">
+        <section ref={boardPanelRef} className="jg-panel sb-board-panel" aria-label="Leaderboard">
           <p className="jg-kicker">Mad Shot · ENVI 9 Scoreboard</p>
-          <MostWanted standalone hint="Play a run, then throw your calling card to join the board." />
+          <MostWanted
+            standalone
+            hint="Play a run, then throw your calling card to join the board."
+            onOpenCard={
+              CARDS_ENABLED
+                ? (id, opener) => {
+                    cardOpenerRef.current = opener;
+                    setShownCard(id);
+                  }
+                : undefined
+            }
+          />
           <div className="jg-actions">
             <button type="button" className="jg-start" data-autofocus onClick={() => setMenu("main")}>
               <span>Back</span>
@@ -600,6 +622,17 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
           onPlayAgain={start}
           onExit={exit}
         />
+      )}
+      {shownCard && menu === "leaderboard" && (
+        <Suspense fallback={null}>
+          <CardModal
+            cardId={shownCard}
+            onClose={() => {
+              setShownCard(null);
+              setTimeout(() => cardOpenerRef.current?.focus({ preventScroll: true }), 30);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

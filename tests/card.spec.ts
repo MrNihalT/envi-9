@@ -30,7 +30,7 @@ type Reply = { status: number; body: unknown } | "offline";
 const ok = (data: unknown, status = 200): Reply => ({ status, body: { success: true, data } });
 const fail = (status: number, code: string, message: string): Reply => ({ status, body: { success: false, error: { code, message } } });
 
-async function mockApi(page: Page, cards: Reply[] = []) {
+async function mockApi(page: Page, cards: Reply[] = [], leaderboard: unknown[] = []) {
   const state = { cardCalls: 0 };
   const fulfil = (route: Route, reply: Reply) =>
     reply === "offline"
@@ -42,7 +42,7 @@ async function mockApi(page: Page, cards: Reply[] = []) {
       state.cardCalls++;
       return fulfil(route, cards.shift() ?? ok(CARD));
     }
-    if (url.pathname === "/api/leaderboard") return fulfil(route, ok({ limit: 3, leaderboard: [] }));
+    if (url.pathname === "/api/leaderboard") return fulfil(route, ok({ limit: 3, leaderboard }));
     if (url.pathname === "/api/sessions") return fulfil(route, ok({ sessionToken: "v1.test.1", issuedAt: "", expiresAt: "" }, 201));
     if (url.pathname === "/api/scores")
       return fulfil(
@@ -256,4 +256,91 @@ test("Share falls back to copying the link when the Web Share API is missing", a
   await page.getByRole("button", { name: "Share" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
   expect(await page.evaluate(() => window.__copied)).toEqual([`https://envifest.in/card/${CARD_ID}`]);
+});
+
+const BOARD = [
+  { rank: 1, playerName: "Joker Fan", college: "Devagiri College", score: 83000, submittedAt: "", submittedAtIst: "" },
+  { rank: 2, playerName: "Asha", college: "MES College", score: 41250, submittedAt: "", submittedAtIst: "" },
+];
+
+test("Leaderboard: only this device's own place offers its card; Escape closes the card, then the board", async ({ page }) => {
+  await page.addInitScript((id) => {
+    // A card this device was issued earlier, saved the way a successful submit saves it.
+    localStorage.setItem("envi9-mad-shot-cards", JSON.stringify([{ cardId: id, playerName: "joker  fan", college: "Devagiri College ", score: 83000 }]));
+  }, CARD_ID);
+  const api = await mockApi(page, [], BOARD);
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Leaderboard" }).click();
+  const board = page.locator(".mw");
+  await expect(board.locator(".mw-card[data-place='2'] .mw-name")).toContainText("Asha");
+  const mine = board.getByRole("button", { name: "Your card: view or download your certificate" });
+  await expect(mine).toHaveCount(1);
+  await expect(board.locator(".mw-card[data-place='1'][data-mine]")).toHaveCount(1);
+  expect(api.cardCalls).toBe(0); // nothing is fetched until the player asks
+
+  await mine.click();
+  const dialog = page.getByRole("dialog", { name: "Your card" });
+  await expect(dialog.locator(".ec-name")).toHaveText("Asha <b>Kumar</b>");
+  await expect(dialog.getByRole("button", { name: "Close card" })).toBeFocused();
+  expect(api.cardCalls).toBe(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(board).toBeVisible(); // the board stays; the game did not exit
+  await expect(mine).toBeFocused();
+});
+
+test("Leaderboard: a stored card for a different score or player shows no button", async ({ page }) => {
+  await page.addInitScript((id) => {
+    localStorage.setItem("envi9-mad-shot-cards", JSON.stringify([{ cardId: id, playerName: "Joker Fan", college: "Devagiri College", score: 82999 }, { cardId: "notAValid-id", playerName: "Asha", college: "MES College", score: 41250 }]));
+  }, CARD_ID);
+  await mockApi(page, [], BOARD);
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Leaderboard" }).click();
+  await expect(page.locator(".mw-card[data-place='2'] .mw-name")).toContainText("Asha");
+  await expect(page.locator(".mw-mine")).toHaveCount(0);
+});
+
+test("Game over: a submitted card is remembered (never the phone) and reopens from the board", async ({ page }) => {
+  await mockApi(page, [], [{ ...BOARD[0], score: 0 }]);
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Start game" }).click();
+  await page.evaluate(() => {
+    const g = window.__jokerGame;
+    g.setMuted(true);
+    for (let i = 0; i < 3000 && g.debug().phase !== "over"; i++) {
+      const { loaded, reserve } = g.debug();
+      if (!loaded && !reserve) g.toggleWeapon();
+      else if (!loaded) g.reload();
+      g.aimAt(0.02, 0.03);
+      g.fire();
+      g.debugAdvance(250);
+    }
+  });
+  const scene = page.locator(".go");
+  await expect(scene).toHaveAttribute("data-stage", "play");
+  await page.locator(".go-hand-caption").click();
+  const field = (name: string) => scene.getByRole("textbox", { name, exact: true });
+  await field("Name").fill("Joker Fan");
+  await page.locator(".go-primary").click();
+  await field("WhatsApp / mobile").fill("9876543210");
+  await page.locator(".go-primary").click();
+  await field("College").fill("Devagiri College");
+  await page.locator(".go-primary").click();
+  await page.locator(".go-primary").click();
+  await expect(scene).toHaveAttribute("data-finished", /.*/, { timeout: 15_000 });
+
+  const stored = await page.evaluate(() => Object.values(localStorage).join("\n"));
+  expect(stored).toContain(CARD_ID);
+  expect(stored).not.toMatch(/9876543210|98765/);
+
+  const sheet = page.getByRole("dialog", { name: "Leaderboard" });
+  const mine = sheet.getByRole("button", { name: "Your card: view or download your certificate" });
+  await expect(mine).toBeVisible();
+  await mine.click();
+  await expect(page.getByRole("dialog", { name: "Your card" }).locator(".ec-name")).toBeVisible();
+  // Under the card the board is out of reach until the card closes.
+  expect(await page.locator(".mw-modal").evaluate((el) => (el as HTMLElement).inert)).toBe(true);
+  await page.getByRole("button", { name: "Close card" }).click();
+  await expect(sheet).toBeVisible();
+  expect(await page.locator(".mw-modal").evaluate((el) => (el as HTMLElement).inert)).toBe(false);
 });

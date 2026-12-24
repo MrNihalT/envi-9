@@ -90,8 +90,10 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
   const [stage, setStage] = useState<Stage>(reducedMotion ? "play" : "impact");
   const [side, setSide] = useState(0);
   const [boardOpen, setBoardOpen] = useState(false);
-  const [cardOpen, setCardOpen] = useState(false);
-  const cardButtonRef = useRef<HTMLButtonElement>(null);
+  /** The certificate on show: this run's, or one of this device's from the leaderboard. */
+  const [shownCard, setShownCard] = useState<string | null>(null);
+  const cardOpen = shownCard !== null;
+  const cardOpenerRef = useRef<HTMLElement | null>(null);
   const cardCloseRef = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState(0);
   const [boardVersion, setBoardVersion] = useState(0);
@@ -167,10 +169,13 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
   }, [side]);
   useEffect(() => {
     if (mainRef.current) mainRef.current.inert = boardOpen || cardOpen;
-    if (boardOpen) boardCloseRef.current?.focus({ preventScroll: true });
   }, [boardOpen, cardOpen]);
-  const openCard = () => {
-    setCardOpen(true);
+  useEffect(() => {
+    if (boardOpen) boardCloseRef.current?.focus({ preventScroll: true });
+  }, [boardOpen]);
+  const openCard = (id: string, opener: HTMLElement) => {
+    cardOpenerRef.current = opener;
+    setShownCard(id);
     sfx.flick(muted);
     // The dialog's chunk may still be loading; focus its close button once it is there.
     const focusClose = (tries: number) => {
@@ -180,8 +185,8 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
     fx.later(() => focusClose(40), 0);
   };
   const closeCard = () => {
-    setCardOpen(false);
-    fx.later(() => cardButtonRef.current?.focus({ preventScroll: true }), 30);
+    setShownCard(null);
+    fx.later(() => cardOpenerRef.current?.focus({ preventScroll: true }), 30);
   };
 
   const flipTo = (index: number) => {
@@ -595,7 +600,12 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                 Filed for <b>{savedResult.playerName}</b> · {savedResult.college}
               </p>
               {cardId && (
-                <button ref={cardButtonRef} type="button" className="go-btn go-btn-small go-card-btn" data-tone="next" onClick={openCard}>
+                <button
+                  type="button"
+                  className="go-btn go-btn-small go-card-btn"
+                  data-tone="next"
+                  onClick={(event) => openCard(cardId, event.currentTarget)}
+                >
                   <span>
                     View / share card <span aria-hidden="true">♠</span>
                   </span>
@@ -920,12 +930,14 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
           pinRef={pinRef}
           pinCard={stillCard}
           reveal={reveal}
+          onOpenCard={CARDS_ENABLED ? openCard : undefined}
+          covered={cardOpen}
         />
       )}
 
-      {cardOpen && cardId && (
+      {shownCard && (
         <Suspense fallback={null}>
-          <CardModal cardId={cardId} onClose={closeCard} closeRef={cardCloseRef} />
+          <CardModal cardId={shownCard} onClose={closeCard} closeRef={cardCloseRef} />
         </Suspense>
       )}
 

@@ -77,70 +77,123 @@
 .mw-table { flex:1; min-height:0; container:table / size; }
 .mw-cards {
   --row:min(8.5rem, calc((100cqh - 1.3rem) / 3));
-  --corner:clamp(2.1rem, 9cqw, 2.9rem);
-  --win:clamp(2.6rem, min(calc(var(--row) - 1rem), 24cqw), 6rem);
+  --art-w:clamp(4.4rem, 26cqw, 8rem);
   height:100%; margin:0; padding:0 .3rem 0 0; list-style:none;
   display:grid; grid-template-rows:repeat(3,minmax(0,8.5rem)); align-content:center; gap:.65rem;
 }
-/* Narrow rows: rank, portrait, then name, college and bounty stacked. */
+/* ---------- The card shell (unchanged look: paper, ink border, hard shadow, slight tilt) ---------- */
 .mw-card {
   position:relative; min-width:0; min-height:0;
-  display:grid; grid-template-columns:auto auto minmax(0,1fr); grid-template-rows:1fr auto auto auto 1fr;
-  grid-template-areas:"corner window ." "corner window name" "corner window college" "corner window score" "corner window .";
-  align-items:center; column-gap:.65rem; padding:.4rem .7rem .4rem 0;
   border:2px solid var(--ink); border-radius:10px; color:var(--ink);
   background:linear-gradient(100deg, var(--paper-2) 0%, var(--paper) 100%);
   box-shadow:4px 4px 0 var(--ink);
 }
-.mw-card[data-place="1"] { --art:url("/footer/cards/6a5fd710816d.webp"); transform:rotate(-.6deg); }
-.mw-card[data-place="2"] { --art:url("/footer/cards/scarecrow.webp"); transform:rotate(.5deg); }
-.mw-card[data-place="3"] { --art:url("/footer/cards/aef1f6085a35.webp"); transform:rotate(-.3deg); }
+.mw-card[data-place="1"] { --art:url("/footer/cards/6a5fd710816d.webp"); --mark:#ffe066; transform:rotate(-.6deg); }
+.mw-card[data-place="2"] { --art:url("/footer/cards/scarecrow.webp"); --mark:#ffb3bf; transform:rotate(.5deg); }
+.mw-card[data-place="3"] { --art:url("/footer/cards/aef1f6085a35.webp"); --mark:#c9f5a6; transform:rotate(-.3deg); }
 
-.mw-corner {
-  grid-area:corner; align-self:stretch; display:grid; align-content:center; justify-items:center; width:var(--corner);
-  border-right:2px dashed #100d1738; font:400 1.75rem/.9 var(--display); color:var(--ink);
+/* ---------- Inside, as a row: the rogue bleeds down the left edge behind a slanted gutter ---------- */
+.mw-card {
+  display:grid; grid-template-columns:var(--art-w) minmax(0,1fr) auto;
+  grid-template-rows:1fr auto auto auto 1fr;
+  grid-template-areas:"art . ." "art name name" "art college college" "art score score" "art . .";
+  column-gap:.85rem; padding:0 .75rem 0 0;
 }
-.mw-corner i { font:400 .62em/1 Arial,sans-serif; font-style:normal; }
-.mw-corner[data-red] { color:var(--card-red); }
-.mw-corner-end { display:none; }
-.mw-window {
-  grid-area:window; width:var(--win); aspect-ratio:1; border:2px solid var(--ink); border-radius:6px;
-  background:var(--art) 50% 28% / cover no-repeat, var(--deep);
+.mw-art {
+  grid-area:art; position:relative; align-self:stretch; min-height:0;
+  border-radius:8px 0 0 8px; background:var(--ink);
+  clip-path:polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%);
 }
-.mw-name { grid-area:name; margin:0; min-width:0; font:700 clamp(.95rem,3.6cqw,1.25rem)/1.15 var(--body); overflow-wrap:anywhere; }
-.mw-name[data-size="medium"] { font-size:clamp(.88rem,3.1cqw,1.1rem); }
-.mw-name[data-size="long"] { font-size:clamp(.82rem,2.7cqw,1rem); }
-.mw-college { grid-area:college; margin:.1rem 0 0; min-width:0; font:500 clamp(.74rem,2.6cqw,.88rem)/1.25 var(--body); color:#4a4252; overflow-wrap:anywhere; }
-.mw-college[data-size="medium"] { font-size:clamp(.7rem,2.3cqw,.8rem); }
-.mw-college[data-size="long"] { font-size:clamp(.66rem,2.1cqw,.76rem); }
-.mw-score { grid-area:score; margin:.2rem 0 0; display:flex; align-items:baseline; gap:.35rem; font:400 clamp(1.2rem,5.4cqw,2rem)/1 var(--display); letter-spacing:.03em; color:var(--deep); }
-/* Wider rows: the bounty gets a column of its own. */
-@container table (min-width: 420px) {
+.mw-art::before {
+  content:""; position:absolute; inset:0; border-radius:inherit;
+  background:var(--art) 50% 22% / cover no-repeat, var(--deep);
+  clip-path:polygon(0 0, calc(100% - 3px) 0, calc(100% - 18px) 100%, 0 100%);
+}
+/* Rank and suit on a paper tab, like a card's corner index. */
+.mw-index {
+  position:absolute; z-index:1; left:.35rem; bottom:.35rem;
+  display:flex; align-items:baseline; gap:.08rem; padding:.18rem .34rem .1rem;
+  border:2px solid var(--ink); border-radius:6px; background:var(--paper-2); box-shadow:2px 2px 0 var(--ink);
+  font:400 clamp(1.25rem,5cqw,1.6rem)/.9 var(--display); color:var(--ink);
+}
+.mw-index i { font:400 .62em/1 Arial,sans-serif; font-style:normal; }
+.mw-index[data-red] { color:var(--card-red); }
+
+/* Name: condensed caps over a marker stroke in the place's colour. */
+.mw-name {
+  grid-area:name; margin:0; min-width:0;
+  font:700 clamp(1.05rem,4.4cqw,1.4rem)/1.08 "Barlow Condensed","Barlow",sans-serif; letter-spacing:.02em; text-transform:uppercase;
+  overflow-wrap:anywhere;
+}
+.mw-banner {
+  background:linear-gradient(transparent 58%, var(--mark) 58%, var(--mark) 92%, transparent 92%);
+  -webkit-box-decoration-break:clone; box-decoration-break:clone; padding:0 .12em;
+}
+.mw-name[data-size="medium"] { font-size:clamp(.98rem,3.8cqw,1.22rem); }
+.mw-name[data-size="long"] { font-size:clamp(.9rem,3.2cqw,1.08rem); }
+.mw-college {
+  grid-area:college; margin:.22rem 0 0; min-width:0;
+  font:500 clamp(.74rem,2.7cqw,.86rem)/1.25 var(--body); color:#5a5163; overflow-wrap:anywhere;
+}
+.mw-college[data-size="medium"] { font-size:clamp(.7rem,2.4cqw,.8rem); }
+.mw-college[data-size="long"] { font-size:clamp(.66rem,2.1cqw,.74rem); line-height:1.2; }
+/* The bounty: printed under a perforation, the leader's in red. */
+.mw-score {
+  grid-area:score; align-self:end; margin:.4rem 0 0; padding-top:.32rem; border-top:1.5px dashed #100d1747;
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:.1rem .45rem;
+}
+.mw-score small { font:700 .52rem/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; color:#6b5f7a; }
+.mw-score b { font:400 clamp(1.35rem,5.6cqw,2rem)/1 var(--display); letter-spacing:.03em; color:var(--ink); }
+.mw-card[data-place="1"] .mw-score b { color:var(--card-red); }
+
+/* "Your card": a place this device filed. */
+/* Rows: a compact square on the portrait, the spade over a two-line label, so the text keeps its column. */
+.mw-mine {
+  position:absolute; z-index:2; top:.35rem; right:auto; left:calc(var(--art-w) - 44px - 1.05rem); margin:0;
+  display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:.12rem;
+  min-width:44px; min-height:44px; width:min-content; padding:.25rem .3rem;
+  border:2px solid var(--ink); border-radius:0; background:var(--neon); color:var(--ink); box-shadow:3px 3px 0 var(--ink);
+  font:700 .5rem/1.05 var(--mono) !important; letter-spacing:.06em; text-transform:uppercase; text-align:center; transition:transform .1s;
+}
+.mw-mine:active { transform:translate(3px,3px); box-shadow:none; }
+.mw-mine span[aria-hidden] { font:400 .95rem/1 Arial,sans-serif; }
+.mw-card[data-mine] { box-shadow:0 0 0 3px var(--neon), 4px 4px 0 var(--ink); }
+
+/* The narrowest tables: long colleges set a touch tighter. */
+@container table (max-width: 330px) {
+  .mw-college[data-size="long"] { font-size:.64rem; line-height:1.18; }
+}
+
+/* Wider rows: the bounty takes a column of its own. */
+@container table (min-width: 380px) {
   .mw-card {
-    grid-template-columns:auto auto minmax(0,1fr) auto; grid-template-rows:1fr auto auto 1fr;
-    grid-template-areas:"corner window . score" "corner window name score" "corner window college score" "corner window . score";
-    column-gap:.8rem; padding-right:.9rem;
+    grid-template-rows:1fr auto auto 1fr;
+    grid-template-areas:"art . score" "art name score" "art college score" "art . score";
+    column-gap:1rem; padding-right:1rem;
   }
-  .mw-score { margin:0; display:grid; justify-items:end; gap:0; }
+  .mw-score { align-self:center; margin:0; padding:0 0 0 1rem; border:0; border-left:1.5px dashed #100d1747; display:grid; justify-items:end; gap:.2rem; }
 }
-.mw-score small { font:700 .5rem/1.4 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:#6b5f7a; }
 
-/* Face down: an unclaimed place. */
+/* ---------- Face down: an unclaimed place ---------- */
 .mw-card[data-empty] {
   color:var(--paper);
   background:var(--suits) 0 0 / 30px 30px, repeating-linear-gradient(135deg, #3d2150 0 7px, #351c46 7px 14px);
   box-shadow:inset 0 0 0 4px var(--deep-2), inset 0 0 0 6px #f2ede25c, 4px 4px 0 var(--ink);
 }
-.mw-card[data-empty] .mw-corner { color:#f2ede2c0; border-right-color:#f2ede230; }
-.mw-card[data-empty] .mw-corner[data-red] { color:var(--pink); }
-.mw-card[data-empty] .mw-window {
-  display:grid; place-items:center; border:2px dashed #f2ede270; background:#2c1838a0;
+.mw-card[data-empty] .mw-art { background:#f2ede24d; }
+.mw-card[data-empty] .mw-art::before { background:#2c1838; }
+.mw-card[data-empty] .mw-art::after {
+  content:"?"; position:absolute; inset:0 15px 0 0; display:grid; place-items:center;
+  font:400 calc(var(--art-w) * .5)/1 var(--display); color:#f2ede266;
 }
-.mw-card[data-empty] .mw-window::after { content:"?"; font:400 calc(var(--win) * .55)/1 var(--display); color:#f2ede280; }
-.mw-claim { grid-row:2 / 4; font:400 clamp(1.05rem,4cqw,1.45rem)/1 var(--display); letter-spacing:.06em; text-transform:uppercase; color:var(--paper); }
-.mw-card[data-empty] .mw-score { color:#f2ede2a0; }
+.mw-card[data-empty] .mw-index { background:#2c1838; border-color:#f2ede280; box-shadow:none; color:#f2ede2c0; }
+.mw-card[data-empty] .mw-index[data-red] { color:var(--pink); }
+.mw-claim { grid-row:2 / 4; align-self:center; }
+.mw-claim .mw-banner { background:none; padding:0; font:400 clamp(1.1rem,4.4cqw,1.5rem)/1 var(--display); letter-spacing:.06em; color:var(--paper); }
+.mw-card[data-empty][data-place="1"] .mw-claim .mw-banner { color:var(--cap); }
+.mw-card[data-empty] .mw-score { border-color:#f2ede238; }
+.mw-card[data-empty] .mw-score b { color:#f2ede2a0; }
 .mw-card[data-empty] .mw-score small { color:#f2ede280; }
-.mw-card[data-empty][data-place="1"] .mw-claim { color:var(--cap); }
 
 /* ---------- Wide and tall enough: a podium of standing cards ---------- */
 @container table (min-width: 540px) and (min-height: 290px) {
@@ -151,33 +204,46 @@
   }
   .mw-card {
     --h:min(100%, calc(var(--col) * 1.4));
-    height:var(--h); aspect-ratio:5 / 7; width:auto; max-width:100%; padding:0;
+    height:var(--h); aspect-ratio:5 / 7; width:auto; max-width:100%; padding:.5rem .5rem .45rem;
     grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto auto;
-    grid-template-areas:"window" "name" "college" "score";
-    align-items:stretch; justify-items:stretch; text-align:center; border-radius:12px;
+    grid-template-areas:"art" "name" "college" "score";
+    column-gap:0; text-align:center; border-radius:12px;
     background:linear-gradient(180deg, var(--paper-2), var(--paper));
   }
   .mw-card[data-place="1"] { order:2; transform:none; }
   .mw-card[data-place="2"] { order:1; height:calc(var(--h) * .88); transform:rotate(-3deg); transform-origin:bottom right; }
   .mw-card[data-place="3"] { order:3; height:calc(var(--h) * .8); transform:rotate(3deg); transform-origin:bottom left; }
   .mw-card[data-place="1"]:not([data-empty]) { box-shadow:0 0 0 3px var(--cap), 6px 6px 0 var(--ink); }
-  .mw-corner, .mw-corner-end { position:absolute; z-index:2; width:auto; display:grid; border:0; font-size:clamp(1.3rem,3.4cqw,2rem); }
-  .mw-corner { top:.45rem; left:.55rem; }
-  .mw-window { width:auto; aspect-ratio:auto; min-height:0; margin:2.4rem .9rem .55rem 2.6rem; }
-  .mw-card[data-empty] .mw-window::after { font-size:clamp(2.5rem,8cqw,5rem); }
-  .mw-name { padding:0 .7rem; font-size:clamp(.95rem,2.1cqw,1.25rem); }
-  .mw-name[data-size="medium"] { font-size:clamp(.86rem,1.8cqw,1.08rem); }
-  .mw-name[data-size="long"] { font-size:clamp(.8rem,1.6cqw,.98rem); }
-  .mw-claim { grid-row:auto; padding:0 .6rem .2rem; font-size:clamp(1.05rem,2.6cqw,1.5rem); }
-  .mw-college { padding:0 .7rem; font-size:clamp(.72rem,1.5cqw,.86rem); }
-  .mw-college[data-size="medium"] { font-size:clamp(.68rem,1.35cqw,.8rem); }
-  .mw-college[data-size="long"] { font-size:clamp(.64rem,1.2cqw,.74rem); }
+  .mw-card[data-mine]:not([data-empty]) { box-shadow:0 0 0 3px var(--neon), 6px 6px 0 var(--ink); }
+
+  /* The portrait fills the top of the card and ends on a slanted cut; the name banner rides over the cut. */
+  .mw-art { border-radius:7px 7px 0 0; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%); }
+  .mw-art::before { inset:2px 2px 0; border-radius:5px 5px 0 0; clip-path:polygon(0 0, 100% 0, 100% calc(100% - 20px), 0 calc(100% - 3px)); }
+  .mw-card[data-empty] .mw-art::after { inset:0 0 18px; font-size:clamp(2.4rem,7cqw,4.6rem); }
+  .mw-index { left:.75rem; top:.75rem; bottom:auto; flex-direction:column; align-items:center; gap:.12rem; padding:.3rem .32rem .26rem; font-size:clamp(1.3rem,3cqw,1.9rem); }
+
+  .mw-name { position:relative; z-index:1; margin:-1.15rem .2rem 0; transform:rotate(-2deg); line-height:1.42; font-size:clamp(.98rem,2.1cqw,1.3rem); }
+  .mw-name[data-size="medium"] { font-size:clamp(.9rem,1.85cqw,1.12rem); }
+  .mw-name[data-size="long"] { font-size:clamp(.82rem,1.6cqw,1rem); }
+  .mw-banner { padding:.1rem .5rem; background:var(--ink); color:var(--paper); }
+  .mw-card[data-place="1"] .mw-banner { background:var(--card-red); }
+  .mw-college { margin:.5rem .3rem 0; font-size:clamp(.7rem,1.4cqw,.84rem); }
+  .mw-college[data-size="medium"] { font-size:clamp(.66rem,1.28cqw,.78rem); }
+  .mw-college[data-size="long"] { font-size:clamp(.62rem,1.15cqw,.72rem); }
   .mw-score {
-    display:flex; justify-content:center; align-items:baseline; gap:.4rem; margin-top:.45rem; padding:.4rem .5rem .38rem;
-    border-top:2px solid var(--ink); border-radius:0 0 9px 9px; background:var(--deep); color:var(--cap); font-size:clamp(1.2rem,3cqw,1.85rem);
+    display:flex; justify-content:center; align-self:auto; margin:.5rem 0 0; padding:.38rem 0 .1rem;
+    border:0; border-top:1.5px dashed #100d1747;
   }
-  .mw-score small { color:#f2ede2a8; }
-  .mw-card[data-empty] .mw-score { background:#2c1838cc; border-top-color:#f2ede240; }
+  .mw-score b { font-size:clamp(1.3rem,3cqw,1.9rem); }
+  .mw-mine {
+    top:.75rem; left:auto; right:.75rem; flex-direction:row; gap:.3rem; width:auto;
+    padding:0 .7rem; font-size:.66rem !important; white-space:nowrap;
+  }
+  .mw-mine span[aria-hidden] { font-size:1rem; }
+
+  .mw-claim { grid-row:auto; margin-top:-1.1rem; }
+  .mw-claim .mw-banner { display:inline-block; padding:.3rem .6rem; border:1.5px dashed #f2ede280; background:#2c1838; font-size:clamp(1rem,2.4cqw,1.4rem); }
+  .mw-card[data-empty] .mw-score { justify-content:center; border-color:#f2ede238; }
 }
 
 /* ---------- States ---------- */
@@ -188,20 +254,21 @@
 @keyframes mw-deal { from { opacity:0; translate:0 -40%; rotate:-10deg; } }
 
 /* The thrown calling card, stuck over the winner's window. */
+/* Rows: it sticks low on the portrait, clear of the "Your card" button above it. */
 .mw-pin {
-  position:absolute; z-index:3; top:50%; left:calc(var(--corner) + var(--win) * .2); width:calc(var(--win) * .62);
-  transform:translateY(-50%) rotate(-10deg); visibility:hidden; pointer-events:none;
+  position:absolute; z-index:3; bottom:.3rem; left:calc(var(--art-w) * .47); width:calc(var(--art-w) * .45);
+  transform:rotate(8deg); visibility:hidden; pointer-events:none;
 }
 .mw-pin[data-landed] { visibility:visible; }
 @container table (min-width: 540px) and (min-height: 290px) {
-  .mw-pin { top:14%; left:auto; right:-9%; width:36%; transform:rotate(10deg); }
+  .mw-pin { top:27%; bottom:auto; left:auto; right:-9%; width:36%; transform:rotate(10deg); }
 }
 
 /* ---------- Footer ---------- */
 .mw-foot { flex:none; display:flex; align-items:center; gap:.7rem; min-height:44px; font:700 .7rem/1.35 var(--mono); letter-spacing:.02em; color:var(--paper); }
 .mw-foot p { margin:0; }
 .mw-foot b { color:var(--pink); }
-.mw-foot .mw-pin { position:relative; top:auto; left:auto; right:auto; flex:none; width:2.3rem; transform:rotate(-8deg); }
+.mw-foot .mw-pin { position:relative; top:auto; bottom:auto; left:auto; right:auto; flex:none; width:2.3rem; transform:rotate(-8deg); }
 .mw-btn {
   flex:none; min-height:44px; padding:0 1rem; border:2px solid var(--ink); background:var(--paper); color:var(--ink);
   box-shadow:3px 3px 0 var(--ink); font:700 .72rem/1 var(--mono) !important; letter-spacing:.08em; text-transform:uppercase; transition:transform .1s;

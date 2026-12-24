@@ -118,3 +118,36 @@ test("getCard reads the card and maps CARD_NOT_FOUND apart from other failures",
     (error) => assert.equal(describeCardError(error).kind, "error"),
   );
 });
+
+test("my cards: remembered per device, matched to leaderboard places, never more than 12", async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+  };
+  const { rememberCard, loadMyCards, findMyCard } = await import("../src/envi9/scoreboard/card/myCards.ts");
+  const result = (cardId, score) => ({ playerName: "Joker  Fan", college: "Devagiri College", score, submittedAt: "", isPersonalBest: true, inTopThree: true, leaderboardRank: 1, cardId });
+
+  rememberCard(result("q7Xk2LmP9vRt4WcZ", 83000));
+  rememberCard(result("q7Xk2LmP9vRt4WcZ", 83000)); // the same card twice is stored once
+  rememberCard(result("bad-id", 10)); // not a card ID: ignored
+  rememberCard({ ...result(undefined, 5) }); // no card issued: ignored
+  assert.deepEqual(loadMyCards(), [{ cardId: "q7Xk2LmP9vRt4WcZ", playerName: "Joker  Fan", college: "Devagiri College", score: 83000 }]);
+  assert.ok(!store.get("envi9-mad-shot-cards").includes("phone"));
+
+  const cards = loadMyCards();
+  assert.equal(findMyCard({ playerName: "joker fan", college: " Devagiri College", score: 83000 }, cards), "q7Xk2LmP9vRt4WcZ");
+  assert.equal(findMyCard({ playerName: "Joker Fan", college: "Devagiri College", score: 82999 }, cards), null);
+  assert.equal(findMyCard({ playerName: "Someone Else", college: "Devagiri College", score: 83000 }, cards), null);
+
+  for (let i = 0; i < 20; i++) rememberCard(result(`card${String(i).padStart(6, "0")}`, i));
+  const kept = loadMyCards();
+  assert.equal(kept.length, 12);
+  assert.equal(kept[0].cardId, "card000019"); // newest first
+
+  store.set("envi9-mad-shot-cards", "{not json");
+  assert.deepEqual(loadMyCards(), []);
+  store.set("envi9-mad-shot-cards", JSON.stringify([{ cardId: "<script>", playerName: "x", college: "y", score: 1 }, { cardId: "abcdefgh12" }]));
+  assert.deepEqual(loadMyCards(), []);
+  delete globalThis.localStorage;
+});
