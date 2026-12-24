@@ -1,11 +1,10 @@
 import * as T from "three";
 import type { Vec, Workshop } from "./meshWorkshop";
-import { makeBookingFace } from "./bookingFace";
 import { createPaintKit, type PaintKit } from "../painterly/kit";
 import { sculptBody, sculptHand, sculptHead, type Ring } from "../painterly/sculpt";
 
 type Role = "batman" | "joker" | "harley";
-type FigurePose = "idle" | "walk" | "search" | "pursue" | "follow" | "surrender" | "capture";
+type FigurePose = "idle" | "walk" | "search" | "pursue" | "follow" | "capture";
 type Pose = {
   mode: FigurePose;
   time: number;
@@ -247,7 +246,7 @@ function handFor(shop: Workshop, side: number, broad: boolean) {
   return hand;
 }
 
-export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, bookingArt?: T.Texture) {
+export function createFigure(shop: Workshop, parent: T.Object3D, role: Role) {
   const root = shop.joint(parent);
   const hips = shop.joint(root);
   const body = shop.joint(hips);
@@ -305,9 +304,7 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, boo
     }
   }
   chest.build();
-  const originalFace = shop.joint(head);
-  makeFace(shop, originalFace, role, paint);
-  const bookingFace = bookingArt && role === "joker" ? makeBookingFace(shop, head, bookingArt) : null;
+  makeFace(shop, shop.joint(head), role, paint);
 
   const limbs = [-1, 1].map(side => {
     const upper = shop.joint(body, [side * shoulder, 1.469, -.006]);
@@ -360,28 +357,22 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, boo
 
   // Feet use distance from the simulation, so slower strides and the boot sounds stay in step.
   function pose({ mode, time, stride = 0, intensity = 1, reduced }: Pose) {
-    if (bookingFace) {
-      bookingFace.visible = !!bookingArt?.image;
-      originalFace.visible = !bookingFace.visible;
-    }
     const walking = mode === "walk" || mode === "pursue" || mode === "follow";
     const search = mode === "search";
-    const caught = mode === "surrender";
     const motion = reduced ? 0 : walking ? 1 : 0;
     const breath = reduced ? 0 : Math.sin(time * 2.2);
     const march = mode === "pursue" ? 1.26 : 1;
-    const surrender = caught ? intensity : 0;
     const capture = mode === "capture" ? intensity : 0;
     // Standing still is never rigid: weight shifts slowly between the legs, the head drifts, shoulders breathe.
     const idle = !reduced && mode === "idle";
     const shift = idle ? Math.sin(time * .55) : 0;
     const drift = idle ? Math.sin(time * .41) : 0;
     hips.position.set(shift * .014, motion * Math.abs(Math.sin(stride)) * .027 - Math.abs(shift) * .006, 0);
-    body.rotation.set(motion * .084 * march + capture * .11 + breath * .006, motion * Math.sin(stride) * .050 - capture * .14 + drift * .03, breath * .010 + surrender * -.06 - shift * .018);
+    body.rotation.set(motion * .084 * march + capture * .11 + breath * .006, motion * Math.sin(stride) * .050 - capture * .14 + drift * .03, breath * .010 - shift * .018);
     head.rotation.set(
-      search ? -.11 + breath * .085 : surrender * -.23 + (idle ? Math.sin(time * .7) * .02 : 0),
+      search ? -.11 + breath * .085 : idle ? Math.sin(time * .7) * .02 : 0,
       search ? (reduced ? .24 : Math.sin(time * 2.62) * .39) : -.05 * motion * Math.sin(stride) + drift * .07,
-      surrender * -.15 + breath * .014 + shift * .02,
+      breath * .014 + shift * .02,
     );
     for (const [i, limb] of limbs.entries()) {
       const side = i === 0 ? -1 : 1;
@@ -390,9 +381,9 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role, boo
       // The unweighted leg softens at the knee while standing.
       limb.knee.rotation.x = Math.max(0, -swing) * .65 * motion + Math.max(0, side * shift) * .09;
       const reach = i === 1 ? capture : capture * .28;
-      limb.upper.rotation.set(-swing * .44 * motion - surrender * .12 + reach * 1.36 + (idle ? breath * .02 : 0), -side * reach * .18, side * (.09 + surrender * .81 + reach * .12 + (idle ? breath * .012 : 0)));
-      limb.elbow.rotation.set(-.065 - .22 * motion - surrender * .54 + reach * .33, 0, side * surrender * 1.42);
-      limb.palm.rotation.set(surrender * .29, side * (surrender * .40 - .05), 0);
+      limb.upper.rotation.set(-swing * .44 * motion + reach * 1.36 + (idle ? breath * .02 : 0), -side * reach * .18, side * (.09 + reach * .12 + (idle ? breath * .012 : 0)));
+      limb.elbow.rotation.set(-.065 - .22 * motion + reach * .33, 0, 0);
+      limb.palm.rotation.set(0, side * -.05, 0);
     }
     if (cape?.morphTargetInfluences) {
       cape.morphTargetInfluences[0] = reduced ? 0 : .09 + motion * (.29 + Math.abs(Math.sin(stride)) * .37) * march;
