@@ -29,6 +29,12 @@
         ],
         "createdAt": "2026-12-20T17:56:08.923Z",
         "reason": "agent decision: Fraunces is the homepage's existing hero serif; the intro frames reuse it so the curtain matches the site"
+      },
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-12-24T14:26:44.374Z",
+        "reason": "Claude triage: Arial is only a glyph fallback so the card-suit symbols render consistently (confetti, suit markers); body type is Barlow"
       }
     ]
   }

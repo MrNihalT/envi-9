@@ -5,7 +5,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["dist/", "playwright-report/", "test-results/"]),
+  // docs/envi9-card-reference holds the supplied reference card, kept byte-for-byte as delivered.
+  globalIgnores(["dist/", "playwright-report/", "test-results/", "docs/envi9-card-reference/"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {

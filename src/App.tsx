@@ -10,6 +10,7 @@ import { PastEvents } from "./envi9/sections/PastEvents";
 import { Coordinators } from "./envi9/sections/Coordinators";
 import { Sponsors } from "./envi9/sections/Sponsors";
 import { SiteHeader } from "./envi9/components/SiteHeader";
+import { CARDS_ENABLED } from "./envi9/scoreboard/features";
 import "./envi9/styles/theme.css";
 import "./envi9/styles/cinematic.css";
 import "./envi9/styles/arkham.css";
@@ -25,10 +26,16 @@ const isComic = /^\/comic(\/|$)/.test(location.pathname);
 // The Mad Shot arcade shooter lives on its own route; its Three.js chunk loads only there.
 const MadShotPage = lazy(() => import("./envi9/game/MadShotPage").then(module => ({ default: module.MadShotPage })));
 const isMadShot = /^\/mad-shot\/?$/.test(location.pathname);
+// Public certificate check (/card/<id>): redraws a Mad Shot score card from the scoreboard. Behind VITE_ENABLE_CARDS.
+const CardVerifyPage = lazy(() => import("./envi9/scoreboard/card/CardVerifyPage").then(module => ({ default: module.CardVerifyPage })));
+const isCardCheck = CARDS_ENABLED && /^\/card\/[^/]+\/?$/.test(location.pathname);
 
 export default function App() {
   if (isMadShot) return <MotionConfig reducedMotion="user">
     <Suspense fallback={<div style={{ minHeight: "100svh", background: "#150c22" }} />}><MadShotPage /></Suspense>
+  </MotionConfig>;
+  if (isCardCheck) return <MotionConfig reducedMotion="user">
+    <Suspense fallback={<div style={{ minHeight: "100svh", background: "#0c0912" }} />}><CardVerifyPage /></Suspense>
   </MotionConfig>;
   if (isComic) return <MotionConfig reducedMotion="user"><SmoothScrollWrapper>
     <Suspense fallback={<div style={{ minHeight: "100svh", background: "#100d13" }} />}><AsylumComic /></Suspense>

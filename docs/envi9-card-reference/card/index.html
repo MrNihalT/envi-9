@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>ENVI 9 certificate card</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="card.css" />
+		<style>
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				background: #1d0b33;
+				color: #f3ecff;
+				font:
+					16px/1.55 "Space Grotesk",
+					system-ui,
+					sans-serif;
+			}
+			main {
+				max-width: 1180px;
+				margin: 0 auto;
+				padding: 48px max(5vw, 16px);
+				display: flex;
+				flex-wrap: wrap;
+				gap: 56px;
+			}
+			.left {
+				display: flex;
+				flex-direction: column;
+				gap: 16px;
+				width: 390px;
+				max-width: 100%;
+			}
+			.right {
+				flex: 1 1 420px;
+				min-width: 0;
+				display: flex;
+				flex-direction: column;
+				gap: 22px;
+			}
+			h1 {
+				margin: 0;
+				font:
+					900 40px/1.05 Cinzel,
+					serif;
+			}
+			p {
+				margin: 0;
+				color: #ddd0f2;
+				max-width: 600px;
+			}
+			.banner {
+				min-height: 64px;
+				padding: 12px 16px;
+				border-radius: 14px;
+				color: #1d0b33;
+				display: flex;
+				flex-direction: column;
+				gap: 2px;
+			}
+			.banner strong {
+				font-size: 16px;
+			}
+			.banner span {
+				font-size: 13.5px;
+			}
+			.ok {
+				background: #b6f24a;
+			}
+			.bad {
+				background: #ff4d6a;
+			}
+			.label {
+				font-size: 14px;
+				font-weight: 700;
+				color: #b6f24a;
+			}
+			.row {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 10px;
+			}
+			button.opt {
+				min-height: 44px;
+				padding: 8px 16px;
+				border-radius: 12px;
+				border: 1.5px solid #6d4f99;
+				background: transparent;
+				color: #f3ecff;
+				font:
+					700 14.5px "Space Grotesk",
+					sans-serif;
+				cursor: pointer;
+			}
+			button.opt[aria-pressed="true"] {
+				background: #f3ecff;
+				color: #1d0b33;
+				border-color: #f3ecff;
+			}
+			button.opt:focus-visible,
+			input:focus-visible {
+				outline: 3px solid #b6f24a;
+				outline-offset: 3px;
+			}
+			input {
+				flex: 1 1 240px;
+				min-width: 0;
+				height: 48px;
+				padding: 0 14px;
+				border-radius: 12px;
+				border: 1.5px solid #6d4f99;
+				background: #2a1347;
+				color: #f3ecff;
+				font:
+					500 16px "Space Grotesk",
+					sans-serif;
+			}
+			.hint {
+				font-size: 14px;
+				color: #c9b8e6;
+			}
+			.note {
+				font-size: 13px;
+				color: #a893c9;
+			}
+			@media (max-width: 440px) {
+				.left {
+					transform: scale(0.86);
+					transform-origin: top left;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="left">
+				<div id="banner" class="banner ok"><strong></strong><span></span></div>
+				<div id="card"></div>
+				<span class="hint" style="text-align: center">Click the card to flip it</span>
+			</div>
+			<div class="right">
+				<h1>Joker certificate card</h1>
+				<p>
+					Reference design for the ENVI 9 score certificate. Every score gets a playing card; its QR
+					link redraws the card from ENVI's records, so an edited screenshot or a made-up card shows
+					up at once.
+				</p>
+				<div>
+					<div class="label">Player</div>
+					<div id="players" class="row"></div>
+				</div>
+				<div>
+					<div class="label">What the verify link finds</div>
+					<div id="modes" class="row"></div>
+				</div>
+				<div>
+					<label class="label" for="cardid">Card ID</label>
+					<div class="row">
+						<input id="cardid" spellcheck="false" autocomplete="off" /><button
+							type="button"
+							class="opt"
+							id="random"
+						>
+							New random ID
+						</button>
+					</div>
+					<div class="hint">Each ID always draws the same rings, colours, speeds and suit.</div>
+				</div>
+				<div class="note">
+					Sample players and IDs. The QR code is illustrative and does not scan.
+				</div>
+			</div>
+		</main>
+		<script src="card.js"></script>
+		<script>
+			{
+				const samples = [
+					{
+						playerName: "Asha Kumar",
+						college: "Sample College of Engineering",
+						score: 12450,
+						issuedRank: 1,
+						cardId: "q7Xk2LmP9vRt4WcZ",
+						submittedAtIst: "24 Dec 2026, 3:45 pm IST",
+					},
+					{
+						playerName: "Arjun Nair",
+						college: "Sample Institute of Technology",
+						score: 11980,
+						issuedRank: 2,
+						cardId: "Hb3nV8sQe1JpK6yD",
+						submittedAtIst: "24 Dec 2026, 1:12 pm IST",
+					},
+					{
+						playerName: "Fathima Rahman",
+						college: "Sample Arts and Science College",
+						score: 10305,
+						issuedRank: 3,
+						cardId: "tR5wZc9LmA2fX7gU",
+						submittedAtIst: "23 Dec 2026, 6:30 pm IST",
+					},
+					{
+						playerName: "Rahul Das",
+						college: "Sample Polytechnic College",
+						score: 6720,
+						issuedRank: null,
+						cardId: "Mk8pD4xYn0bS3eQv",
+						submittedAtIst: "23 Dec 2026, 11:05 am IST",
+					},
+				];
+				const modes = [
+					["verified", "Genuine card"],
+					["mismatch", "Edited screenshot"],
+					["notfound", "Made-up ID"],
+				];
+				const state = { pick: 0, mode: "verified", customId: "" };
+				const $ = (id) => document.getElementById(id);
+				const fmt = (n) => n.toLocaleString("en-IN");
+
+				function draw() {
+					const s = samples[state.pick];
+					const card = Object.assign({}, s, { cardId: state.customId || s.cardId });
+					if (state.mode === "mismatch") {
+						card.score = 99999;
+						card.issuedRank = 1;
+					}
+					if (state.mode === "notfound") {
+						card.cardId = "ZZ9Q4KF1x0nope";
+					}
+					EnviCard.render($("card"), card, {
+						logoUrl: "../../../public/envi9/gameVerification/logo/brandLogo.png",
+						wordmarkUrl: "../../../public/envi9/gameVerification/logo/brandName.png",
+						status: state.mode,
+					});
+
+					const real =
+						fmt(s.score) +
+						" pts" +
+						(s.issuedRank ? ", rank " + s.issuedRank : ", not in the top three");
+					const b = $("banner");
+					const [title, text, ok] = {
+						verified: [
+							"Verified · matches ENVI records",
+							"Current rank: " +
+								(s.issuedRank ? "#" + s.issuedRank : "not in the top three") +
+								". Score " +
+								fmt(s.score) +
+								" confirmed.",
+							true,
+						],
+						mismatch: [
+							"Does not match · edited card",
+							"This card says 99,999. ENVI records for this ID: " + real + ".",
+							false,
+						],
+						notfound: ["No card with this ID", "This certificate was not issued by ENVI 9.", false],
+					}[state.mode];
+					b.className = "banner " + (ok ? "ok" : "bad");
+					b.querySelector("strong").textContent = title;
+					b.querySelector("span").textContent = text;
+
+					$("players").innerHTML = "";
+					samples.forEach((p, i) => {
+						const btn = document.createElement("button");
+						btn.type = "button";
+						btn.className = "opt";
+						btn.setAttribute("aria-pressed", String(i === state.pick));
+						btn.textContent = p.playerName + " · " + fmt(p.score);
+						btn.onclick = () => {
+							state.pick = i;
+							state.customId = "";
+							draw();
+						};
+						$("players").append(btn);
+					});
+					$("modes").innerHTML = "";
+					modes.forEach(([key, label]) => {
+						const btn = document.createElement("button");
+						btn.type = "button";
+						btn.className = "opt";
+						btn.setAttribute("aria-pressed", String(key === state.mode));
+						btn.textContent = label;
+						btn.onclick = () => {
+							state.mode = key;
+							draw();
+						};
+						$("modes").append(btn);
+					});
+					if (document.activeElement !== $("cardid")) $("cardid").value = card.cardId;
+				}
+
+				$("cardid").addEventListener("input", (e) => {
+					state.customId = e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 24);
+					draw();
+				});
+				$("random").addEventListener("click", () => {
+					const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+					const bytes = crypto.getRandomValues(new Uint8Array(16));
+					state.customId = Array.from(bytes, (x) => chars[x % chars.length]).join("");
+					$("cardid").value = state.customId;
+					draw();
+				});
+				draw();
+			}
+		</script>
+	</body>
+</html>

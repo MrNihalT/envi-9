@@ -1,0 +1,299 @@
+/* ENVI 9 Joker certificate card styles. Card size 390 × 546 (poker ratio 2.5 : 3.5). */
+.ec-stage {
+	all: unset;
+	cursor: pointer;
+	display: block;
+	width: 390px;
+	height: 546px;
+	perspective: 1600px;
+	border-radius: 20px;
+}
+.ec-stage:focus-visible {
+	outline: 3px solid #b6f24a;
+	outline-offset: 4px;
+}
+.ec-flip {
+	position: relative;
+	width: 390px;
+	height: 546px;
+	transform-style: preserve-3d;
+	transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.ec-stage.is-flipped .ec-flip {
+	transform: rotateY(180deg);
+}
+.ec-face {
+	position: absolute;
+	inset: 0;
+	backface-visibility: hidden;
+	-webkit-backface-visibility: hidden;
+	border-radius: 20px;
+	box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+	padding: 14px;
+	box-sizing: border-box;
+}
+.ec-front {
+	background: #f6f6f2;
+}
+.ec-back {
+	background: #111114;
+	transform: rotateY(180deg);
+}
+.ec-inner {
+	position: relative;
+	height: 100%;
+	box-sizing: border-box;
+	border: 2px solid #111114;
+	border-radius: 12px;
+	padding: 14px 40px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	color: #111114;
+	font-family: "Space Grotesk", system-ui, sans-serif;
+}
+.ec-dim {
+	opacity: 0.55;
+}
+.ec-corner {
+	position: absolute;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	font:
+		700 14px/1.05 Cinzel,
+		serif;
+}
+.ec-corner .ec-suit {
+	font-size: 20px;
+	margin-top: 4px;
+}
+.ec-tl {
+	top: 9px;
+	left: 10px;
+}
+.ec-br {
+	bottom: 9px;
+	right: 10px;
+	transform: rotate(180deg);
+}
+.ec-head {
+	width: 100%;
+	box-sizing: border-box;
+	background: #0b0b0d;
+	border-radius: 8px;
+	padding: 8px 10px 7px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+}
+.ec-head img {
+	height: 36px;
+	width: auto;
+	display: block;
+}
+.ec-head span {
+	font:
+		700 11.5px Cinzel,
+		serif;
+	color: #f3ecff;
+}
+.ec-art {
+	position: relative;
+	width: 236px;
+	height: 236px;
+	flex: none;
+}
+.ec-rings {
+	position: absolute;
+	inset: 0;
+}
+.ec-ring {
+	position: absolute;
+	inset: 0;
+	will-change: transform;
+	animation-name: ec-spin;
+	animation-timing-function: linear;
+	animation-iteration-count: infinite;
+}
+.ec-ring svg {
+	display: block;
+}
+@keyframes ec-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+.ec-disk {
+	position: absolute;
+	inset: 0;
+}
+.ec-score {
+	font:
+		900 31px Cinzel,
+		serif;
+	fill: #111114;
+}
+.ec-points {
+	font:
+		700 10px "Space Grotesk",
+		sans-serif;
+	letter-spacing: 3px;
+	fill: #111114;
+}
+.ec-logo-small {
+	position: absolute;
+	left: 92px;
+	top: 60px;
+	width: 52px;
+	height: 52px;
+}
+.ec-ribbon {
+	background: #111114;
+	color: #b6f24a;
+	font:
+		700 13px Cinzel,
+		serif;
+	padding: 5px 16px;
+	border-radius: 999px;
+}
+.ec-ribbon--plain {
+	background: none;
+	color: #111114;
+	border: 1.5px solid #111114;
+	padding: 4px 16px;
+}
+.ec-who {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	text-align: center;
+}
+.ec-name {
+	font:
+		700 21px/1.15 Cinzel,
+		serif;
+}
+.ec-college {
+	font-size: 12.5px;
+	line-height: 1.3;
+	color: #45454d;
+}
+.ec-foot {
+	margin-top: auto;
+	width: 100%;
+	display: flex;
+	gap: 12px;
+	align-items: center;
+}
+.ec-foot > div {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.ec-qr {
+	flex: none;
+	background: #fff;
+	fill: #111114;
+}
+.ec-code {
+	font-weight: 700;
+	font-size: 13.5px;
+}
+.ec-date {
+	font-size: 11.5px;
+	color: #45454d;
+}
+.ec-url {
+	font-size: 11px;
+	color: #45454d;
+	overflow-wrap: anywhere;
+}
+.ec-void {
+	position: absolute;
+	top: 210px;
+	left: 20px;
+	right: 20px;
+	transform: rotate(-18deg);
+	border: 5px solid #c8102e;
+	color: #c8102e;
+	border-radius: 10px;
+	font:
+		900 54px Cinzel,
+		serif;
+	text-align: center;
+	padding: 4px 0;
+	background: rgba(246, 246, 242, 0.8);
+}
+.ec-inner-back {
+	position: relative;
+	height: 100%;
+	box-sizing: border-box;
+	border: 2px solid #b6f24a;
+	border-radius: 12px;
+	overflow: hidden;
+}
+.ec-back-disk {
+	position: absolute;
+	inset: 0;
+}
+.ec-back-word {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 26px;
+	display: flex;
+	justify-content: center;
+}
+.ec-back-word > div {
+	background: #111114;
+	border: 1.5px solid #b6f24a;
+	border-radius: 10px;
+	padding: 10px 18px;
+	display: flex;
+}
+.ec-back-word img {
+	height: 52px;
+	width: auto;
+	display: block;
+}
+.ec-back-logo {
+	position: absolute;
+	left: 87px;
+	top: 165px;
+	width: 184px;
+	height: 184px;
+}
+.ec-back-suit {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 40px;
+	text-align: center;
+	font-size: 22px;
+	line-height: 1;
+	color: #f6f6f2;
+}
+.ec-back-code {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 14px;
+	text-align: center;
+	font:
+		700 12px "Space Grotesk",
+		sans-serif;
+	color: #b6f24a;
+}
+@media (prefers-reduced-motion: reduce) {
+	.ec-flip {
+		transition: none;
+	}
+	.ec-ring {
+		animation: none;
+	}
+}

@@ -1,0 +1,259 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import type { JokerGame } from "../src/envi9/game/engine";
+
+declare global {
+  interface Window {
+    __jokerGame: JokerGame;
+    __shared?: unknown[];
+    __copied?: string[];
+  }
+}
+test.describe.configure({ timeout: 120_000 });
+
+/**
+ * Certificate cards. Every scoreboard request is answered inside the browser (page.route): no score, session or card
+ * lookup reaches the production API. The webServer turns VITE_ENABLE_CARDS on for these tests.
+ */
+const CARD_ID = "q7Xk2LmP9vRt4WcZ";
+const CARD = {
+  cardId: CARD_ID,
+  styleSeed: CARD_ID,
+  playerName: "Asha <b>Kumar</b>",
+  college: "ABC College of Engineering, Kozhikode",
+  score: 12450,
+  issuedRank: 1,
+  currentRank: 2,
+  submittedAt: "2026-12-24T10:15:30.123Z",
+  submittedAtIst: "24 Dec 2026, 3:45 pm",
+};
+type Reply = { status: number; body: unknown } | "offline";
+const ok = (data: unknown, status = 200): Reply => ({ status, body: { success: true, data } });
+const fail = (status: number, code: string, message: string): Reply => ({ status, body: { success: false, error: { code, message } } });
+
+async function mockApi(page: Page, cards: Reply[] = []) {
+  const state = { cardCalls: 0 };
+  const fulfil = (route: Route, reply: Reply) =>
+    reply === "offline"
+      ? route.abort("internetdisconnected")
+      : route.fulfill({ status: reply.status, contentType: "application/json", body: JSON.stringify(reply.body) });
+  await page.route("**/api/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith("/api/cards/")) {
+      state.cardCalls++;
+      return fulfil(route, cards.shift() ?? ok(CARD));
+    }
+    if (url.pathname === "/api/leaderboard") return fulfil(route, ok({ limit: 3, leaderboard: [] }));
+    if (url.pathname === "/api/sessions") return fulfil(route, ok({ sessionToken: "v1.test.1", issuedAt: "", expiresAt: "" }, 201));
+    if (url.pathname === "/api/scores")
+      return fulfil(
+        route,
+        ok(
+          {
+            playerName: "Joker Fan",
+            college: "Devagiri College",
+            score: 0,
+            submittedAt: "2026-12-24T10:15:30.123Z",
+            isPersonalBest: true,
+            inTopThree: true,
+            leaderboardRank: 1,
+            cardId: CARD_ID,
+          },
+          201,
+        ),
+      );
+    return route.abort();
+  });
+  return state;
+}
+
+const stage = (page: Page) => page.locator(".ec-stage");
+
+test("Verify page: a genuine card is redrawn from the records, the same way every time", async ({ page }) => {
+  const api = await mockApi(page);
+  await page.goto(`/card/${CARD_ID}`);
+  await expect(page.getByRole("status").filter({ hasText: "Verified · matches ENVI records" })).toBeVisible();
+  await expect(page.getByText("Current rank: #2. Score 12,450 confirmed.")).toBeVisible();
+  await expect(page).toHaveTitle("Asha <b>Kumar</b> · ENVI 9 certificate");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Asha <b>Kumar</b> · ENVI 9 certificate");
+  // Player text stays text: the name shows its angle brackets and makes no element.
+  await expect(page.locator(".ec-name")).toHaveText("Asha <b>Kumar</b>");
+  await expect(page.locator(".ec-name b, .cv-facts b")).toHaveCount(0);
+  await expect(page.locator(".ec-ribbon")).toHaveText("Rank 1 · Top three");
+  await expect(page.locator(".ec-code")).toHaveText("ENVI-Q7XK-2LMP");
+  await expect(page.locator(".ec-url")).toHaveText(`envifest.in/card/${CARD_ID}`);
+  // Seeded look from the brief: ♠, two front rings, four back rings, first front colour.
+  await expect(page.locator(".ec-tl .ec-suit")).toHaveText("♠");
+  await expect(page.locator(".ec-front .ec-ring")).toHaveCount(2);
+  await expect(page.locator(".ec-back .ec-ring")).toHaveCount(4);
+  await expect(page.locator(".ec-front .ec-ring").first().locator("path").first()).toHaveAttribute("stroke", "hsl(281 82% 32%)");
+  await expect(page.locator(".ec-qr path")).toHaveAttribute("d", /^M\d+ \d+h1v1h-1z/);
+  // Never a phone number anywhere on the page.
+  expect(await page.locator("body").innerText()).not.toMatch(/\d{5}[\s-]?\d{5}/);
+
+  const drawn = await page.locator(".ec-flip").innerHTML();
+  await page.reload();
+  await expect(page.locator(".ec-name")).toBeVisible();
+  expect(await page.locator(".ec-flip").innerHTML()).toBe(drawn);
+  expect(api.cardCalls).toBe(2);
+});
+
+test("Verify page: flip by click and keyboard; rings turn clockwise and stop under reduced motion", async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`/card/${CARD_ID}`);
+  await expect(stage(page)).toHaveAttribute("aria-pressed", "false");
+  await stage(page).click();
+  await expect(stage(page)).toHaveClass(/is-flipped/);
+  await stage(page).press("Enter");
+  await expect(stage(page)).not.toHaveClass(/is-flipped/);
+  await stage(page).press("Space");
+  await expect(stage(page)).toHaveAttribute("aria-pressed", "true");
+
+  const ring = page.locator(".ec-front .ec-ring").first();
+  expect(await ring.evaluate((el) => getComputedStyle(el).animationName)).toBe("ec-spin");
+  const angle = () => ring.evaluate((el) => {
+    const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(el).transform);
+    if (!m) return 0;
+    const [a, b] = m[1].split(",").map(Number);
+    return Math.atan2(b, a);
+  });
+  const first = await angle();
+  await page.waitForTimeout(400);
+  const second = await angle();
+  // Clockwise on screen is a growing angle (y points down); allow the wrap past ±π.
+  const turned = ((second - first + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  expect(turned).toBeGreaterThan(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await ring.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  expect(await page.locator(".ec-flip").evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
+});
+
+test("Verify page: a made-up ID is not found and draws no card", async ({ page }) => {
+  await mockApi(page, [fail(404, "CARD_NOT_FOUND", "No card with this ID.")]);
+  await page.goto("/card/ZZ9Q4KF1x0nope");
+  await expect(page.getByRole("alert").filter({ hasText: "No card with this ID." })).toContainText("This certificate was not issued by ENVI 9.");
+  await expect(page.locator(".ec-stage")).toHaveCount(0);
+  await expect(page.locator(".ec-missing")).toContainText("NOT FOUND");
+  await expect(page).toHaveTitle("ENVI 9 certificate check");
+});
+
+test("Verify page: an ID that can't exist is not found without asking the server", async ({ page }) => {
+  const api = await mockApi(page);
+  await page.goto("/card/%3Cscript%3E");
+  await expect(page.getByRole("alert").filter({ hasText: "No card with this ID." })).toBeVisible();
+  expect(api.cardCalls).toBe(0);
+});
+
+test("Verify page: offline, then Retry; a missing API route is an error, not 'not issued'", async ({ page }) => {
+  const api = await mockApi(page, ["offline", fail(404, "NOT_FOUND", "Route not found."), ok(CARD)]);
+  await page.goto(`/card/${CARD_ID}`);
+  const problem = page.getByRole("alert").filter({ hasText: "Couldn't check this card." });
+  await expect(problem).toContainText("Check your connection");
+  await problem.getByRole("button", { name: "Retry" }).click();
+  await expect(problem).toContainText("couldn't be checked right now");
+  await expect(page.getByText("This certificate was not issued by ENVI 9.")).toHaveCount(0);
+  await problem.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Verified · matches ENVI records" })).toBeVisible();
+  expect(api.cardCalls).toBe(3);
+});
+
+test("Verify page: the card scales to a narrow phone and keeps its ratio", async ({ page }) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 340, height: 700 });
+  await page.goto(`/card/${CARD_ID}`);
+  await expect(page.locator(".ec-name")).toBeVisible();
+  const box = (await page.locator(".ec-fit").boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(340);
+  expect(box.width / box.height).toBeCloseTo(390 / 546, 2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(340);
+});
+
+test("Game over: View / share card, Download PNG and Share", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__shared = [];
+    window.__copied = [];
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (data: unknown) => void window.__shared!.push(data) });
+  });
+  const api = await mockApi(page);
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Start game" }).click();
+  await page.evaluate(() => {
+    const g = window.__jokerGame;
+    g.setMuted(true);
+    for (let i = 0; i < 3000 && g.debug().phase !== "over"; i++) {
+      const { loaded, reserve } = g.debug();
+      if (!loaded && !reserve) g.toggleWeapon();
+      else if (!loaded) g.reload();
+      g.aimAt(0.02, 0.03);
+      g.fire();
+      g.debugAdvance(250);
+    }
+  });
+  const scene = page.locator(".go");
+  await expect(scene).toHaveAttribute("data-stage", "play");
+  await page.locator(".go-hand-caption").click();
+  const field = (name: string) => scene.getByRole("textbox", { name, exact: true });
+  await field("Name").fill("Joker Fan");
+  await page.locator(".go-primary").click();
+  await field("WhatsApp / mobile").fill("9876543210");
+  await page.locator(".go-primary").click();
+  await field("College").fill("Devagiri College");
+  await page.locator(".go-primary").click();
+  await expect(page.locator(".go-primary")).toHaveText(/Throw the card/);
+  await page.locator(".go-primary").click();
+  await expect(scene).toHaveAttribute("data-finished", /.*/, { timeout: 15_000 });
+  await page.getByRole("button", { name: "Close leaderboard" }).click();
+
+  const view = scene.getByRole("button", { name: "View / share card" });
+  await view.click();
+  const dialog = page.getByRole("dialog", { name: "Your card" });
+  await expect(dialog.locator(".ec-name")).toHaveText("Asha <b>Kumar</b>");
+  await expect(dialog.getByRole("button", { name: "Close card" })).toBeFocused();
+  expect(api.cardCalls).toBe(1);
+  // The whole card fits the dialog.
+  const sheet = (await dialog.boundingBox())!;
+  const card = (await dialog.locator(".ec-fit").boundingBox())!;
+  expect(card.y).toBeGreaterThanOrEqual(sheet.y);
+  expect(card.y + card.height).toBeLessThanOrEqual(sheet.y + sheet.height);
+
+  // Flip, then download: the image is the front, named after the card code.
+  await dialog.locator(".ec-stage").click();
+  await expect(dialog.locator(".ec-stage")).toHaveClass(/is-flipped/);
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Download PNG" }).click()]);
+  expect(download.suggestedFilename()).toBe("envi9-card-ENVI-Q7XK-2LMP.png");
+  const chunks: Uint8Array[] = await (await download.createReadStream()).toArray();
+  const png = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+  chunks.reduce((at, c) => (png.set(c, at), at + c.length), 0);
+  const header = new DataView(png.buffer);
+  expect(String.fromCharCode(...png.subarray(1, 4))).toBe("PNG");
+  expect(header.getUint32(16)).toBe(780); // 2× width
+  expect(header.getUint32(20)).toBe(1092); // 2× height
+  await expect(dialog.locator(".ec-stage")).toHaveClass(/is-flipped/); // the on-screen card stayed as it was
+
+  await dialog.getByRole("button", { name: "Share" }).click();
+  expect(await page.evaluate(() => window.__shared)).toEqual([
+    { title: "ENVI 9 certificate", text: `My ENVI 9 score: 12,450. Verify: https://envifest.in/card/${CARD_ID}` },
+  ]);
+
+  // Escape closes the card, not the game, and focus returns to the button.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(scene).toBeVisible();
+  await expect(view).toBeFocused();
+});
+
+test("Share falls back to copying the link when the Web Share API is missing", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__copied = [];
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void window.__copied!.push(text) },
+    });
+  });
+  await mockApi(page);
+  await page.goto(`/card/${CARD_ID}`);
+  await page.getByRole("button", { name: "Share" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Link copied." })).toBeVisible();
+  expect(await page.evaluate(() => window.__copied)).toEqual([`https://envifest.in/card/${CARD_ID}`]);
+});

@@ -13,5 +13,7 @@ export default defineConfig({
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 4173 --strictPort",
     url: baseURL,
+    // Tests mock the card endpoints, so the certificate card feature is on for them.
+    env: { VITE_ENABLE_CARDS: "true" },
   },
 });

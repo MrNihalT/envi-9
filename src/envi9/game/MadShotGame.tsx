@@ -6,6 +6,9 @@ import "@fontsource/comic-neue/latin-400.css";
 import "@fontsource/comic-neue/latin-700.css";
 import "@fontsource/space-mono/latin-700.css";
 import "./mad-shot.css";
+import { GameOverScene } from "../scoreboard/scene/GameOverScene";
+import { MostWanted } from "../scoreboard/scene/MostWanted";
+import { useGameSession } from "../scoreboard/useGameSession";
 
 type Feedback = FeedbackEvent & { id: number };
 const MUTE_KEY = "envi9-joker-muted";
@@ -42,7 +45,9 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
   const [feedback, setFeedback] = useState<Feedback[]>([]);
   const [quip, setQuip] = useState<{ id: number; text: string } | null>(null);
   const [hurt, setHurt] = useState(0);
-  const [menu, setMenu] = useState<"main" | "settings" | "restart">("main");
+  const [menu, setMenu] = useState<"main" | "settings" | "restart" | "leaderboard">("main");
+  // Scoreboard: a fresh session token for every round.
+  const { session, begin: beginSession, finish: finishSession } = useGameSession();
   const [contrast, setContrast] = useState(false);
   const [muted, setMuted] = useState(() => {
     try {
@@ -74,7 +79,11 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
       engine = createJokerGame(
         canvas,
         {
-          onPhase: setPhase,
+          onPhase(next) {
+            setPhase(next);
+            // Freeze the duration the moment the run ends, not when the results card appears.
+            if (next === "ending" || next === "over") finishSession();
+          },
           onHud: setHud,
           onResults: setResults,
           onReticle(x, y, onTarget, spread) {
@@ -144,7 +153,9 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
     setFeedback([]);
     setQuip(null);
     engineRef.current?.startRound();
-  }, []);
+    // Every round, including restarts and "Play again", gets its own token; the old one is discarded.
+    beginSession();
+  }, [beginSession]);
   const pause = useCallback(() => engineRef.current?.pause(), []);
   const resume = useCallback(() => {
     setMenu("main");
@@ -187,6 +198,9 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
     );
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Typing in the score form must not trigger game shortcuts (M mutes, Escape exits).
+    const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+    if (typing && event.key !== "Tab") return;
     if (event.key === "Escape") {
       event.preventDefault();
       if (menu !== "main") {
@@ -210,8 +224,8 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
     }
     // Keep Tab inside the game while it is open.
     if (event.key === "Tab") {
-      const focusable = [...rootRef.current!.querySelectorAll<HTMLElement>("button:not([disabled]), [tabindex='0']")].filter(
-        (el) => el.offsetParent !== null || el === document.activeElement,
+      const focusable = [...rootRef.current!.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), a[href], [tabindex='0']")].filter(
+        (el) => (el.offsetParent !== null || el === document.activeElement) && !el.closest("[inert]"),
       );
       if (!focusable.length) return;
       const first = focusable[0],
@@ -512,11 +526,26 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
             <button type="button" className="jg-start" data-autofocus onClick={start}>
               <span>Start game</span>
             </button>
+            <button type="button" className="jg-ghost" onClick={() => setMenu("leaderboard")}>
+              Leaderboard
+            </button>
             <button className="jg-ghost" onClick={() => setMenu("settings")}>
               Settings
             </button>
             <button type="button" className="jg-ghost" onClick={exit}>
               Exit
+            </button>
+          </div>
+        </section>
+      )}
+
+      {menu === "leaderboard" && (
+        <section className="jg-panel sb-board-panel" aria-label="Leaderboard">
+          <p className="jg-kicker">Mad Shot · ENVI 9 Scoreboard</p>
+          <MostWanted standalone hint="Play a run, then throw your calling card to join the board." />
+          <div className="jg-actions">
+            <button type="button" className="jg-start" data-autofocus onClick={() => setMenu("main")}>
+              <span>Back</span>
             </button>
           </div>
         </section>
@@ -560,47 +589,17 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
       )}
 
       {phase === "over" && results && (
-        <section className="jg-panel jg-over" aria-labelledby="jg-final">
-          <p className="jg-kicker">
-            Wave {results.wave} · {hud.lives ? "Out of ammunition" : "Out of lives"}
-          </p>
-          <h2 id="jg-final">Run over</h2>
-          <p className="jg-final-score">
-            <span>Final score</span>
-            <strong>{results.score.toLocaleString("en-IN")}</strong>
-            {results.newBest && <em>New best!</em>}
-          </p>
-          <dl className="jg-stats">
-            <div>
-              <dt>Best combo</dt>
-              <dd>{results.bestCombo}</dd>
-            </div>
-            <div>
-              <dt>Hits</dt>
-              <dd>{results.hits}</dd>
-            </div>
-            <div>
-              <dt>Accuracy</dt>
-              <dd>{results.accuracy}%</dd>
-            </div>
-            <div>
-              <dt>Got away</dt>
-              <dd>{results.escaped}</dd>
-            </div>
-            <div>
-              <dt>Your best</dt>
-              <dd>{results.best.toLocaleString("en-IN")}</dd>
-            </div>
-          </dl>
-          <div className="jg-actions">
-            <button type="button" className="jg-start" data-autofocus onClick={start}>
-              <span>Play again</span>
-            </button>
-            <button type="button" className="jg-ghost" onClick={exit}>
-              Exit to ENVI
-            </button>
-          </div>
-        </section>
+        <GameOverScene
+          key={session.id}
+          results={results}
+          outOf={hud.lives ? "Out of ammunition" : "Out of lives"}
+          session={session}
+          muted={muted}
+          onToggleMute={() => setMuted((value) => !value)}
+          reducedMotion={reducedMotion}
+          onPlayAgain={start}
+          onExit={exit}
+        />
       )}
     </div>
   );

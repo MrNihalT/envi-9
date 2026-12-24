@@ -1,0 +1,131 @@
+/* global Response, DOMException, AbortController */
+// Scoreboard client, validation and error copy. Every request goes to a mock fetch: nothing reaches the real API.
+// Run: node --test tests/scoreboard.test.mjs
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ApiError, createScoreboardClient, REQUEST_TIMEOUT_MS } from "../src/envi9/scoreboard/client.ts";
+import { describeSubmitError } from "../src/envi9/scoreboard/messages.ts";
+import { gameDuration, isValidScore, normalizePhone, validatePlayer } from "../src/envi9/scoreboard/validation.ts";
+
+const json = (status, body, headers = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
+
+function mockClient(respond) {
+  const calls = [];
+  const client = createScoreboardClient("https://scores.test", async (url, init) => {
+    calls.push({ url, init });
+    return respond(url, init);
+  });
+  return { client, calls };
+}
+
+test("getLeaderboard unwraps the data envelope", async () => {
+  const { client, calls } = mockClient(() =>
+    json(200, { success: true, data: { limit: 3, leaderboard: [{ rank: 1, playerName: "Asha", college: "ABC", score: 1200, submittedAt: "x" }] } }),
+  );
+  const data = await client.getLeaderboard();
+  assert.equal(calls[0].url, "https://scores.test/api/leaderboard");
+  assert.equal(calls[0].init.method, "GET");
+  assert.equal(calls[0].init.body, undefined);
+  assert.equal(data.leaderboard[0].playerName, "Asha");
+});
+
+test("startGameSession posts with no body", async () => {
+  const { client, calls } = mockClient(() => json(201, { success: true, data: { sessionToken: "v1.a.b", issuedAt: "i", expiresAt: "e" } }));
+  const session = await client.startGameSession();
+  assert.equal(calls[0].url, "https://scores.test/api/sessions");
+  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init.body, undefined);
+  assert.equal(session.sessionToken, "v1.a.b");
+});
+
+test("submitScore sends JSON with exactly the allowed keys", async () => {
+  const { client, calls } = mockClient(() =>
+    json(201, { success: true, data: { playerName: "A", college: "C", score: 5, submittedAt: "s", isPersonalBest: true, inTopThree: false, leaderboardRank: null } }),
+  );
+  await client.submitScore({ sessionToken: "t", playerName: "A", phone: "9876543210", college: "C", score: 5, gameDurationSeconds: 12, extra: "nope" });
+  assert.equal(calls[0].init.headers["Content-Type"], "application/json");
+  assert.deepEqual(Object.keys(JSON.parse(calls[0].init.body)).sort(), ["college", "gameDurationSeconds", "phone", "playerName", "score", "sessionToken"]);
+  await client.submitScore({ sessionToken: "t", playerName: "A", phone: "9876543210", college: "C", score: 5 });
+  assert.equal("gameDurationSeconds" in JSON.parse(calls[1].init.body), false);
+});
+
+test("error envelopes become ApiError with code, details and Retry-After", async () => {
+  const { client } = mockClient(() =>
+    json(429, { success: false, error: { code: "RATE_LIMITED", message: "Slow down", details: [{ field: "phone", message: "bad" }, { nope: 1 }] } }, { "Retry-After": "42" }),
+  );
+  await assert.rejects(client.getLeaderboard(), (error) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 429);
+    assert.equal(error.code, "RATE_LIMITED");
+    assert.equal(error.message, "Slow down");
+    assert.deepEqual(error.details, [{ field: "phone", message: "bad" }]);
+    assert.equal(error.retryAfter, 42);
+    return true;
+  });
+});
+
+test("non-JSON, non-2xx and network failures are typed", async () => {
+  const html = mockClient(() => new Response("<html>", { status: 502 }));
+  await assert.rejects(html.client.getLeaderboard(), { code: "INVALID_RESPONSE", status: 502 });
+  const bare = mockClient(() => json(500, { oops: true }));
+  await assert.rejects(bare.client.getLeaderboard(), { code: "HTTP_500", status: 500 });
+  const notSuccess = mockClient(() => json(200, { success: false }));
+  await assert.rejects(notSuccess.client.getLeaderboard(), { code: "HTTP_200" });
+  const offline = mockClient(() => Promise.reject(new TypeError("Failed to fetch")));
+  await assert.rejects(offline.client.getLeaderboard(), { code: "NETWORK_ERROR", status: 0 });
+});
+
+test("requests time out after ten seconds and honour caller aborts", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const hang = (_url, init) =>
+    new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+  const { client } = mockClient(hang);
+  const pending = client.getLeaderboard();
+  t.mock.timers.tick(REQUEST_TIMEOUT_MS);
+  await assert.rejects(pending, { code: "TIMEOUT" });
+  const controller = new AbortController();
+  const cancelled = client.getLeaderboard(controller.signal);
+  controller.abort();
+  await assert.rejects(cancelled, { code: "ABORTED" });
+});
+
+test("phone numbers follow the server's Indian mobile rule", () => {
+  for (const ok of ["9876543210", "+91 98765 43210", "91-9876543210", "09876543210", "6000000000", "+919876543210"])
+    assert.equal(normalizePhone(ok)?.length, 10, ok);
+  for (const bad of ["5876543210", "987654321", "98765432100", "+1 9876543210", "98765abc10", ""]) assert.equal(normalizePhone(bad), null, bad);
+});
+
+test("player validation trims and enforces length limits", () => {
+  const { errors, clean } = validatePlayer({ playerName: "  Asha ", phone: "98765 43210", college: " ABC College " });
+  assert.deepEqual(errors, {});
+  assert.deepEqual(clean, { playerName: "Asha", phone: "9876543210", college: "ABC College" });
+  const bad = validatePlayer({ playerName: "   ", phone: "123", college: "x".repeat(121) });
+  assert.deepEqual(Object.keys(bad.errors).sort(), ["college", "phone", "playerName"]);
+  assert.ok(validatePlayer({ playerName: "x".repeat(51), phone: "9876543210", college: "C" }).errors.playerName);
+});
+
+test("score and duration limits", () => {
+  assert.ok(isValidScore(0) && isValidScore(1_000_000));
+  assert.ok(!isValidScore(-1) && !isValidScore(1_000_001) && !isValidScore(1.5));
+  assert.equal(gameDuration(0, 200), 1);
+  assert.equal(gameDuration(1000, 181_400), 180);
+  assert.equal(gameDuration(0, 5_000_000), 3600);
+});
+
+test("each server error maps to the right player-facing state", () => {
+  const e = (code, extra = {}) => new ApiError(extra.status ?? 400, code, "server text", extra.details, extra.retryAfter ?? null);
+  const validation = describeSubmitError(e("VALIDATION_ERROR", { details: [{ field: "phone", message: "Bad phone" }, { field: "score", message: "Bad score" }] }));
+  assert.deepEqual(validation.fieldErrors, { phone: "Bad phone" });
+  assert.match(validation.message, /Bad score/);
+  assert.equal(validation.lock, false);
+  assert.deepEqual(describeSubmitError(e("GAME_TOO_SHORT")), { message: "That game was too short to count.", fieldErrors: {}, lock: true, retry: false, waitSeconds: 0 });
+  assert.equal(describeSubmitError(e("INVALID_SESSION")).message, "Please play a new game to submit a score.");
+  assert.equal(describeSubmitError(e("SESSION_ALREADY_USED")).lock, true);
+  assert.equal(describeSubmitError(e("RATE_LIMITED", { retryAfter: 17 })).waitSeconds, 17);
+  assert.equal(describeSubmitError(e("TOO_MANY_SUBMISSIONS")).waitSeconds, 60);
+  assert.equal(describeSubmitError(e("SUBMISSIONS_UNAVAILABLE")).message, "Score submission is temporarily unavailable.");
+  assert.equal(describeSubmitError(e("NETWORK_ERROR")).retry, true);
+  assert.equal(describeSubmitError(e("INVALID_DURATION")).lock, false);
+  assert.equal(describeSubmitError(new Error("x")).retry, false);
+});
