@@ -292,6 +292,39 @@ test("Verify page: the open challenge links to the game and shares a challenge",
   await expect(page).toHaveURL(/\/mad-shot$/);
 });
 
+test("Verify page: a laptop screen holds the whole page; a phone shows the facts as small playing cards", async ({ page }) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(`/card/${CARD_ID}`);
+  await expect(page.locator(".ec-name")).toBeVisible();
+  const laptop = await page.evaluate(() => {
+    const main = document.querySelector(".cv-main")!.getBoundingClientRect();
+    const parts = [...document.querySelectorAll(".cv-info > *, .cv-card-col > *, .cv-close > *")].map((part) => part.getBoundingClientRect());
+    return {
+      scroll: document.documentElement.scrollHeight - innerHeight,
+      spill: parts.filter((part) => part.height && part.bottom > main.bottom + 2).length,
+      footer: document.querySelector(".cv-foot")!.getBoundingClientRect().bottom <= innerHeight,
+    };
+  });
+  expect(laptop).toEqual({ scroll: 0, spill: 0, footer: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const facts = page.locator(".cv-fact");
+  await expect(facts).toHaveCount(7);
+  const faces = await facts.evaluateAll((cards) => cards.map((card) => {
+    const box = card.getBoundingClientRect();
+    return { ratio: box.height / box.width, art: getComputedStyle(card).backgroundImage };
+  }));
+  // Portrait playing cards, except the college card lying sideways; each with a rogue portrait behind it.
+  for (const [index, face] of faces.entries()) {
+    if (index === 1) expect(face.ratio).toBeLessThan(1);
+    else expect(face.ratio).toBeGreaterThan(1.3);
+    expect(face.art).toMatch(/\/images\/footer\/cards\/[\w-]+\.webp/);
+  }
+  // Two rows of small cards, not a tall list.
+  expect((await page.locator(".cv-facts").boundingBox())!.height).toBeLessThan(300);
+});
+
 test("Verify page: a made-up card still offers the game, with no challenge to share", async ({ page }) => {
   await mockApi(page, [fail(404, "CARD_NOT_FOUND", "No card with this ID.")]);
   await page.goto("/card/ZZ9Q4KF1x0nope");

@@ -10,8 +10,10 @@ const format = (value: number) => value.toLocaleString("en-IN");
  * and a link into Mad Shot. Without a card (a made-up ID) it invites the visitor to earn a real one instead.
  * The player's name is rendered as text, never as HTML.
  */
-export function CardChallenge({ card }: { card: CardData | null }) {
-  const hand = useMemo(() => dealRogues(5), []);
+/** `hand`: the five rogue cards to fan out (the page deals them, so they differ from its fact cards). */
+export function CardChallenge({ card, hand: dealt }: { card: CardData | null; hand?: string[] }) {
+  const fallback = useMemo(() => dealRogues(5), []);
+  const hand = dealt ?? fallback;
   const [note, setNote] = useState("");
   const timer = useRef(0);
 

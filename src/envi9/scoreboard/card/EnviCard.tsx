@@ -202,10 +202,10 @@ export function EnviCard({ card, fit = "width", frontRef }: Props) {
 }
 
 /** "No card": an empty outline stamped NOT FOUND. Deliberately not a drawn card. */
-export function MissingCard() {
-  const { boxRef, scale } = useFitScale("width");
+export function MissingCard({ fit = "width" }: { fit?: "width" | "contain" }) {
+  const { boxRef, scale } = useFitScale(fit);
   return (
-    <div className="ec-box" ref={boxRef} data-fit="width">
+    <div className="ec-box" ref={boxRef} data-fit={fit}>
       <div className="ec-fit" style={{ "--ec-scale": scale } as CSSProperties} aria-hidden="true">
         <div className="ec-missing">
           <div className="ec-void">NOT FOUND</div>

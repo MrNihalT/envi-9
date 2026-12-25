@@ -1,4 +1,5 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { dealRogues } from "../../data/rogueCards";
 import "@fontsource/bangers/latin-400.css";
 import "@fontsource/space-mono/latin-700.css";
 import "@fontsource/barlow/latin-500.css";
@@ -12,6 +13,24 @@ import { useCard } from "./useCard";
 import "./card-ui.css";
 
 const format = (value: number) => value.toLocaleString("en-IN");
+
+/** Laptops and larger: the page fits one screen, and the card scales to the height it is given. */
+const ONE_SCREEN = "(min-width: 1024px) and (min-height: 560px)";
+function useOneScreen() {
+  const [match, setMatch] = useState(() => matchMedia(ONE_SCREEN).matches);
+  useEffect(() => {
+    const query = matchMedia(ONE_SCREEN);
+    const update = () => setMatch(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return match;
+}
+
+const SUITS = ["♠", "♥", "♣", "♦"];
+/** Long values (colleges reach 120 characters) step their type down so a fact card grows as little as possible. */
+const lengthClass = (text: string) => (text.length > 60 ? "is-xlong" : text.length > 26 ? "is-long" : undefined);
 
 /** Arkham photographs pinned beside the facts like case evidence. Decorative: captions are original, not claims. */
 const EVIDENCE = [
@@ -40,6 +59,10 @@ export function CardVerifyPage() {
   const cardId = cardIdFromPath(location.pathname);
   const { state, retry } = useCard(cardId);
   const frontRef = useRef<HTMLDivElement>(null);
+  const oneScreen = useOneScreen();
+  const fit = oneScreen ? "contain" : "width";
+  // One deal per visit: five rogues for the challenge hand, seven behind the fact cards (phones), all different.
+  const deal = useMemo(() => dealRogues(12), []);
 
   useEffect(() => {
     const card = state.kind === "ok" ? state.card : null;
@@ -100,9 +123,9 @@ export function CardVerifyPage() {
 
           <div className="cv-card">
             {card ? (
-              <EnviCard card={card} frontRef={frontRef} />
+              <EnviCard card={card} frontRef={frontRef} fit={fit} />
             ) : state.kind === "notfound" ? (
-              <MissingCard />
+              <MissingCard fit={fit} />
             ) : (
               <div className="cv-ghost" aria-hidden="true" data-loading={state.kind === "loading" || undefined} />
             )}
@@ -112,55 +135,49 @@ export function CardVerifyPage() {
 
         <section className="cv-info">
           <h1 className="cv-title">Certificate check</h1>
-          {(state.kind === "ok" || state.kind === "notfound") && <CardChallenge card={card} />}
+          {(state.kind === "ok" || state.kind === "notfound") && <CardChallenge card={card} hand={deal.slice(0, 5)} />}
           {card && (
             <dl className="cv-facts">
-              <div>
-                <dt>Player</dt>
-                <dd>{card.playerName}</dd>
-              </div>
-              <div>
-                <dt>College</dt>
-                <dd>{card.college}</dd>
-              </div>
-              <div>
-                <dt>Score</dt>
-                <dd className="cv-score">{format(card.score)}</dd>
-              </div>
-              <div>
-                <dt>Rank now</dt>
-                <dd>{rankText(card.currentRank)}</dd>
-              </div>
-              <div>
-                <dt>Rank when issued</dt>
-                <dd>{rankText(card.issuedRank)}</dd>
-              </div>
-              {card.submittedAtIst && (
-                <div>
-                  <dt>Issued</dt>
-                  <dd>{card.submittedAtIst}</dd>
+              {[
+                { key: "player", label: "Player", value: card.playerName },
+                { key: "college", label: "College", value: card.college },
+                { key: "score", label: "Score", value: format(card.score) },
+                { key: "now", label: "Rank now", value: rankText(card.currentRank) },
+                { key: "issued-rank", label: "Rank when issued", value: rankText(card.issuedRank) },
+                ...(card.submittedAtIst ? [{ key: "issued", label: "Issued", value: card.submittedAtIst }] : []),
+                { key: "code", label: "Card code", value: shortCode(card.cardId) },
+              ].map(({ key, label, value }, index) => (
+                <div
+                  key={key}
+                  className="cv-fact"
+                  data-k={key}
+                  data-suit={SUITS[index % 4]}
+                  style={{ "--art": `url("${deal[5 + index]}")` } as CSSProperties}
+                >
+                  <dt>{label}</dt>
+                  <dd className={key === "score" ? "cv-score" : lengthClass(value)}>{value}</dd>
                 </div>
-              )}
-              <div>
-                <dt>Card code</dt>
-                <dd>{shortCode(card.cardId)}</dd>
-              </div>
+              ))}
             </dl>
           )}
-          <p className="cv-help">
-            Compare this card with the one you were shown. If the score or name differs, the shared image was edited.
-          </p>
-          {state.kind === "notfound" && (
-            <p className="cv-help">Check the link, or scan the card's QR code again. Real ENVI 9 cards always open here with a green banner.</p>
-          )}
-          {card && <CardActions card={card} frontRef={frontRef} className="cv-actions" />}
-          <div className="cv-evidence" aria-hidden="true">
-            {EVIDENCE.map(({ src, note }, index) => (
-              <figure key={src} className="cv-pin" style={{ "--tilt": `${[-4, 3, -2][index]}deg` } as CSSProperties}>
-                <img src={src} alt="" loading="lazy" decoding="async" />
-                <figcaption>{note}</figcaption>
-              </figure>
-            ))}
+          <div className="cv-close">
+            <div className="cv-close-text">
+              <p className="cv-help">
+                Compare this card with the one you were shown. If the score or name differs, the shared image was edited.
+              </p>
+              {state.kind === "notfound" && (
+                <p className="cv-help">Check the link, or scan the card's QR code again. Real ENVI 9 cards always open here with a green banner.</p>
+              )}
+              {card && <CardActions card={card} frontRef={frontRef} className="cv-actions" />}
+            </div>
+            <div className="cv-evidence" aria-hidden="true">
+              {EVIDENCE.map(({ src, note }, index) => (
+                <figure key={src} className="cv-pin" style={{ "--tilt": `${[-4, 3, -2][index]}deg` } as CSSProperties}>
+                  <img src={src} alt="" loading="lazy" decoding="async" />
+                  <figcaption>{note}</figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         </section>
       </main>
