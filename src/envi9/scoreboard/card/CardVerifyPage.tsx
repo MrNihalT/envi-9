@@ -4,6 +4,8 @@ import "@fontsource/bangers/latin-400.css";
 import "@fontsource/space-mono/latin-700.css";
 import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-700.css";
+import "@fontsource/barlow-condensed/latin-600.css";
+import "@fontsource/barlow-condensed/latin-700.css";
 import { shortCode } from "./cardStyle";
 import { CardActions } from "./CardActions";
 import { CardChallenge } from "./CardChallenge";
@@ -31,6 +33,12 @@ function useOneScreen() {
 const SUITS = ["♠", "♥", "♣", "♦"];
 /** Long values (colleges reach 120 characters) step their type down so a fact card grows as little as possible. */
 const lengthClass = (text: string) => (text.length > 60 ? "is-xlong" : text.length > 22 ? "is-long" : undefined);
+/** Per fact: the score steps down once it passes six characters ("12,450"); names leave the comic face past 30. */
+const factClass = (key: string, value: string) => {
+  if (key === "score") return value.length > 6 ? "cv-score is-long" : "cv-score";
+  if (key === "player") return value.length > 30 ? "is-xlong" : value.length > 16 ? "is-long" : undefined;
+  return lengthClass(value);
+};
 
 /** Arkham photographs pinned beside the facts like case evidence. Decorative: captions are original, not claims. */
 const EVIDENCE = [
@@ -154,8 +162,11 @@ export function CardVerifyPage() {
                   data-suit={SUITS[index % 4]}
                   style={{ "--art": `url("${deal[5 + index]}")` } as CSSProperties}
                 >
-                  <dt>{label}</dt>
-                  <dd className={key === "score" ? "cv-score" : lengthClass(value)}>{value}</dd>
+                  <dt>
+                    <span className="cv-suit" aria-hidden="true">{SUITS[index % 4]}</span>
+                    {label}
+                  </dt>
+                  <dd className={factClass(key, value)}>{value}</dd>
                 </div>
               ))}
             </dl>
