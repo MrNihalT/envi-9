@@ -258,6 +258,48 @@ test("Share falls back to copying the link when the Web Share API is missing", a
   expect(await page.evaluate(() => window.__copied)).toEqual([`https://envifest.in/card/${CARD_ID}`]);
 });
 
+test("Verify page: the open challenge links to the game and shares a challenge", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__copied = [];
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => void window.__copied!.push(text) },
+    });
+  });
+  await mockApi(page);
+  await page.goto(`/card/${CARD_ID}`);
+  const panel = page.getByRole("region", { name: "Beat 12,450" });
+  await expect(panel).toBeVisible();
+  // The player's name stays text inside the challenge line too.
+  await expect(panel.locator(".cvc-text b")).toHaveText("Asha <b>Kumar</b>");
+  // Five different rogue cards from images/footer/cards, all of which load.
+  const hand = panel.locator(".cvc-hand img");
+  await expect(hand).toHaveCount(5);
+  const sources = await hand.evaluateAll((images) => images.map((image) => (image as HTMLImageElement).getAttribute("src")));
+  expect(new Set(sources).size).toBe(5);
+  for (const src of sources) expect(src).toMatch(/^\/images\/footer\/cards\/[\w-]+\.webp$/);
+  await expect(panel.getByRole("link", { name: "Take the shot" })).toHaveAttribute("href", "/mad-shot");
+  await panel.getByRole("button", { name: "Challenge a friend" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Challenge copied. Paste it into any chat.");
+  expect(await page.evaluate(() => window.__copied)).toEqual([
+    `Asha <b>Kumar</b> scored 12,450 in Mad Shot at ENVI 9. Think you can beat it? Play: https://envifest.in/mad-shot · Verified card: https://envifest.in/card/${CARD_ID}`,
+  ]);
+  // Arkham evidence photos and the footer links.
+  await expect(page.locator(".cv-pin img")).toHaveCount(3);
+  await expect(page.getByRole("navigation", { name: "ENVI 9" }).getByRole("link", { name: "Play Mad Shot" })).toHaveAttribute("href", "/mad-shot");
+  await page.getByRole("link", { name: "Take the shot" }).click();
+  await expect(page).toHaveURL(/\/mad-shot$/);
+});
+
+test("Verify page: a made-up card still offers the game, with no challenge to share", async ({ page }) => {
+  await mockApi(page, [fail(404, "CARD_NOT_FOUND", "No card with this ID.")]);
+  await page.goto("/card/ZZ9Q4KF1x0nope");
+  const panel = page.getByRole("region", { name: "Earn your own" });
+  await expect(panel.getByRole("link", { name: "Play Mad Shot" })).toHaveAttribute("href", "/mad-shot");
+  await expect(panel.getByRole("button", { name: "Challenge a friend" })).toHaveCount(0);
+});
+
 const BOARD = [
   { rank: 1, playerName: "Joker Fan", college: "Devagiri College", score: 83000, submittedAt: "", submittedAtIst: "" },
   { rank: 2, playerName: "Asha", college: "MES College", score: 41250, submittedAt: "", submittedAtIst: "" },

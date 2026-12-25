@@ -1,16 +1,24 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import "@fontsource/bangers/latin-400.css";
 import "@fontsource/space-mono/latin-700.css";
 import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-700.css";
 import { shortCode } from "./cardStyle";
 import { CardActions } from "./CardActions";
+import { CardChallenge } from "./CardChallenge";
 import { CARD_WORDMARK, EnviCard, MissingCard } from "./EnviCard";
 import { cardIdFromPath, cardVerifyUrl } from "./links";
 import { useCard } from "./useCard";
 import "./card-ui.css";
 
 const format = (value: number) => value.toLocaleString("en-IN");
+
+/** Arkham photographs pinned beside the facts like case evidence. Decorative: captions are original, not claims. */
+const EVIDENCE = [
+  { src: "/images/characters/60a8baed01d6bdfe18e0b601d0d30656.webp", note: "Filed at Arkham" },
+  { src: "/images/characters/5a9437655d71a22168aa1ca837fc6b47.webp", note: "Last seen: the manor" },
+  { src: "/images/characters/0bff5e1d739f7beaa94b6aa55e924e7c.webp", note: "City sign, midnight" },
+];
 const rankText = (rank: number | null | undefined) => (rank ? `#${rank}` : "not in the top three");
 
 /** Sets (or adds) one meta tag. setAttribute keeps player text as plain text. */
@@ -104,6 +112,7 @@ export function CardVerifyPage() {
 
         <section className="cv-info">
           <h1 className="cv-title">Certificate check</h1>
+          {(state.kind === "ok" || state.kind === "notfound") && <CardChallenge card={card} />}
           {card && (
             <dl className="cv-facts">
               <div>
@@ -145,8 +154,25 @@ export function CardVerifyPage() {
             <p className="cv-help">Check the link, or scan the card's QR code again. Real ENVI 9 cards always open here with a green banner.</p>
           )}
           {card && <CardActions card={card} frontRef={frontRef} className="cv-actions" />}
+          <div className="cv-evidence" aria-hidden="true">
+            {EVIDENCE.map(({ src, note }, index) => (
+              <figure key={src} className="cv-pin" style={{ "--tilt": `${[-4, 3, -2][index]}deg` } as CSSProperties}>
+                <img src={src} alt="" loading="lazy" decoding="async" />
+                <figcaption>{note}</figcaption>
+              </figure>
+            ))}
+          </div>
         </section>
       </main>
+
+      <footer className="cv-foot">
+        <p className="cv-foot-line">Arkham is open. The scoreboard is waiting.</p>
+        <nav className="cv-foot-links" aria-label="ENVI 9">
+          <a href="/">ENVI 9 home</a>
+          <a href="/mad-shot">Play Mad Shot</a>
+          <a href="/events">Events</a>
+        </nav>
+      </footer>
     </div>
   );
 }

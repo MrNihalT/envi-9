@@ -10,6 +10,14 @@ export const cardVerifyUrl = (cardId: string) => `${CARD_VERIFY_ORIGIN}/card/${e
 /** The short form printed on the card. */
 export const cardDisplayUrl = (cardId: string) => `envifest.in/card/${cardId}`;
 
+/** The game every certificate challenges people to play. In-site link, so it works on any host. */
+export const GAME_PATH = "/mad-shot";
+export const gameUrl = () => `${CARD_VERIFY_ORIGIN}${GAME_PATH}`;
+
+/** What "Challenge a friend" sends: neutral wording, since the sender may or may not be the card's owner. */
+export const challengeText = (playerName: string, score: number, cardId: string) =>
+  `${playerName} scored ${score.toLocaleString("en-IN")} in Mad Shot at ENVI 9. Think you can beat it? Play: ${gameUrl()} · Verified card: ${cardVerifyUrl(cardId)}`;
+
 /** What Share (and WhatsApp) sends. */
 export const shareText = (score: number, cardId: string) =>
   `My ENVI 9 score: ${score.toLocaleString("en-IN")}. Verify: ${cardVerifyUrl(cardId)}`;
