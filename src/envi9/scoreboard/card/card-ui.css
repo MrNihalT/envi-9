@@ -272,7 +272,8 @@
    Verified facts.
    Laptops and tablets: an unboxed ledger set straight on the night, split by hairlines.
    The player and the score lead in comic lettering; the record's small print follows.
-   Phones: a deck. Each fact is a rogue's card, art full-bleed under an ink fade, the value printed on the art.
+   Phones: a deck (factDeck.ts). Each visit deals a new layout on an even grid; every row is one card tall,
+   so the gaps between rows and columns are equal, and each card's art is chosen to suit its shape.
    ========================================================================== */
 .cv-facts {
   margin:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
@@ -286,11 +287,20 @@
 .cv-facts dd { margin:.28rem 0 0; font:600 1.02rem/1.25 var(--cond); letter-spacing:.01em; color:var(--paper-2); overflow-wrap:anywhere; }
 .cv-facts dd.is-xlong { font-size:.94rem; }
 .cv-fact[data-k="player"] dd { font:400 clamp(1.5rem,2.4vw,2rem)/1 var(--display); letter-spacing:.04em; text-shadow:2px 2px 0 var(--ink); }
-.cv-facts dd.cv-score { font:400 clamp(1.8rem,2.9vw,2.4rem)/1 var(--display); letter-spacing:.04em; color:var(--neon); text-shadow:2px 2px 0 var(--ink); }
+/* Long names drop out of the comic size before they wrap into a column of letters. */
+.cv-fact[data-k="player"] dd.is-long { font-size:clamp(1.1rem,1.7vw,1.35rem); }
+.cv-fact[data-k="player"] dd.is-xlong { font:600 .98rem/1.2 var(--cond); text-shadow:none; }
+.cv-facts dd.cv-score {
+  font:400 clamp(1.8rem,2.9vw,2.4rem)/1 var(--display); letter-spacing:.04em; color:var(--neon); text-shadow:2px 2px 0 var(--ink);
+  white-space:nowrap; overflow-wrap:normal;
+}
 .cv-fact[data-k="code"] dd { font:700 .84rem/1.3 var(--mono); letter-spacing:.04em; }
+/* The deck's suits mark the ledger labels too (phones show the suit as the card's corner index instead). */
+.cv-suit { margin-right:.42em; font:700 .82em/1 "Segoe UI Symbol","Apple Symbols",sans-serif; letter-spacing:0; color:var(--paper-2); }
+.cv-fact:is([data-suit="♥"], [data-suit="♦"]) .cv-suit { color:var(--red); }
 
 @media (min-width:1024px) and (min-height:560px) {
-  .cv-facts { flex:none; }
+  .cv-deck, .cv-facts { flex:none; }
   .cv-fact { padding:.42rem .85rem .48rem; }
   .cv-facts dd { font-size:.96rem; }
   .cv-facts dd.is-xlong { font-size:.88rem; line-height:1.2; }
@@ -298,60 +308,75 @@
   .cv-facts dd.cv-score { font-size:clamp(1.6rem,4.4vh,2.25rem); }
 }
 
+/* ---------- Phones: the deck ---------- */
 @media (max-width:640px) {
-  .cv-facts { grid-template-columns:repeat(4,minmax(0,1fr)); gap:.55rem; align-items:start; border:0; }
-  .cv-fact, .cv-fact:is([data-k="player"], [data-k="now"], [data-k="college"], [data-k="score"]) {
-    position:relative; isolation:isolate; overflow:hidden; aspect-ratio:5 / 7;
-    display:flex; flex-direction:column; justify-content:flex-end; padding:.4rem .36rem .36rem;
-    border:3px solid var(--paper-2); border-radius:8px; box-shadow:2px 3px 0 var(--ink);
-    background:var(--art) center 18% / cover no-repeat, var(--deep-2);
+  .cv-deck { container-type:inline-size; }
+  .cv-facts {
+    --cols:4; --gap:.5rem;
+    grid-template-columns:repeat(var(--cols),minmax(0,1fr));
+    grid-template-areas:var(--areas);
+    /* One playing card (5 : 7) per row, from the deck's own width. */
+    grid-auto-rows:7.4rem;
+    grid-auto-rows:calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols) * 1.4);
+    gap:var(--gap); border:0;
   }
-  /* The ink fade the value is printed on. */
-  .cv-fact::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#0c0912 0%,#0c0912f2 32%,#0c091200 68%); }
+  .cv-facts > .cv-fact {
+    grid-area:var(--area); position:relative; isolation:isolate; overflow:hidden; min-height:0;
+    display:flex; flex-direction:column; justify-content:flex-end; padding:1.3rem .4rem .38rem;
+    border:3px solid var(--paper-2); border-radius:8px; box-shadow:2px 3px 0 var(--ink);
+    background:var(--art) center 20% / cover no-repeat, var(--deep-2);
+  }
+  .cv-facts > .cv-fact:is([data-shape="wide"], [data-shape="full"]) { background-position:center 38%; }
+  /* The ink fade the value is printed on: higher on wide cards, where the text takes more of the height. */
+  .cv-fact::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#0c0912 0%,#0c0912f2 30%,#0c091200 66%); }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"])::after { background:linear-gradient(0deg,#0c0912f7 0%,#0c0912d9 36%,#0c091200 74%); }
+  .cv-fact:is([data-shape="tall"], [data-shape="big"])::after { background:linear-gradient(0deg,#0c0912 0%,#0c0912f0 24%,#0c091200 52%); }
   /* Corner index, as on a real card. */
   .cv-fact::before {
     content:attr(data-suit); position:absolute; top:.2rem; left:.28rem;
     font:700 .85rem/1 "Segoe UI Symbol","Apple Symbols",sans-serif; color:var(--paper-2); text-shadow:1px 1px 0 var(--ink);
   }
   .cv-fact:is([data-suit="♥"], [data-suit="♦"])::before { color:var(--red); }
-  .cv-fact[data-k="college"] { grid-column:span 2; aspect-ratio:7 / 5; background-position:center 28%; }
-  .cv-fact[data-k="college"]::after { background:linear-gradient(0deg,#0c0912 0%,#0c0912ee 52%,#0c091200 92%); }
+  .cv-suit { display:none; }
   /* The score is the ace: a gold edge. */
-  .cv-fact[data-k="score"] { border-color:var(--gold); }
+  .cv-facts > .cv-fact[data-k="score"] { border-color:var(--gold); }
+
+  /* Type for a single card. */
   .cv-facts dt { font-size:.5rem; letter-spacing:.12em; line-height:1.1; }
   .cv-facts dd { margin-top:.14rem; font:700 .8rem/1.1 var(--cond); letter-spacing:.01em; }
   .cv-facts dd.is-long { font-size:.72rem; }
-  .cv-facts dd.is-xlong { font-size:.7rem; line-height:1.15; font-weight:600; }
-  .cv-fact[data-k="player"] dd { font-size:1.02rem; letter-spacing:.03em; text-shadow:1px 1px 0 var(--ink); }
-  .cv-facts dd.cv-score { font-size:1.22rem; text-shadow:1px 1px 0 var(--ink); }
-  .cv-fact[data-k="code"] dd { font-size:.56rem; line-height:1.25; letter-spacing:0; }
-}
-/* The narrowest phones: three cards a row. */
-@media (max-width:359px) {
-  .cv-facts { grid-template-columns:repeat(3,minmax(0,1fr)); }
-}
-/* Long names drop out of the comic size before they wrap into a column of letters. */
-.cv-fact[data-k="player"] dd.is-long { font-size:clamp(1.1rem,1.7vw,1.35rem); }
-.cv-fact[data-k="player"] dd.is-xlong { font:600 .98rem/1.2 var(--cond); text-shadow:none; }
-@media (max-width:640px) {
-  .cv-fact[data-k="player"] dd.is-long { font-size:.78rem; }
-  .cv-fact[data-k="player"] dd.is-xlong { font-size:.7rem; }
-}
-/* The deck's suit marks the ledger labels too (phones show it as the card's corner index instead). */
-.cv-suit { margin-right:.42em; font:700 .82em/1 "Segoe UI Symbol","Apple Symbols",sans-serif; letter-spacing:0; color:var(--paper-2); }
-.cv-fact:is([data-suit="♥"], [data-suit="♦"]) .cv-suit { color:var(--red); }
-.cv-facts dd.cv-score { white-space:nowrap; overflow-wrap:normal; }
-@media (max-width:640px) {
-  .cv-suit { display:none; }
-  .cv-fact[data-k="player"] dd.is-long, .cv-fact[data-k="player"] dd.is-xlong { font:700 .76rem/1.12 var(--cond); letter-spacing:.01em; text-shadow:none; }
-  .cv-facts dd.cv-score.is-long { font-size:.9rem; }
-}
-@media (max-width:640px) {
-  /* The corner index keeps its own space: text never climbs into it. */
-  .cv-fact, .cv-fact:is([data-k="player"], [data-k="now"], [data-k="college"], [data-k="score"]) { padding-top:1.3rem; }
+  .cv-facts dd.is-xlong { font-size:.66rem; line-height:1.14; font-weight:600; }
+  .cv-fact[data-k="player"] dd { font-size:1.05rem; letter-spacing:.03em; text-shadow:1px 1px 0 var(--ink); }
+  .cv-fact[data-k="player"] dd:is(.is-long, .is-xlong) { font:700 .76rem/1.12 var(--cond); letter-spacing:.01em; text-shadow:none; }
   .cv-fact[data-k="player"] dd.is-xlong { font-size:.64rem; line-height:1.1; }
+  .cv-facts dd.cv-score { font-size:1.22rem; text-shadow:1px 1px 0 var(--ink); }
+  .cv-facts dd.cv-score.is-long { font-size:.9rem; }
+  .cv-fact[data-k="code"] dd { font-size:.56rem; line-height:1.25; letter-spacing:0; }
+
+  /* Wide and full-width cards: a size up. */
+  .cv-fact:is([data-shape="wide"], [data-shape="full"]) dt { font-size:.56rem; }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"]) dd { font-size:.9rem; line-height:1.15; }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"]) dd.is-long { font-size:.82rem; }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"]) dd.is-xlong { font-size:.72rem; line-height:1.18; }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"])[data-k="player"] dd:not(.is-long, .is-xlong) { font-size:1.5rem; }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"])[data-k="player"] dd.is-long { font-size:.9rem; }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"]) dd.cv-score { font-size:1.8rem; }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"]) dd.cv-score.is-long { font-size:1.4rem; }
+  .cv-fact:is([data-shape="wide"], [data-shape="full"])[data-k="code"] dd { font-size:.72rem; }
+
+  /* Big (2 × 2) cards: the headline size. */
+  .cv-fact[data-shape="big"] dt { font-size:.64rem; }
+  .cv-fact[data-shape="big"] dd { font-size:1rem; line-height:1.15; }
+  .cv-fact[data-shape="big"] dd.is-xlong { font-size:.8rem; line-height:1.18; }
+  .cv-fact[data-shape="big"][data-k="player"] dd:not(.is-long, .is-xlong) { font-size:1.9rem; }
+  .cv-fact[data-shape="big"][data-k="player"] dd.is-long { font-size:1rem; }
+  .cv-fact[data-shape="big"] dd.cv-score { font-size:2.5rem; }
+  .cv-fact[data-shape="big"] dd.cv-score.is-long { font-size:1.75rem; }
+
+  /* Tall (1 × 2) cards: room for the name to stand. */
+  .cv-fact[data-shape="tall"][data-k="player"] dd:not(.is-long, .is-xlong) { font-size:1.2rem; }
 }
-/* Three a row: the Issued card lies sideways too, so the last row is full. */
+/* The narrowest phones deal three to a row (factDeck.ts has layouts for it). */
 @media (max-width:359px) {
-  .cv-fact[data-k="issued"] { grid-column:span 2; aspect-ratio:7 / 5; background-position:center 28%; }
+  .cv-facts { --cols:3; }
 }

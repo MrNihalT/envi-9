@@ -151,3 +151,48 @@ test("my cards: remembered per device, matched to leaderboard places, never more
   assert.deepEqual(loadMyCards(), []);
   delete globalThis.localStorage;
 });
+
+// Phone deck: random layouts on an even grid.
+import { ALL_LAYOUTS, AREA, DECK_ART, areasOf, artFor, dealDeck, shapesOf } from "../src/envi9/scoreboard/card/factDeck.ts";
+
+test("every deck layout tiles its grid exactly, with all seven facts in rectangles", () => {
+  const facts = Object.values(AREA).sort().join("");
+  for (const [cols, layouts] of [[4, ALL_LAYOUTS.four], [3, ALL_LAYOUTS.three]]) {
+    for (const layout of layouts) {
+      const rows = layout.map((row) => row.split(" "));
+      // Every row fills every column: no holes, no ragged rows.
+      for (const row of rows) assert.equal(row.length, cols, layout.join(" / "));
+      assert.equal([...new Set(rows.flat())].sort().join(""), facts, layout.join(" / "));
+      // Each fact covers a full rectangle (what grid-template-areas requires).
+      for (const name of new Set(rows.flat())) {
+        const cells = rows.flatMap((row, y) => row.map((cell, x) => (cell === name ? [x, y] : null)).filter(Boolean));
+        const xs = cells.map(([x]) => x), ys = cells.map(([, y]) => y);
+        const width = Math.max(...xs) - Math.min(...xs) + 1, height = Math.max(...ys) - Math.min(...ys) + 1;
+        assert.equal(cells.length, width * height, `${name} in ${layout.join(" / ")}`);
+      }
+      // The college always gets room: never a single card.
+      assert.notEqual(shapesOf(layout).c, "single", layout.join(" / "));
+    }
+  }
+});
+
+test("deck art suits each card's shape, never repeats, and never uses the football poster", () => {
+  assert.ok(DECK_ART.every((src) => src.startsWith("/images/characters/web/") && src.endsWith(".webp")));
+  assert.ok(!DECK_ART.some((src) => /messi|efootball/i.test(src)));
+  for (let seed = 1; seed <= 60; seed++) {
+    let state = seed;
+    const random = () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
+    const deal = dealDeck(random);
+    for (const layout of [deal.layout4, deal.layout3]) {
+      const { shapes, art } = artFor(layout, deal);
+      const images = Object.values(art);
+      assert.equal(new Set(images).size, images.length, "no image twice in one deal");
+      for (const [name, shape] of Object.entries(shapes)) {
+        if (shape === "full") assert.match(art[name], /107eb52684123b00ac25fffc4f03d779/);
+        else if (shape === "wide") assert.ok(!/(harley|riddler|penguin|joker-dc|quinn|constantine)/.test(art[name]), `${name} wide got a portrait`);
+      }
+    }
+  }
+  // A missing fact leaves its cell empty instead of breaking the grid.
+  assert.equal(areasOf(["p c c s", "n r d k"], new Set(["p", "c", "s", "n", "r", "k"])), '"p c c s" "n r . k"');
+});

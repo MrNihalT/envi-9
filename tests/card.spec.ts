@@ -319,18 +319,31 @@ test("Verify page: a laptop screen holds the whole page; a phone shows the facts
   await page.setViewportSize({ width: 390, height: 844 });
   const facts = page.locator(".cv-fact");
   await expect(facts).toHaveCount(7);
-  const faces = await facts.evaluateAll((cards) => cards.map((card) => {
-    const box = card.getBoundingClientRect();
-    return { ratio: box.height / box.width, art: getComputedStyle(card).backgroundImage };
-  }));
-  // Portrait playing cards, except the college card lying sideways; each with a rogue portrait behind it.
-  for (const [index, face] of faces.entries()) {
-    if (index === 1) expect(face.ratio).toBeLessThan(1);
-    else expect(face.ratio).toBeGreaterThan(1.3);
-    expect(face.art).toMatch(/\/images\/footer\/cards\/[\w-]+\.webp/);
-  }
-  // Two rows of small cards, not a tall list.
-  expect((await page.locator(".cv-facts").boundingBox())!.height).toBeLessThan(300);
+  const deck = await page.locator(".cv-facts").evaluate((list) => {
+    const cards = [...list.querySelectorAll<HTMLElement>(".cv-fact")].map((card) => ({ box: card.getBoundingClientRect(), card }));
+    const gaps = new Set<number>();
+    for (const a of cards) for (const b of cards) {
+      if (a === b) continue;
+      const sideBySide = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 2 && b.box.left >= a.box.right - 1;
+      const stacked = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 2 && b.box.top >= a.box.bottom - 1;
+      if (sideBySide && b.box.left - a.box.right < 20) gaps.add(Math.round(b.box.left - a.box.right));
+      if (stacked && b.box.top - a.box.bottom < 20) gaps.add(Math.round(b.box.top - a.box.bottom));
+    }
+    const box = list.getBoundingClientRect();
+    return {
+      gaps: [...gaps],
+      // The cards reach the deck's right and bottom edges: no holes left by the layout.
+      filled: Math.abs(Math.max(...cards.map((c) => c.box.right)) - box.right) < 1 && Math.abs(Math.max(...cards.map((c) => c.box.bottom)) - box.bottom) < 1,
+      art: cards.map(({ card }) => getComputedStyle(card).backgroundImage),
+      shapes: cards.map(({ card }) => card.dataset.shape),
+    };
+  });
+  // One gutter, the same across and down, whichever layout this visit dealt.
+  expect(deck.gaps).toEqual([8]);
+  expect(deck.filled).toBe(true);
+  for (const art of deck.art) expect(art).toMatch(/\/images\/characters\/web\/[\w-]+\.webp/);
+  expect(new Set(deck.art).size).toBe(7);
+  expect(deck.shapes.every(Boolean)).toBe(true);
 });
 
 test("Verify page: a made-up card still offers the game, with no challenge to share", async ({ page }) => {

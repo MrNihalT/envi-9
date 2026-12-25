@@ -6,9 +6,11 @@ import "@fontsource/barlow/latin-500.css";
 import "@fontsource/barlow/latin-700.css";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
+import type { CardData } from "../types";
 import { shortCode } from "./cardStyle";
 import { CardActions } from "./CardActions";
 import { CardChallenge } from "./CardChallenge";
+import { AREA, areasOf, artFor, dealDeck, type FactKey, type Shape } from "./factDeck";
 import { CARD_WORDMARK, EnviCard, MissingCard } from "./EnviCard";
 import { cardIdFromPath, cardVerifyUrl } from "./links";
 import { useCard } from "./useCard";
@@ -18,15 +20,17 @@ const format = (value: number) => value.toLocaleString("en-IN");
 
 /** Laptops and larger: the page fits one screen, and the card scales to the height it is given. */
 const ONE_SCREEN = "(min-width: 1024px) and (min-height: 560px)";
-function useOneScreen() {
-  const [match, setMatch] = useState(() => matchMedia(ONE_SCREEN).matches);
+/** Phones narrower than 360 px deal the facts three to a row instead of four. */
+const NARROW_DECK = "(max-width: 359px)";
+function useMedia(media: string) {
+  const [match, setMatch] = useState(() => matchMedia(media).matches);
   useEffect(() => {
-    const query = matchMedia(ONE_SCREEN);
+    const query = matchMedia(media);
     const update = () => setMatch(query.matches);
     update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
-  }, []);
+  }, [media]);
   return match;
 }
 
@@ -48,6 +52,50 @@ const EVIDENCE = [
 ];
 const rankText = (rank: number | null | undefined) => (rank ? `#${rank}` : "not in the top three");
 
+/**
+ * The verified facts. Laptops and tablets read them as a ledger; phones deal them as a deck of cards whose layout
+ * (`layout`), card shapes and art change on every visit.
+ */
+function CardFacts({ card, layout, shapes, art }: {
+  card: CardData;
+  layout: string[];
+  shapes: Record<string, Shape>;
+  art: Record<string, string>;
+}) {
+  const facts: { key: FactKey; label: string; value: string }[] = [
+    { key: "player", label: "Player", value: card.playerName },
+    { key: "college", label: "College", value: card.college },
+    { key: "score", label: "Score", value: format(card.score) },
+    { key: "now", label: "Rank now", value: rankText(card.currentRank) },
+    { key: "issued-rank", label: "Rank when issued", value: rankText(card.issuedRank) },
+    ...(card.submittedAtIst ? [{ key: "issued" as const, label: "Issued", value: card.submittedAtIst }] : []),
+    { key: "code", label: "Card code", value: shortCode(card.cardId) },
+  ];
+  const present = new Set<string>(facts.map(({ key }) => AREA[key]));
+  return (
+    <div className="cv-deck">
+      <dl className="cv-facts" style={{ "--areas": areasOf(layout, present) } as CSSProperties}>
+        {facts.map(({ key, label, value }, index) => (
+          <div
+            key={key}
+            className="cv-fact"
+            data-k={key}
+            data-shape={shapes[AREA[key]]}
+            data-suit={SUITS[index % 4]}
+            style={{ "--area": AREA[key], "--art": `url("${art[AREA[key]]}")` } as CSSProperties}
+          >
+            <dt>
+              <span className="cv-suit" aria-hidden="true">{SUITS[index % 4]}</span>
+              {label}
+            </dt>
+            <dd className={factClass(key, value)}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 /** Sets (or adds) one meta tag. setAttribute keeps player text as plain text. */
 function setMeta(attribute: "name" | "property", key: string, content: string) {
   let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
@@ -67,10 +115,14 @@ export function CardVerifyPage() {
   const cardId = cardIdFromPath(location.pathname);
   const { state, retry } = useCard(cardId);
   const frontRef = useRef<HTMLDivElement>(null);
-  const oneScreen = useOneScreen();
+  const oneScreen = useMedia(ONE_SCREEN);
+  const narrowDeck = useMedia(NARROW_DECK);
   const fit = oneScreen ? "contain" : "width";
-  // One deal per visit: five rogues for the challenge hand, seven behind the fact cards (phones), all different.
-  const deal = useMemo(() => dealRogues(12), []);
+  // One deal per visit: the challenge hand, and the phone deck's layout and art (a new layout on every refresh).
+  const hand = useMemo(() => dealRogues(5), []);
+  const deck = useMemo(() => dealDeck(), []);
+  const layout = narrowDeck ? deck.layout3 : deck.layout4;
+  const { shapes, art } = useMemo(() => artFor(layout, deck), [layout, deck]);
 
   useEffect(() => {
     const card = state.kind === "ok" ? state.card : null;
@@ -143,34 +195,8 @@ export function CardVerifyPage() {
 
         <section className="cv-info">
           <h1 className="cv-title">Certificate check</h1>
-          {(state.kind === "ok" || state.kind === "notfound") && <CardChallenge card={card} hand={deal.slice(0, 5)} />}
-          {card && (
-            <dl className="cv-facts">
-              {[
-                { key: "player", label: "Player", value: card.playerName },
-                { key: "college", label: "College", value: card.college },
-                { key: "score", label: "Score", value: format(card.score) },
-                { key: "now", label: "Rank now", value: rankText(card.currentRank) },
-                { key: "issued-rank", label: "Rank when issued", value: rankText(card.issuedRank) },
-                ...(card.submittedAtIst ? [{ key: "issued", label: "Issued", value: card.submittedAtIst }] : []),
-                { key: "code", label: "Card code", value: shortCode(card.cardId) },
-              ].map(({ key, label, value }, index) => (
-                <div
-                  key={key}
-                  className="cv-fact"
-                  data-k={key}
-                  data-suit={SUITS[index % 4]}
-                  style={{ "--art": `url("${deal[5 + index]}")` } as CSSProperties}
-                >
-                  <dt>
-                    <span className="cv-suit" aria-hidden="true">{SUITS[index % 4]}</span>
-                    {label}
-                  </dt>
-                  <dd className={factClass(key, value)}>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          {(state.kind === "ok" || state.kind === "notfound") && <CardChallenge card={card} hand={hand} />}
+          {card && <CardFacts card={card} layout={layout} shapes={shapes} art={art} />}
           <div className="cv-close">
             <div className="cv-close-text">
               <p className="cv-help">
