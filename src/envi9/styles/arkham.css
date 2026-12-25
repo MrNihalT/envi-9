@@ -1,6 +1,6 @@
 /* ENVI 9 / Arkham visual system. Existing animation owners remain unchanged. */
-@font-face { font-family:"Anton"; src:url('../assets/fonts/Anton-Regular.ttf') format('truetype'); font-style:normal; font-weight:400; font-display:swap; }
-@font-face { font-family:"Fraunces"; src:url('../assets/fonts/Fraunces-Latin.ttf') format('truetype'); font-style:normal; font-weight:100 900; font-display:swap; }
+@font-face { font-family:"Anton"; src:url('../assets/fonts/Anton-Regular.woff2') format('woff2'); font-style:normal; font-weight:400; font-display:swap; }
+@font-face { font-family:"Fraunces"; src:url('../assets/fonts/Fraunces-Latin.woff2') format('woff2-variations'), url('../assets/fonts/Fraunces-Latin.woff2') format('woff2'); font-style:normal; font-weight:100 900; font-display:swap; }
 @font-face { font-family:"Cinzel"; src:url('../assets/fonts/Cinzel-Latin-700.woff2') format('woff2'); font-style:normal; font-weight:700; font-display:swap; }
 .envi9 { --ink:#080d0e; --paper:#f4f0df; --sub:#b7c1b4; --pink:#c6da73; --line:#526044; --arkham-display:"Fraunces",Georgia,serif; --display:var(--arkham-display); background:#080d0e; color:var(--paper); font-family:"Barlow",Arial,sans-serif; }
 .envi9 .wrap { width:min(1360px,89%); }

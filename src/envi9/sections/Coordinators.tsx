@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Bug, LifeBuoy, Mail, Phone, Search, X } from "lucide-react";
 import { useModalDialog } from "../components/useModalDialog";
 import { emailParts, telOf } from "../data/contacts";
@@ -66,7 +66,7 @@ function CrewDialog({ desk, onClose, onGeneralSupport }: { desk: Desk; onClose: 
   return <dialog ref={dialog} className="support-dialog" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}
     onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <motion.div className="support-panel support-panel-modal" data-accent={paletteOf(desk)}
+    <m.div className="support-panel support-panel-modal" data-accent={paletteOf(desk)}
       initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
       exit={reduced ? undefined : { opacity: 0, y: 6 }} transition={{ duration: reduced ? 0 : .18 }}>
       <button ref={close} type="button" className="support-close" onClick={onClose} aria-label="Close crew contacts"><X size={21} aria-hidden="true" /></button>
@@ -81,7 +81,7 @@ function CrewDialog({ desk, onClose, onGeneralSupport }: { desk: Desk; onClose: 
           ? <ul className="support-people" role="list">{desk.people.map(person => <PersonRow key={person.id} person={person} desk={desk} />)}</ul>
           : <p className="support-empty">Coordinators for {desk.title} will be announced. In the meantime, contact <button type="button" onClick={onGeneralSupport}>General support</button>.</p>}
       </div>
-    </motion.div>
+    </m.div>
   </dialog>;
 }
 

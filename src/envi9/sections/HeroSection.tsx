@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { CalendarDays, Layers3, MapPin } from "lucide-react";
 import { ParallaxLayer } from "../components/ParallaxLayer";
 
@@ -34,7 +34,7 @@ export function HeroSection({ reveal = true }: { reveal?: boolean }) {
       <ParallaxLayer className="deck-stage" speed={-.22}>
         <div className="deck-print"><span className="deck-note" aria-hidden="true">PICK A SIDE.</span>
           <div className="deck-back" aria-hidden="true"><div className="diamond-back"/></div>
-          <motion.button type="button" className="hero-flip" aria-label="Flip the Joker and Harley card" aria-pressed={flipped}
+          <m.button type="button" className="hero-flip" aria-label="Flip the Joker and Harley card" aria-pressed={flipped}
             onClick={() => setFlipped(value => !value)} animate={{ rotateY: flipped ? 180 : 0 }}
             transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 110, damping: 19 }}>
           <span className="deck-face hero-card-front" aria-hidden="true">
@@ -54,7 +54,7 @@ export function HeroSection({ reveal = true }: { reveal?: boolean }) {
             <span className="card-suits">YOUR MOVE.</span>
             <span className="card-index inverse">J<small>♠</small></span>
           </span>
-          </motion.button>
+          </m.button>
           <span className="hero-flip-hint">{flipped ? "HARLEY IS IN PLAY" : "EVERY CARD HAS A SECOND SIDE"}<b> TAP TO FLIP ↻</b></span>
         </div>
       </ParallaxLayer>

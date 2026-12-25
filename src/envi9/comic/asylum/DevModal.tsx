@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { Github, Globe, Instagram, Link as LinkIcon, Linkedin, Mail, MessageCircle, Phone, Twitter, X } from "lucide-react";
 import "@fontsource/shantell-sans/latin-500.css";
@@ -100,9 +100,9 @@ export function DevModal({ member, index, onClose }: { member: CrewMember; index
 
   return <dialog ref={dialog} className="asy-lightbox dv-modal" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}>
-    <motion.div className="dv-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .18 }}
+    <m.div className="dv-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .18 }}
       onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <motion.article className="dv-sheet" initial={reduced ? false : { opacity: 0, scale: .94, rotate: -1.5 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
+      <m.article className="dv-sheet" initial={reduced ? false : { opacity: 0, scale: .94, rotate: -1.5 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
         exit={reduced ? { opacity: 0 } : { opacity: 0, scale: .96 }} transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 30 }}>
         <header className={`dv-head cb-pat cb-pat-${PATTERNS[index % PATTERNS.length]}`}>
           <div className="dv-plate">
@@ -140,7 +140,7 @@ export function DevModal({ member, index, onClose }: { member: CrewMember; index
             {skills.length > 0 && <ul className="dv-skills" aria-label="Skills">{skills.map(skill => <li key={skill}>{skill}</li>)}</ul>}
           </div>
         </div>
-      </motion.article>
-    </motion.div>
+      </m.article>
+    </m.div>
   </dialog>;
 }

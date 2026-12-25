@@ -4,8 +4,8 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import * as THREE from "three";
-import archiveArtwork from "../assets/joker-harley-archive.jpg";
-import jokerArtwork from "../assets/joker-playing-card.jpg";
+import archiveArtwork from "../assets/joker-harley-archive.webp";
+import jokerArtwork from "../assets/joker-playing-card.webp";
 import { events } from "../data/events";
 import { sponsors } from "../data/sponsors";
 import type { Envi9Event } from "../data/types";
@@ -453,7 +453,14 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
       }
       texture.needsUpdate = true;
     };
-    image.src = currentPoster?.src ?? displayPoster(event.eventPoster!);
+    // Organizer posters hang in the hall from WebP copies sized for the canvas (posters/hall/, 1024 px wide); the event
+    // dialog keeps the full-size originals. A poster without a copy yet falls back to its original.
+    const original = currentPoster?.src ?? displayPoster(event.eventPoster!);
+    const hallCopy = currentPoster && /^\/posters\/[^/]+\.jpe?g$/.test(original) ? original.replace(/^\/posters\//, "/posters/hall/").replace(/\.jpe?g$/, ".webp") : null;
+    if (hallCopy) image.onerror = () => { image.onerror = null; image.src = original; };
+    // The posters hang deep in the hall (their placeholder card shows until they arrive), so they start downloading
+    // only once the scene reports ready: before that, the bandwidth goes to the textures the opening view waits for.
+    afterSceneReady(() => { image.src = hallCopy ?? original; });
   }
   return texture;
 }
@@ -724,14 +731,22 @@ function floorStainTexture(mobile = false) {
   return new THREE.CanvasTexture(canvas);
 }
 
+/**
+ * Phones (a short screen side of 600 px or less, in either orientation) load the painted textures from /m/: copies at
+ * 60% resolution, about a third of the bytes. On a phone screen each wall covers far fewer pixels than the originals hold,
+ * and the scene waits for every texture before the intro lifts.
+ */
+const phoneArt = typeof screen !== "undefined" && Math.min(screen.width, screen.height) <= 600;
+const art = (name: string) => (phoneArt ? "/m/" : "/") + name;
+
 function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingManager) {
   const textureLoader = new THREE.TextureLoader(manager);
-  const stoneMap = textureLoader.load("/asylum-aged-stone.webp");
+  const stoneMap = textureLoader.load(art("asylum-aged-stone.webp"));
   stoneMap.colorSpace = THREE.SRGBColorSpace;
   stoneMap.wrapS = stoneMap.wrapT = THREE.RepeatWrapping;
   stoneMap.repeat.set(2, 1.5);
   stoneMap.anisotropy = mobile ? 1 : 4;
-  const hallStoneMap = textureLoader.load("/asylum-aged-stone.webp");
+  const hallStoneMap = textureLoader.load(art("asylum-aged-stone.webp"));
   hallStoneMap.colorSpace = THREE.SRGBColorSpace;
   hallStoneMap.wrapS = hallStoneMap.wrapT = THREE.RepeatWrapping;
   hallStoneMap.repeat.set(7, 1);
@@ -767,22 +782,22 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const posterTextures: THREE.Texture[] = [];
   const muralMaps = {
     joker: jokerMuralTexture(manager, mobile),
-    harley: textureLoader.load("/harley-wall-mural.webp"),
-    drip: textureLoader.load("/seriousGraffiti.webp"),
+    harley: textureLoader.load(art("harley-wall-mural.webp")),
+    drip: textureLoader.load(art("seriousGraffiti.webp")),
   };
   Object.values(muralMaps).forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
   const floorMaskMaps = [
-    textureLoader.load("/floor-mask-clown.webp"),
-    textureLoader.load("/floor-mask-joker.webp"),
+    textureLoader.load(art("floor-mask-clown.webp")),
+    textureLoader.load(art("floor-mask-joker.webp")),
   ];
   floorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
-  const doorMaskMaps = [1, 2, 3].map(index => textureLoader.load(`/door-clown-mask-${index}.webp`));
+  const doorMaskMaps = [1, 2, 3].map(index => textureLoader.load(art(`door-clown-mask-${index}.webp`)));
   doorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
   const doorMaskMaterials = doorMaskMaps.map(map => new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: .08, side: THREE.DoubleSide, roughness: .8, metalness: .03, emissive: 0x29231e, emissiveIntensity: .12 }));
   const doorMaskBacking = new THREE.MeshStandardMaterial({ color: 0x292b27, roughness: .96 });
   materials.push(...doorMaskMaterials, doorMaskBacking);
   const wantedMap = wantedTexture(mobile);
-  const harleyGateMap = textureLoader.load("/harley-gate-portrait.webp");
+  const harleyGateMap = textureLoader.load(art("harley-gate-portrait.webp"));
   harleyGateMap.colorSpace = THREE.SRGBColorSpace;
   harleyGateMap.anisotropy = mobile ? 1 : 4;
   const archiveWidth = 3.5;
@@ -902,7 +917,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     frame.add(portrait);
     return frame;
   };
-  const ivyMap = textureLoader.load("/asylum-ivy-original.webp");
+  const ivyMap = textureLoader.load(art("asylum-ivy-original.webp"));
   ivyMap.colorSpace = THREE.SRGBColorSpace;
   ivyMap.anisotropy = mobile ? 1 : 4;
   const crackMap = crackDecalTexture(mobile);
@@ -1453,6 +1468,22 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
  * Tells the intro curtain (JokerIntroLoader) that the opening view is on screen: the first textured frame has
  * been presented, or there is nothing 3D to wait for (no WebGL, reduced motion, or the page opened below the scene).
  */
+/** Runs `start` once the scene has reported its first textured frame, or the intro has lifted (whichever is first). */
+function afterSceneReady(start: () => void) {
+  const root = document.documentElement.dataset;
+  if (root.envi9SceneReady === "true" || root.envi9IntroDone === "true") { start(); return; }
+  let started = false;
+  const once = () => {
+    if (started) return;
+    started = true;
+    window.removeEventListener("envi9-scene-ready", once);
+    window.removeEventListener("envi9-intro-done", once);
+    start();
+  };
+  window.addEventListener("envi9-scene-ready", once);
+  window.addEventListener("envi9-intro-done", once);
+}
+
 function announceSceneReady() {
   if (document.documentElement.dataset.envi9SceneReady === "true") return;
   document.documentElement.dataset.envi9SceneReady = "true";

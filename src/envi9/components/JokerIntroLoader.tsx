@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { INTRO_FONTS, INTRO_STYLES } from "./introStyles";
 import "../styles/intro-multiverse.css";
@@ -65,6 +65,7 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
     if (finished.current) return;
     finished.current = true;
     delete document.documentElement.dataset.envi9IntroRun;
+    document.documentElement.dataset.envi9IntroDone = "true";
     window.dispatchEvent(new Event("envi9-intro-done"));
     revealRef.current(true);
     setVisible(false);
@@ -163,7 +164,7 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
     setBlocking(false);
     if (returnFocus.current) requestAnimationFrame(() => document.getElementById("main")?.focus());
   }}>
-    {visible && <motion.div className={`intro-overlay multiverse-intro${step < 0 ? " multiverse-waiting" : ""}`} aria-label="ENVI 9 introduction" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
+    {visible && <m.div className={`intro-overlay multiverse-intro${step < 0 ? " multiverse-waiting" : ""}`} aria-label="ENVI 9 introduction" initial={false} exit={{ clipPath: "inset(0 0 100% 0)" }}
       transition={{ duration: 0 }}>
       <span className="multiverse-status" role="status">Entering ENVI 9</span>
       <div className="multiverse-stage" aria-hidden="true">
@@ -182,6 +183,6 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
       </div>
       <span className="multiverse-wait" aria-hidden="true">Opening the gates</span>
       <button ref={skipRef} className="multiverse-skip" type="button" onClick={() => { returnFocus.current = document.activeElement === skipRef.current; finish(); }}>Skip intro <span aria-hidden="true">↗</span></button>
-    </motion.div>}
+    </m.div>}
   </AnimatePresence>;
 }

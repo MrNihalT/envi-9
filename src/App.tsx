@@ -1,5 +1,5 @@
 import { lazy, Suspense, useLayoutEffect } from "react";
-import { MotionConfig } from "motion/react";
+import { LazyMotion, MotionConfig } from "motion/react";
 import { SmoothScrollWrapper } from "./envi9/components/SmoothScrollWrapper";
 import { JokerIntroLoader } from "./envi9/components/JokerIntroLoader";
 import { StoryExperience } from "./envi9/sections/StoryExperience";
@@ -30,7 +30,13 @@ const isMadShot = /^\/mad-shot\/?$/.test(location.pathname);
 const CardVerifyPage = lazy(() => import("./envi9/scoreboard/card/CardVerifyPage").then(module => ({ default: module.CardVerifyPage })));
 const isCardCheck = CARDS_ENABLED && /^\/card\/[^/]+\/?$/.test(location.pathname);
 
+const loadMotionFeatures = () => import("./envi9/motionFeatures").then(module => module.default);
+
 export default function App() {
+  return <LazyMotion features={loadMotionFeatures} strict><Route /></LazyMotion>;
+}
+
+function Route() {
   if (isMadShot) return <MotionConfig reducedMotion="user">
     <Suspense fallback={<div style={{ minHeight: "100svh", background: "#150c22" }} />}><MadShotPage /></Suspense>
   </MotionConfig>;

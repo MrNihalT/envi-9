@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { ArrowLeft, Maximize2, Search, X } from "lucide-react";
 import gsap from "gsap";
@@ -191,10 +191,10 @@ function EvidenceSheet({ section, from, onClose }: { section: EvidenceSection; f
   const away = { opacity: 0, scale: .22, x: from.x, y: from.y, rotate: -7 };
   return <dialog ref={dialog} className="asy-lightbox cb-ev-modal" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}>
-    <motion.div className="asy-lightbox-backdrop cb-ev-modal-backdrop"
+    <m.div className="asy-lightbox-backdrop cb-ev-modal-backdrop"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .2 }}
       onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <motion.section className={`cb-cell cb-ev-sheet cb-case-doc${section.tone === "paper" ? "" : " cb-case-dark"}${section.image ? " cb-ev-sheet-image" : ""}`}
+      <m.section className={`cb-cell cb-ev-sheet cb-case-doc${section.tone === "paper" ? "" : " cb-case-dark"}${section.image ? " cb-ev-sheet-image" : ""}`}
         initial={reduced ? false : away} animate={{ opacity: 1, scale: 1, x: 0, y: 0, rotate: -1 }} exit={reduced ? { opacity: 0 } : away}
         transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 330, damping: 27 }}>
         <div className={`cb-frame cb-tone-${section.tone}`}>
@@ -206,8 +206,8 @@ function EvidenceSheet({ section, from, onClose }: { section: EvidenceSection; f
             <div className="cb-ev-sheet-body">{section.body}</div>
           </div>
         </div>
-      </motion.section>
-    </motion.div>
+      </m.section>
+    </m.div>
   </dialog>;
 }
 

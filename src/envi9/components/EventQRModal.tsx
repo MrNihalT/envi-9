@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, MessageCircle, Phone, X } from "lucide-react";
 import type { Envi9Event } from "../data/types";
 import { categorySuits, dialogArt, fileNumber, known, type EventDetails } from "../data/eventMeta";
@@ -82,18 +82,18 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
 
   return <dialog ref={dialogRef} className="payment-dialog" aria-label={event.title + " event card"}
     onCancel={e => { e.preventDefault(); onClose(); }}>
-    <motion.div className="evd-overlay" data-category={event.category} data-event={event.id}
+    <m.div className="evd-overlay" data-category={event.category} data-event={event.id}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: reducedMotion ? 0 : .18 }}
       onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <motion.article className="evd-panel evd-playing-card"
+      <m.article className="evd-panel evd-playing-card"
         initial={reducedMotion ? false : { opacity: 0, y: 24, scale: .97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: reducedMotion ? 0 : 16, scale: reducedMotion ? 1 : .98 }}
         transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 30 }}>
         <button type="button" onClick={onClose} aria-label="Close event card" className="evd-close"><X aria-hidden="true" size={22} /></button>
         <AnimatePresence mode="wait" initial={false}>
-          {!flipped ? <motion.div key="front" className="evd-card-face evd-card-front"
+          {!flipped ? <m.div key="front" className="evd-card-face evd-card-front"
             onClick={e => tapCard(e, true)}
             initial={reducedMotion ? false : { rotateY: -90, opacity: 0 }}
             animate={{ rotateY: 0, opacity: 1 }}
@@ -160,7 +160,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                 <span>Flip for rules</span><ArrowRight aria-hidden="true" size={16} />
               </button>
             </footer>
-          </motion.div> : <motion.div key="back" className="evd-card-face evd-card-back"
+          </m.div> : <m.div key="back" className="evd-card-face evd-card-back"
             onClick={e => tapCard(e, false)}
             initial={reducedMotion ? false : { rotateY: -90, opacity: 0 }}
             animate={{ rotateY: 0, opacity: 1 }}
@@ -193,9 +193,9 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                 <ArrowLeft aria-hidden="true" size={16} /><span>Flip to details</span>
               </button>
             </footer>
-          </motion.div>}
+          </m.div>}
         </AnimatePresence>
-      </motion.article>
-    </motion.div>
+      </m.article>
+    </m.div>
   </dialog>;
 }

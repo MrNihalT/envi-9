@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -42,7 +42,7 @@ export function EventsSection() {
     <div className="programme-heading"><h2 className="section-title" id="events-title">Choose your <em>challenge.</em></h2><p>Ten events await inside Arkham.</p></div>
     <div className="preview-banner" role="note"><span className="preview-spark" aria-hidden="true">✦</span><p><strong>Preview lineup.</strong> Event names are supplied by the organizers. Formats, dates, times, fees, venues and registration details will be confirmed.</p></div>
     <div className="event-filters" role="group" aria-label="Filter events">{categories.map(item => <button type="button" key={item} aria-pressed={category === item} onClick={() => setCategory(item)}>
-      {category === item && <motion.span className="event-filter-active" layoutId="event-filter" transition={reduce ? {duration:0} : {type:"spring",stiffness:360,damping:32}}/>}
+      {category === item && <m.span className="event-filter-active" layoutId="event-filter" transition={reduce ? {duration:0} : {type:"spring",stiffness:360,damping:32}}/>}
       <span>{item}</span><small>{programme.filter(event => event.category === item).length}</small>
     </button>)}</div>
     <div className="event-grid" aria-live="polite">{visible.map((e,i) =>
@@ -115,14 +115,14 @@ export function ScheduleTimeline() {
         {days.map(({ id, date, label }) => <button type="button" key={id} id={`day-${id}`} role="tab"
           aria-selected={day === id} aria-controls={`programme-${id}`} tabIndex={id === day ? 0 : -1}
           onClick={() => setDay(id)} onKeyDown={keyboard}>
-          {id === day && <motion.span className="schedule-day-glass" layoutId="festival-day" aria-hidden="true" transition={{ duration: reduce ? 0 : .2 }} />}
+          {id === day && <m.span className="schedule-day-glass" layoutId="festival-day" aria-hidden="true" transition={{ duration: reduce ? 0 : .2 }} />}
           <strong>{date}</strong>
           <span>{label}</span>
         </button>)}
       </div>
     </div>
     {days.map(({ id, label, date }) => <div key={id} role="tabpanel" id={`programme-${id}`} aria-labelledby={`day-${id}`} hidden={id !== day}>
-      {id === day && <motion.div className="schedule-programme" initial={reduce ? false : { opacity: .65, y: 5 }}
+      {id === day && <m.div className="schedule-programme" initial={reduce ? false : { opacity: .65, y: 5 }}
         animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : .2 }}>
         <header className="schedule-programme-head">
           <h3>{label}</h3>
@@ -132,7 +132,7 @@ export function ScheduleTimeline() {
           <ScheduleEntries events={entries} open={select} />
           <p className="schedule-programme-note"><strong>Hackathon:</strong> time and venue are pending.</p>
         </> : <p className="schedule-programme-note">The school science fest is for school students. The programme and times will be announced.</p>}
-      </motion.div>}
+      </m.div>}
     </div>)}
     {preEvents.length > 0 && <section className="schedule-programme schedule-pre-event" aria-labelledby="schedule-pre-event-title">
       <header className="schedule-programme-head">

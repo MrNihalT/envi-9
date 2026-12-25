@@ -71,9 +71,19 @@ export function useStorySound() {
     }).catch(() => {});
   }, [loadAudio]);
 
-  // Decode the recorded strikes before the first scroll. The first user gesture
-  // only needs to unlock playback in browsers that suspend new AudioContexts.
-  useEffect(() => { loadAudio(); }, [loadAudio]);
+  // Decode the recorded strikes before the first scroll, but only once the intro curtain lifts: the sample is about
+  // 700 KB, and while the intro runs the 3D scene needs that bandwidth (nobody can walk yet). A gesture before then
+  // loads it at once through readyAudio. The first gesture also unlocks playback where new AudioContexts start suspended.
+  useEffect(() => {
+    if (document.documentElement.dataset.envi9IntroDone === "true") { loadAudio(); return; }
+    const load = () => loadAudio();
+    window.addEventListener("envi9-intro-done", load, { once: true });
+    const fallback = window.setTimeout(load, 25000);
+    return () => {
+      window.removeEventListener("envi9-intro-done", load);
+      clearTimeout(fallback);
+    };
+  }, [loadAudio]);
 
   const walk = useCallback((travel: number) => {
     if (!enabled || travel <= 0 || document.hidden) return;

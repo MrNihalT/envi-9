@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
@@ -46,10 +46,10 @@ function LightboxDialog({ items, index, onChange, onClose, label = "Archive phot
       if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
       if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
     }}>
-    <motion.div className="asy-lightbox-backdrop" data-lenis-prevent
+    <m.div className="asy-lightbox-backdrop" data-lenis-prevent
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .18 }}
       onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <motion.figure key={index} className="asy-lightbox-frame"
+      <m.figure key={index} className="asy-lightbox-frame"
         initial={reduced ? false : { opacity: 0, scale: .96 }} animate={{ opacity: 1, scale: 1 }}
         transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 30 }}>
         {item.src && !item.placeholder
@@ -61,12 +61,12 @@ function LightboxDialog({ items, index, onChange, onClose, label = "Archive phot
           {item.original && <a className="asy-lightbox-original" href={item.original} target="_blank" rel="noopener noreferrer">Open original file<span className="asy-sr"> (opens in a new tab)</span></a>}
           {items.length > 1 && <span className="asy-lightbox-count">{index + 1} / {items.length}</span>}
         </figcaption>
-      </motion.figure>
+      </m.figure>
       <button type="button" className="asy-icon-btn asy-lightbox-close" onClick={onClose} aria-label="Close viewer"><X aria-hidden="true" /></button>
       {items.length > 1 && <>
         <button type="button" className="asy-icon-btn asy-lightbox-prev" onClick={() => step(-1)} aria-label="Previous photograph"><ChevronLeft aria-hidden="true" /></button>
         <button type="button" className="asy-icon-btn asy-lightbox-next" onClick={() => step(1)} aria-label="Next photograph"><ChevronRight aria-hidden="true" /></button>
       </>}
-    </motion.div>
+    </m.div>
   </dialog>;
 }

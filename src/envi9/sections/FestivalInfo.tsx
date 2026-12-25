@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { EventQRModal } from "../components/EventQRModal";
-import jokerArtwork from "../assets/joker-playing-card.jpg";
+import jokerArtwork from "../assets/joker-playing-card.webp";
 import { events } from "../data/events";
 import type { Envi9Event } from "../data/types";
 // Text suits stay crisp at small sizes; the icon versions read as near-identical blobs.

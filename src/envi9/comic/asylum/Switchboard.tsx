@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useLenis } from "lenis/react";
 import { Mail, MessageCircle, Phone, Search, X } from "lucide-react";
 import { extensions, generalExtension, operatorCount, searchOperators, type Extension, type Line, type Operator, type SearchHit } from "./data/switchboard";
@@ -74,10 +74,10 @@ function OperatorModal({ ext, pattern, onGeneral, onClose }: { ext: Extension; p
 
   return <dialog ref={dialog} className="asy-lightbox cb-switch-modal" aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}>
-    <motion.div className="asy-lightbox-backdrop cb-switch-modal-backdrop" data-lenis-prevent
+    <m.div className="asy-lightbox-backdrop cb-switch-modal-backdrop" data-lenis-prevent
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .18 }}
       onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <motion.section key={ext.id} className={`cb-switch-sheet cb-jack-${ext.kind}`}
+      <m.section key={ext.id} className={`cb-switch-sheet cb-jack-${ext.kind}`}
         initial={reduced ? false : { opacity: 0, scale: .94, rotate: -2 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
         transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 28 }}>
         <header className={`cb-switch-sheet-head cb-pat cb-pat-${pattern}`}>
@@ -100,8 +100,8 @@ function OperatorModal({ ext, pattern, onGeneral, onClose }: { ext: Extension; p
                 {generalExtension && ext.kind !== "help" && <> Until then, ring <button type="button" onClick={onGeneral}>{generalExtension.code} {generalExtension.title}</button>.</>}
               </p>}
         </div>
-      </motion.section>
-    </motion.div>
+      </m.section>
+    </m.div>
   </dialog>;
 }
 

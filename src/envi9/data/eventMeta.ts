@@ -1,6 +1,6 @@
 import { events, postersConfirmed } from "./events";
 import type { Envi9Event } from "./types";
-import jokerArtwork from "../assets/joker-playing-card.jpg";
+import jokerArtwork from "../assets/joker-playing-card.webp";
 
 /** Playing-card suit for each event category, shared by the event cards and the event dialog. */
 export const categorySuits: Record<Envi9Event["category"], string> = { Build: "♠", Battle: "♥", Create: "♦", Explore: "♣" };
