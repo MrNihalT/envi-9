@@ -262,3 +262,98 @@ test("Mad Shot alleys, cover destruction, Wild Chain and survival beyond the str
   await page.getByRole("button", { name: "Exit to ENVI" }).click();
   await expect(page).toHaveURL("/");
 });
+
+test("Long Laugh scopes in slow motion and fires on release or after 3 s; Gag Grenades blow 3 s after landing", async ({ page }) => {
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Start game" }).click();
+  await page.evaluate(() => {
+    window.__jokerGame.setMuted(true);
+    window.__jokerGame.setWeapon("sniper");
+  });
+  await expect(page.locator(".jg-weapon")).toContainText("Long Laugh");
+  await expect(page.locator(".jg-weapon")).toContainText("Hold · slow-mo");
+
+  // Held: the game clock crawls (a quarter speed) and the scope shows; nothing fires yet.
+  const held = await page.evaluate(async () => {
+    const g = window.__jokerGame;
+    const start = g.debug();
+    g.pressTrigger();
+    const wallStart = performance.now();
+    await new Promise((r) => setTimeout(r, 1000));
+    const mid = g.debug();
+    return { game: mid.clock - start.clock, wall: performance.now() - wallStart, scoped: mid.scope, loaded: [start.loaded, mid.loaded] };
+  });
+  expect(held.scoped).toBe(true);
+  expect(held.loaded[1]).toBe(held.loaded[0]);
+  expect(held.game).toBeLessThan(held.wall * 0.45);
+  await expect(page.locator(".jg-scope")).toBeVisible();
+  // Not released: the shot goes anyway once 3 s (real time) have passed.
+  await expect.poll(() => page.evaluate(() => window.__jokerGame.debug().scope), { timeout: 4000 }).toBe(false);
+  await expect(page.locator(".jg-scope")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__jokerGame.debug().loaded)).toBe(held.loaded[0] - 1);
+
+  // Released early: fires at once.
+  const released = await page.evaluate(async () => {
+    const g = window.__jokerGame;
+    g.debugAdvance(900);
+    const before = g.debug().loaded;
+    g.pressTrigger();
+    await new Promise((r) => setTimeout(r, 300));
+    const during = g.debug().loaded;
+    g.releaseTrigger();
+    return { before, during, after: g.debug().loaded, scope: g.debug().scope };
+  });
+  expect(released).toEqual({ before: released.before, during: released.before, after: released.before - 1, scope: false });
+
+  // A touch on the street scopes too, and lifting the finger fires.
+  const touched = await page.evaluate(async () => {
+    const g = window.__jokerGame;
+    g.debugAdvance(900);
+    const canvas = document.querySelector("canvas")!;
+    const before = g.debug().loaded;
+    const at = { pointerId: 41, pointerType: "touch", isPrimary: true, clientX: 200, clientY: 300, bubbles: true, cancelable: true };
+    canvas.dispatchEvent(new PointerEvent("pointerdown", at));
+    await new Promise((r) => setTimeout(r, 600));
+    const scoped = g.debug().scope;
+    canvas.dispatchEvent(new PointerEvent("pointerup", at));
+    return { scoped, fired: before - g.debug().loaded };
+  });
+  expect(touched).toEqual({ scoped: true, fired: 1 });
+
+  // Grenade: it flies, lands, waits out its fuse, then blows.
+  await page.evaluate(() => window.__jokerGame.setWeapon("grenade"));
+  await expect(page.locator(".jg-weapon")).toContainText("Gag Grenade");
+  const thrown = await page.evaluate(() => {
+    const g = window.__jokerGame;
+    g.debugAdvance(900); // the last Long Laugh round's cooldown
+    g.aimAt(0.5, 0.5);
+    const before = g.debug();
+    g.fire();
+    g.debugAdvance(700);
+    return { spent: before.loaded - g.debug().loaded, shots: g.debug().shots - before.shots };
+  });
+  expect(thrown).toEqual({ spent: 1, shots: 1 });
+  await page.waitForTimeout(150);
+  await expect(page.locator(".jg-burst", { hasText: "KA-BOOM!" })).toHaveCount(0);
+  await page.evaluate(() => window.__jokerGame.debugAdvance(3100));
+  await expect(page.locator(".jg-burst", { hasText: "KA-BOOM!" })).toHaveCount(1);
+});
+
+test("Touch controls: arrows move between positions, no Fire button or stick", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "touch layout only");
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Start game" }).click();
+  await page.evaluate(() => window.__jokerGame.setMuted(true));
+  await expect(page.locator(".jg-fire, .jg-stick")).toHaveCount(0);
+  for (const name of ["Move left (hold in cover to peek)", "Move right (hold in cover to peek)", "Toggle cover", "Reload", "Switch weapon"])
+    await expect(page.getByRole("button", { name: new RegExp("^" + name.replace(/[()]/g, "\\$&")) })).toBeVisible();
+  await page.evaluate(() => window.__jokerGame.debugAdvance(2500));
+  const x0 = await page.evaluate(() => window.__jokerGame.debug().x);
+  await page.getByRole("button", { name: /^Move right/ }).tap();
+  await page.evaluate(() => window.__jokerGame.debugAdvance(1500));
+  const x1 = await page.evaluate(() => window.__jokerGame.debug().x);
+  expect(x1).toBeGreaterThan(x0 + 0.5);
+  await page.getByRole("button", { name: /^Move left/ }).tap();
+  await page.evaluate(() => window.__jokerGame.debugAdvance(1500));
+  expect(await page.evaluate(() => window.__jokerGame.debug().x)).toBeLessThan(x1 - 0.5);
+});

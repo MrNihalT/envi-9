@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createGameAudio, type Cue } from "./audio";
-import { BURST_WORDS, CAST, GAME_CONFIG as C, SHOTGUN, survivalWave, streetZ, order, comboMultiplier, type Weapon } from "./config";
+import { BURST_WORDS, CAST, GAME_CONFIG as C, GRENADE, WEAPONS, SHOTGUN, SNIPER, survivalWave, streetZ, order, comboMultiplier, type Weapon } from "./config";
 import { Arsenal } from "./arsenal";
 import { detectQuality } from "./quality";
 import { buildWorld, type EnemyRig } from "./world";
@@ -33,6 +33,8 @@ export type Hud = {
   warning: string;
   banner: string;
   running: boolean;
+  /** The Long Laugh is scoped: time runs slow until the trigger is released (or SNIPER.hold passes). */
+  scope: boolean;
 };
 export type Results = {
   score: number;
@@ -161,6 +163,21 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   let flashUntil = 0,
     tracerUntil = 0,
     flashSize = 0.7;
+  // Gag Grenades: a small pool of lobbed shells. Each arcs to its mark, lands, blinks through its fuse and blows.
+  const grenadeShape = new THREE.SphereGeometry(0.17, 12, 8);
+  const grenadeMaterial = new THREE.MeshLambertMaterial({ color: 0x3d6b2a, emissive: 0x0c1a08 });
+  const lampShape = new THREE.SphereGeometry(0.065, 8, 6);
+  const lampMaterial = new THREE.MeshBasicMaterial({ color: 0xff3a52, toneMapped: false });
+  type Grenade = { mesh: THREE.Mesh; lamp: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; at: number; blowAt: number; live: boolean };
+  const grenades: Grenade[] = Array.from({ length: 4 }, () => {
+    const mesh = new THREE.Mesh(grenadeShape, grenadeMaterial);
+    const lamp = new THREE.Mesh(lampShape, lampMaterial);
+    lamp.position.y = 0.16;
+    mesh.add(lamp);
+    mesh.visible = false;
+    scene.add(mesh);
+    return { mesh, lamp, from: new THREE.Vector3(), to: new THREE.Vector3(), at: 0, blowAt: 0, live: false };
+  });
 
   /* ---------------------------------------------------------------- state */
   let phase: Phase = "title";
@@ -210,6 +227,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     exposeUntil = 0;
   let sprint = false,
     blocked = 0;
+  /** performance.now() when the Long Laugh was scoped (real time, so slow motion can't stretch the 3 s limit); 0 = not scoped. */
+  let scopeAt = 0;
+  /** The touch arrow being held (-1 / 1), so a release only ends its own peek. */
+  let arrowHeld = 0;
   const size = { w: 1, h: 1 };
   let encounter = survivalWave(0);
   const wave = () => encounter;
@@ -401,6 +422,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       b.mesh.visible = b.spark.visible = false;
       b.fade = 0;
     }
+    for (const g of grenades) g.live = g.mesh.visible = false;
   }
   // All arrivals follow the same passable corridor from a side alley.
   function arrive(e: Enemy) {
@@ -731,11 +753,13 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     return tmp.clone();
   };
 
-  function spreadPixels() {
+  function spreadPixels(radius = SHOTGUN.radius) {
     const a = toScreen(new THREE.Vector3(0, 2, z - 8));
-    const b = toScreen(new THREE.Vector3(0, 2 + SHOTGUN.radius, z - 8));
+    const b = toScreen(new THREE.Vector3(0, 2 + radius, z - 8));
     return { r: Math.abs(a.y - b.y) };
   }
+  /** The reticle's ring: the shotgun's spread, or the grenade's blast radius; 0 for single-shot guns. */
+  const ringPixels = () => (weapon === "shotgun" ? spreadPixels().r : weapon === "grenade" ? spreadPixels(GRENADE.radius).r : 0);
   function blastTargets() {
     const center = { x: aim.x * size.w, y: aim.y * size.h },
       radius = spreadPixels().r;
@@ -821,11 +845,122 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       if (officer.lane === post.lane && CAST[officer.rig.kind].shots) rotatePost(officer);
     }
   }
+  /**
+   * Lands hits on each target in order: damage, combo, score, popups and knock-downs. `pierce` (the Long Laugh and
+   * grenade blasts) ignores a riot shield.
+   */
+  function strike(
+    targets: { enemy: Enemy; point: THREE.Vector3 }[],
+    damage: number,
+    { big = false, aimed = false, wild = false, pierce = false } = {},
+  ) {
+    targets.forEach(({ enemy: e, point }, i) => {
+      const local = e.rig.hitbox.worldToLocal(point.clone());
+      const precise = i === 0 && aimed && Math.abs(local.x) < C.precision && Math.abs(local.y) < C.precision;
+      const guarded = e.rig.kind === "shield" && local.y < 0.1 && e.state !== "warn" && !pierce;
+      if (wild && (e.state === "warn" || e.state === "salvo")) {
+        e.state = "track";
+        e.rounds = 0;
+        e.until = clock + C.chainInterrupt;
+        e.rig.alert.visible = false;
+        callbacks.onFeedback({ type: "popup", ...toScreen(point), text: "JAMMED!" });
+      }
+      e.hp -= (wild && i > 0 ? C.chainDamage : damage) * (guarded ? C.shieldScale : 1);
+      hits++;
+      combo++;
+      bestCombo = Math.max(bestCombo, combo);
+      const reward = arsenal.reward(combo);
+      if (reward) {
+        play("combo");
+        quip(reward);
+      }
+      const gain = C.hitPoints * comboMultiplier(combo) + (precise ? C.perfectBonus : 0) + (i ? C.multiBonus : 0);
+      score += gain;
+      e.flash = clock + 165;
+      const screen = toScreen(point);
+      callbacks.onFeedback({ type: "popup", ...screen, text: (precise ? "Bullseye " : "") + "+" + gain });
+      play(precise ? "perfect" : "hit");
+      if (e.hp <= 0) {
+        down++;
+        e.state = "hit";
+        e.until = clock + 360;
+        e.rig.alert.visible = false;
+        callbacks.onFeedback({ type: "burst", ...screen, text: pick(BURST_WORDS), big });
+      }
+    });
+  }
+  /** Lobs a grenade from the launcher to the aimed spot on the ground (or the first prop in the way). */
+  function launchGrenade(from: THREE.Vector3) {
+    const g = grenades.find((item) => !item.live);
+    if (!g) return;
+    const direct = shotAt(aim.x, aim.y, coarse);
+    if (!direct.hit) updateAimPoint();
+    const mark = obstacle(from, direct.hit?.point ?? aimPoint)?.point ?? direct.hit?.point ?? aimPoint;
+    g.from.copy(from);
+    g.to.set(mark.x, 0.17, Math.min(mark.z, z - 1.5));
+    g.at = clock;
+    g.blowAt = 0;
+    g.live = g.mesh.visible = g.lamp.visible = true;
+    g.mesh.position.copy(from);
+  }
+  function blowGrenade(g: Grenade) {
+    g.live = g.mesh.visible = false;
+    const centre = g.to;
+    const targets = hittable()
+      .map((enemy) => ({ enemy, point: enemy.rig.hitbox.getWorldPosition(new THREE.Vector3()) }))
+      .map((t) => ({ ...t, d: Math.hypot(t.enemy.rig.root.position.x - centre.x, t.enemy.rig.root.position.z - centre.z) }))
+      .filter((t) => t.d <= GRENADE.radius)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, GRENADE.maxKills);
+    const at = toScreen(new THREE.Vector3(centre.x, 1, centre.z));
+    const edge = toScreen(new THREE.Vector3(centre.x + GRENADE.radius, 1, centre.z));
+    callbacks.onFeedback({ type: "blast", ...at, r: Math.max(24, Math.abs(edge.x - at.x)) });
+    callbacks.onFeedback({ type: "burst", ...at, text: "KA-BOOM!", big: true });
+    play("blast");
+    kick = 1;
+    if (!targets.length) {
+      combo = 0;
+      return;
+    }
+    landed++;
+    strike(targets, WEAPONS.grenade.damage, { big: true, pierce: true });
+  }
+  /** Flight, fuse and blast for every live grenade. The lamp blinks faster as the fuse runs down. */
+  function grenadeStep() {
+    for (const g of grenades) {
+      if (!g.live) continue;
+      if (!g.blowAt) {
+        const t = clamp01((clock - g.at) / GRENADE.flight);
+        g.mesh.position.lerpVectors(g.from, g.to, t);
+        g.mesh.position.y += Math.sin(t * Math.PI) * 1.4;
+        g.mesh.rotation.x -= 0.25;
+        if (t >= 1) {
+          g.blowAt = clock + GRENADE.fuse;
+          g.mesh.position.copy(g.to);
+          play("block");
+        }
+        continue;
+      }
+      const left = g.blowAt - clock;
+      g.lamp.visible = Math.floor(left / (left < 1000 ? 110 : 280)) % 2 === 0;
+      if (left <= 0) blowGrenade(g);
+    }
+  }
   function fireRound() {
-    const shotgun = weapon === "shotgun";
+    const shotgun = weapon === "shotgun",
+      sniper = weapon === "sniper";
     const j = world.joker;
-    jokerAnim.heavy = shotgun;
-    const from = fireEffects(shotgun ? j.shotgunMuzzle : weapon === "burst" ? j.burstMuzzle : j.muzzle, shotgun ? 1.25 : 0.62);
+    jokerAnim.heavy = shotgun || sniper || weapon === "grenade";
+    const muzzle =
+      shotgun ? j.shotgunMuzzle : weapon === "burst" ? j.burstMuzzle : sniper ? j.sniperMuzzle : weapon === "grenade" ? j.launcherMuzzle : j.muzzle;
+    const from = fireEffects(muzzle, shotgun || sniper ? 1.25 : 0.62);
+    if (weapon === "grenade") {
+      launchGrenade(from);
+      play("blast", 1);
+      kick = 0.8;
+      shots++;
+      return;
+    }
     const direct = shotAt(aim.x, aim.y, coarse);
     if (!direct.hit) updateAimPoint();
     // Resolve the muzzle path before removing cover. Even the last hit stops at the prop.
@@ -835,7 +970,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const targets = candidates.filter((t) => !obstacle(from, t.point));
     // arsenal.queued already counts this round off: +1 is the rounds left in the volley, this one included.
     play(shotgun ? "blast" : weapon === "burst" ? "burst" : "shoot", arsenal.queued + 1);
-    kick = shotgun ? 1 : 0.38;
+    kick = shotgun ? 1 : sniper ? 0.85 : 0.38;
     shots++;
     const at = { x: aim.x * size.w, y: aim.y * size.h };
     if (shotgun) callbacks.onFeedback({ type: "blast", ...at, r: spreadPixels().r });
@@ -866,40 +1001,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       charged = false;
       chain(targets);
     }
-    targets.forEach(({ enemy: e, point }, i) => {
-      const local = e.rig.hitbox.worldToLocal(point.clone());
-      const precise = i === 0 && !shotgun && Math.abs(local.x) < C.precision && Math.abs(local.y) < C.precision;
-      const guarded = e.rig.kind === "shield" && local.y < 0.1 && e.state !== "warn";
-      if (wild && (e.state === "warn" || e.state === "salvo")) {
-        e.state = "track";
-        e.rounds = 0;
-        e.until = clock + C.chainInterrupt;
-        e.rig.alert.visible = false;
-        callbacks.onFeedback({ type: "popup", ...toScreen(point), text: "JAMMED!" });
-      }
-      e.hp -= (wild && i > 0 ? C.chainDamage : arsenal.spec.damage) * (guarded ? C.shieldScale : 1);
-      hits++;
-      combo++;
-      bestCombo = Math.max(bestCombo, combo);
-      const reward = arsenal.reward(combo);
-      if (reward) {
-        play("combo");
-        quip(reward);
-      }
-      const gain = C.hitPoints * comboMultiplier(combo) + (precise ? C.perfectBonus : 0) + (i ? C.multiBonus : 0);
-      score += gain;
-      e.flash = clock + 165;
-      const screen = toScreen(point);
-      callbacks.onFeedback({ type: "popup", ...screen, text: (precise ? "Bullseye " : "") + "+" + gain });
-      play(precise ? "perfect" : "hit");
-      if (e.hp <= 0) {
-        down++;
-        e.state = "hit";
-        e.until = clock + 360;
-        e.rig.alert.visible = false;
-        callbacks.onFeedback({ type: "burst", ...screen, text: pick(BURST_WORDS), big: shotgun });
-      }
-    });
+    strike(targets, arsenal.spec.damage, { big: shotgun || sniper, aimed: !shotgun, wild, pierce: sniper });
   }
   const shoot = () => {
     if (!active()) return;
@@ -914,12 +1016,28 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       arsenal.step(clock, fireRound);
     }
   };
+  /** Trigger down. The Long Laugh scopes (slow motion) and waits for the release; every other gun fires now. */
+  const pressTrigger = () => {
+    if (weapon !== "sniper" || !arsenal.ammo.loaded) return shoot();
+    if (!active() || scopeAt || arsenal.queued || arsenal.reloadAt || clock < arsenal.ready) return;
+    scopeAt = performance.now();
+    play("step");
+  };
+  /** Trigger up: a scoped Long Laugh fires (the 3 s limit releases it too). */
+  const releaseTrigger = () => {
+    if (!scopeAt) return;
+    scopeAt = 0;
+    shoot();
+  };
   function setWeapon(next: Weapon) {
     if (!active() || arsenal.queued || arsenal.reloadAt) return;
     arsenal.weapon = weapon = next;
     world.joker.gun.visible = next === "pistol";
     world.joker.shotgun.visible = next === "shotgun";
     world.joker.burst.visible = next === "burst";
+    world.joker.sniper.visible = next === "sniper";
+    world.joker.launcher.visible = next === "grenade";
+    scopeAt = 0;
     play("button");
   }
   const toggleWeapon = () => setWeapon(order[(order.indexOf(weapon) + 1) % order.length]);
@@ -1067,6 +1185,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           : "",
       banner,
       running: runAt >= 0,
+      scope: scopeAt > 0,
     };
   }
   function emitHud() {
@@ -1095,7 +1214,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       e.rig.root.visible = false;
       e.state = "hidden";
     }
-    if (n === 2) quip(coarse ? "Tap Cover to duck. Fire to peek." : "Space ducks. Hold A / D to peek.");
+    if (n === 2) quip(coarse ? "Tap Cover to duck. Hold an arrow to peek." : "Space ducks. Hold A / D to peek.");
     if (n >= 5 && n % 3 === 2) play("siren");
   }
   function resetRound() {
@@ -1190,6 +1309,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       if (active()) {
         enter();
         projectiles();
+        if (active()) grenadeStep();
         if (active()) arsenal.step(clock, fireRound);
         if (active() && down === wave().roster.length) {
           clearShots();
@@ -1201,10 +1321,15 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           peek = 0;
           arsenal.reloadAt = arsenal.queued = 0;
           play(index === 1 ? "siren" : "laugh");
-        } else if (active() && order.every((key) => !arsenal.rack[key].loaded && !arsenal.rack[key].reserve)) {
+        } else if (
+          active() &&
+          !grenades.some((g) => g.live) &&
+          order.every((key) => !arsenal.rack[key].loaded && !arsenal.rack[key].reserve)
+        ) {
           finish();
         }
       }
+      if (!active()) scopeAt = 0;
       emitHud();
     } else if (phase === "ending" && clock - endAt > 1700) publishResults();
     updateAimPoint();
@@ -1228,13 +1353,14 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const t0 = performance.now();
     const dt = Math.min(100, last ? time - last : 16);
     last = time;
-    simulate(dt);
+    if (scopeAt && performance.now() - scopeAt >= SNIPER.hold) releaseTrigger();
+    simulate(scopeAt ? dt * SNIPER.timeScale : dt);
     // Keep the reticle's "on target" cue honest: it lights only when a shot from here would hit.
     if (phase === "playing") {
       const shotgun = weapon === "shotgun";
       const direct = shotAt(aim.x, aim.y, coarse);
       onTarget = !!postAt(direct.hit?.object) || (shotgun ? blastTargets().length > 0 : !!direct.enemy);
-      callbacks.onReticle(aim.x * size.w, aim.y * size.h, onTarget, shotgun ? spreadPixels().r : 0);
+      callbacks.onReticle(aim.x * size.w, aim.y * size.h, onTarget, ringPixels());
     } else onTarget = false;
     const t1 = performance.now();
     renderer.render(scene, camera);
@@ -1258,7 +1384,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const setAim = (x: number, y: number) => {
     aim.x = THREE.MathUtils.clamp(x, AIM_BOUNDS.x[0], AIM_BOUNDS.x[1]);
     aim.y = THREE.MathUtils.clamp(y, AIM_BOUNDS.y[0], AIM_BOUNDS.y[1]);
-    callbacks.onReticle(aim.x * size.w, aim.y * size.h, onTarget, weapon === "shotgun" ? spreadPixels().r : 0);
+    callbacks.onReticle(aim.x * size.w, aim.y * size.h, onTarget, ringPixels());
   };
   const fromEvent = (event: PointerEvent) => {
     const rect = canvas.getBoundingClientRect();
@@ -1266,7 +1392,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   };
   /**
    * Touch: a tap aims and fires at that spot (with a little reach). A drag moves the reticle relative to where
-   * it was, like a trackpad, so the finger never hides the target; then the FIRE button shoots.
+   * it was, like a trackpad, so the finger never hides the target. With the Long Laugh, touching the street scopes
+   * (slow motion); dragging steers the scope, and lifting the finger fires.
    */
   const touch = { id: -1, x: 0, y: 0, at: 0, moved: false, aimX: 0, aimY: 0 };
   const DRAG_GAIN = 1.15;
@@ -1302,27 +1429,35 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         aimX: aim.x,
         aimY: aim.y,
       });
+      if (weapon === "sniper") pressTrigger();
       return;
     }
     if (event.button !== 0 && event.button !== 2) return;
     const p = fromEvent(event);
     setAim(p.x, p.y);
     if (event.button === 2) toggleWeapon();
-    else shoot();
+    else pressTrigger();
+  };
+  /** A mouse release anywhere (even over the HUD) lets a scoped shot go. */
+  const onMouseUp = (event: PointerEvent) => {
+    if (event.pointerType !== "touch" && event.button === 0) releaseTrigger();
   };
   const endTouch = (event: PointerEvent) => {
     if (event.pointerType !== "touch" || event.pointerId !== touch.id) return;
-    if (event.type === "pointerup" && !touch.moved && performance.now() - touch.at < 300 && phase === "playing") {
+    const tap = event.type === "pointerup" && !touch.moved && performance.now() - touch.at < 300 && phase === "playing";
+    if (tap) {
       const p = fromEvent(event);
       setAim(p.x, p.y);
-      shoot();
     }
+    if (scopeAt) releaseTrigger();
+    else if (tap) shoot();
     touch.id = -1;
   };
 
   const release = (event: KeyboardEvent) => {
     if (["a", "d"].includes(event.key.toLowerCase())) peek = 0;
     if (event.key === "Control") cover(false);
+    if (["f", "enter"].includes(event.key.toLowerCase())) releaseTrigger();
   };
   window.addEventListener("keyup", release);
   const onKey = (event: KeyboardEvent) => {
@@ -1334,14 +1469,14 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     else if (key === "arrowright") setAim(aim.x + step, aim.y);
     else if (key === "arrowup") setAim(aim.x, aim.y - step);
     else if (key === "arrowdown") setAim(aim.x, aim.y + step);
-    else if (key === "f" || key === "enter") shoot();
+    else if (key === "f" || key === "enter") pressTrigger();
     else if (key === " " || key === "e") cover();
     else if (key === "control") cover(true);
     else if (key === "q") toggleWeapon();
     else if (key === "r") reload();
     else if (key === "a" || key === "d") move(key === "a" ? -1 : 1, event.shiftKey);
     else if (key === "w" || key === "s") move(key === "w" ? 1 : -1, true);
-    else if (["1", "2", "3"].includes(key)) setWeapon(order[Number(key) - 1]);
+    else if (/^[1-9]$/.test(key) && Number(key) <= order.length) setWeapon(order[Number(key) - 1]);
     else return;
     event.preventDefault();
   };
@@ -1350,6 +1485,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("contextmenu", onContextMenu);
   canvas.addEventListener("pointerup", endTouch);
+  window.addEventListener("pointerup", onMouseUp);
   canvas.addEventListener("pointercancel", endTouch);
   canvas.addEventListener("lostpointercapture", endTouch);
   window.addEventListener("keydown", onKey);
@@ -1385,7 +1521,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       setPhase("paused");
       audio.suspend();
       touch.id = -1;
-      peek = 0;
+      peek = arrowHeld = scopeAt = 0;
       renderer.render(scene, camera);
     },
     resume() {
@@ -1395,7 +1531,29 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         setPhase("playing");
       }
     },
-    fire: shoot,
+    /** Press and release at once (keyboard-free callers and tests); a Long Laugh fires without the slow motion. */
+    fire() {
+      pressTrigger();
+      releaseTrigger();
+    },
+    pressTrigger,
+    releaseTrigger,
+    /**
+     * Touch arrows. Out of cover a press moves one position. In cover a press peeks for as long as it is held, and a
+     * quick tap instead dashes to the next cover.
+     */
+    arrowDown(direction: number) {
+      if (!active()) return;
+      arrowHeld = direction;
+      if (hiding) peek = direction;
+      else move(direction);
+    },
+    arrowUp(direction: number, quick: boolean) {
+      if (arrowHeld !== direction) return;
+      arrowHeld = 0;
+      if (active() && hiding && quick) move(direction, true);
+      peek = 0;
+    },
     setWeapon,
     toggleWeapon,
     reload,
@@ -1423,6 +1581,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("contextmenu", onContextMenu);
       canvas.removeEventListener("pointerup", endTouch);
+      window.removeEventListener("pointerup", onMouseUp);
       canvas.removeEventListener("pointercancel", endTouch);
       canvas.removeEventListener("lostpointercapture", endTouch);
       window.removeEventListener("keydown", onKey);
@@ -1437,6 +1596,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       arcMaterial.dispose();
       tracerGeometry.dispose();
       tracerMaterial.dispose();
+      grenadeShape.dispose();
+      grenadeMaterial.dispose();
+      lampShape.dispose();
+      lampMaterial.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

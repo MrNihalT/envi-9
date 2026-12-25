@@ -659,12 +659,29 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     add(shotgun, rounded, dark, [0, -.04, -.66], [-.25, 0, 0], [.13, .2, .3]);
     add(shotgun, rounded, PALETTE.lightPurple, [0, .14, -.8], [0, 0, 0], [.05, .05, .14], false);
 
+    // Long Laugh: a long-barrelled rifle with a scope and a muzzle brake.
+    const sniper = group(shoulder);
+    add(sniper, rounded, dark, [0, .03, -.98], [0, 0, 0], [.12, .16, .42]);
+    add(sniper, rounded, purple, [0, -.02, -.66], [-.2, 0, 0], [.11, .17, .32]);
+    add(sniper, can, 0x3a3640, [0, .09, -1.55], [Math.PI / 2, 0, 0], [.03, 1.1, .03], "fine");
+    add(sniper, rounded, toxic, [0, .09, -2.08], [0, 0, 0], [.07, .07, .12]);
+    add(sniper, can, 0x1c1a22, [0, .21, -1.0], [Math.PI / 2, 0, 0], [.05, .34, .05], "fine");
+    for (const z of [-.82, -1.18]) add(sniper, shape("scopeRing", () => new THREE.TorusGeometry(.058, .014, 6, 14)), toxic, [0, .21, z], [0, 0, 0], 1, false);
+    add(sniper, rounded, PALETTE.lightPurple, [0, -.12, -1.12], [.3, 0, 0], [.04, .14, .04], false);
+    // Gag Grenade: a stubby drum launcher with a wide, ringed tube.
+    const launcher = group(shoulder);
+    add(launcher, rounded, purple, [0, .02, -.98], [0, 0, 0], [.17, .2, .46]);
+    add(launcher, can, 0xf6b96a, [0, -.06, -.96], [0, 0, Math.PI / 2], [.15, .2, .15]);
+    add(launcher, can, 0x2a2730, [0, .12, -1.32], [Math.PI / 2, 0, 0], [.1, .62, .1]);
+    for (const z of [-1.15, -1.55]) add(launcher, shape("launchRing", () => new THREE.TorusGeometry(.11, .022, 6, 16)), toxic, [0, .12, z], [0, 0, 0], 1, false);
+    add(launcher, rounded, dark, [0, -.14, -.74], [.3, 0, 0], [.1, .2, .11]);
+
     const leftArm = group(torso, [-.398, .91, 0]);
     add(leftArm, body("jokerArm", ARM, { capTop: true }), sleeve);
     add(leftArm, body("jokerCuff", [{ y: -.82, rx: .072, rz: .072 }, { y: -.74, rx: .082, rz: .082 }]), shirt, [0, 0, 0], [0, 0, 0], 1, "fine");
     add(leftArm, shape("jokerHandL", () => sculptHand({ size: .16, curl: .45, thumb: -1, segments: 8 })), glove, [0, -.8, 0], [0, -Math.PI / 2, 0], 1, "fine");
 
-    return { legs, torso, head, shoulder, gun, shotgun, burst, leftArm, tails };
+    return { legs, torso, head, shoulder, gun, shotgun, burst, sniper, launcher, leftArm, tails };
   };
 
   return { buildGoon, buildJoker };

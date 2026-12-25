@@ -57,7 +57,13 @@ export const WEAPONS = {
     reward: 6,
     bonus: [12, 16, 20, 24, 28, 32],
   },
+  /** Hold to scope: time slows while the trigger is held, and the round fires on release (or after SNIPER.hold). */
+  sniper: { name: "Long Laugh", capacity: 4, reserve: 12, reload: 1900, delay: 650, damage: 10, reward: 1, bonus: [2, 2, 3, 3, 4, 4] },
+  /** Lobs a grenade at the aim point; it lands, then blows after GRENADE.fuse and hits everyone in range. */
+  grenade: { name: "Gag Grenade", capacity: 3, reserve: 6, reload: 2100, delay: 800, damage: 6, reward: 1, bonus: [1, 1, 2, 2, 2, 3] },
 };
+export const SNIPER = { hold: 3000, timeScale: 0.25 };
+export const GRENADE = { fuse: 3000, flight: 520, radius: 2.4, maxKills: 5 };
 export const SHOTGUN = { maxKills: 3, radius: 1.75, range: 11 };
 export const VOLLEY = { rounds: 3, interval: 88 };
 export type Weapon = keyof typeof WEAPONS;

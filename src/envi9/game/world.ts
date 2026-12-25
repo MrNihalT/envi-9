@@ -52,6 +52,10 @@ export type JokerRig = {
   burst: THREE.Group;
   burstMuzzle: THREE.Object3D;
   shotgunMuzzle: THREE.Object3D;
+  sniper: THREE.Group;
+  sniperMuzzle: THREE.Object3D;
+  launcher: THREE.Group;
+  launcherMuzzle: THREE.Object3D;
   flag: THREE.Mesh;
   /** Coat tails, hinged at the waist. */
   tails: THREE.Group;
@@ -1293,7 +1297,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   joker.position.set(-1.7, 0.18, 1.9);
   joker.scale.setScalar(0.92);
   scene.add(joker);
-  const { torso, head, shoulder, gun, shotgun, burst, leftArm, tails } = characters.buildJoker(joker);
+  const { torso, head, shoulder, gun, shotgun, burst, sniper, launcher, leftArm, tails } = characters.buildJoker(joker);
   const muzzle = new THREE.Object3D();
   muzzle.position.set(0, 0.1, -1.38);
   gun.add(muzzle);
@@ -1311,6 +1315,14 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   burstMuzzle.position.set(0, 0.1, -1.73);
   burst.add(burstMuzzle);
   burst.visible = false;
+  const sniperMuzzle = new THREE.Object3D();
+  sniperMuzzle.position.set(0, 0.09, -2.15);
+  sniper.add(sniperMuzzle);
+  sniper.visible = false;
+  const launcherMuzzle = new THREE.Object3D();
+  launcherMuzzle.position.set(0, 0.12, -1.65);
+  launcher.add(launcherMuzzle);
+  launcher.visible = false;
   bake(joker, { cast: quality.shadows, receive: false });
   const jokerShadow = blob(scene, 0, 0, 1.6, 1.3, 0.03);
   shotgun.visible = false;
@@ -1327,6 +1339,10 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     shotgunMuzzle,
     burst,
     burstMuzzle,
+    sniper,
+    sniperMuzzle,
+    launcher,
+    launcherMuzzle,
     tails,
   };
 

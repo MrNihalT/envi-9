@@ -214,7 +214,6 @@
 }
 /* The thumb controls flank the rack on touch screens. */
 .jg-rack { position:absolute; right:var(--jg-right); bottom:var(--jg-bottom); display:grid; gap:3px; min-width:10rem; }
-.jg-rack[data-touch=true] { left:50%; right:auto; transform:translateX(-50%); min-width:0; width:min(8.5rem,38%); }
 .joker-game .jg-load, .joker-game .jg-cover {
   font:400 1.2rem/1 var(--jg-display); letter-spacing:.05em;
   min-height:44px; padding:.3rem .65rem; color:var(--jg-ink); background:var(--jg-neon);
@@ -222,15 +221,6 @@
 }
 .joker-game .jg-cover { position:absolute; bottom:var(--jg-bottom); left:var(--jg-left); background:var(--jg-gold); }
 .jg-cover kbd { margin-left:.6rem; font:700 .7rem var(--jg-mono); text-transform:uppercase; }
-.jg-rack[data-touch=true] + .jg-cover { bottom:calc(var(--jg-bottom) + 6rem); width:5.4rem; padding:.2rem; font-size:1rem; }
-.joker-game .jg-stick {
-  position:absolute; bottom:var(--jg-bottom); left:var(--jg-left); display:flex; justify-content:center; align-items:center;
-  width:5.4rem; height:5.4rem; color:var(--jg-gold); background:#100d17b0; border:2px solid var(--jg-white);
-  border-radius:50%; touch-action:none;
-}
-.jg-stick i { display:block; width:2.25rem; height:2.25rem; background:var(--jg-white); border:3px solid var(--jg-ink); border-radius:50%; }
-.jg-stick[data-dir="1"] i { transform:translateX(12px); }
-.jg-stick[data-dir="-1"] i { transform:translateX(-12px); }
 .jg-chaos { margin-top:.45rem; background:#422451; width:100%; position:relative; padding:.23rem; isolation:isolate; }
 .jg-chaos i { position:absolute; inset:0; background:#a93248; transform-origin:left; z-index:-1; }
 .jg-banner {
@@ -257,17 +247,12 @@
 .jg-shells i { width:.5rem; height:.95rem; border:2px solid var(--jg-ink); border-radius:.2rem .2rem .1rem .1rem; background:linear-gradient(var(--jg-red) 0 62%, #d9a640 62%); }
 .jg-shells i[data-spent] { background:transparent; border-style:dashed; opacity:.5; }
 .jg-refill { font:700 .62rem/1 var(--jg-mono); letter-spacing:.04em; text-transform:uppercase; color:#4a4a4a; }
-.jg-fire[data-weapon="shotgun"] { background:radial-gradient(circle at 35% 30%, #ffd36a, #ff7a1a 60%); color:var(--jg-ink) !important; }
 /* Blast ring: expands once at the spread radius and fades. */
 .jg-fx > .jg-blast { border:4px solid #ffd36a; border-radius:50%; box-shadow:0 0 0 3px var(--jg-ink), inset 0 0 0 3px var(--jg-ink); animation:jg-blast .35s ease-out forwards; }
 @keyframes jg-blast {
   from { transform:translate(-50%,-50%) scale(.35); opacity:1; }
   to { transform:translate(-50%,-50%) scale(1.05); opacity:0; }
 }
-.jg-fire { position:absolute; right:var(--jg-right); bottom:var(--jg-bottom); width:5.6rem; height:5.6rem; padding:0; border:4px solid var(--jg-ink); border-radius:50%;
-  background:radial-gradient(circle at 35% 30%, #ff4a5e, var(--jg-red) 60%); color:var(--jg-white) !important; font:400 1.3rem/1 var(--jg-display) !important; letter-spacing:.05em;
-  box-shadow:5px 5px 0 var(--jg-ink); touch-action:none; transition:transform .06s, box-shadow .06s; }
-.jg-fire[data-pressed] { transform:translate(4px,4px) scale(.96); box-shadow:1px 1px 0 var(--jg-ink); background:radial-gradient(circle at 35% 30%, #ffd36a, #ff7a1a 60%); }
 
 /* Phones: two compact rows of HUD so a long score never meets the buttons. */
 @media (max-width:620px) {
@@ -276,7 +261,6 @@
   .jg-lives { position:absolute; top:calc(100% + .55rem); right:.1rem; margin:0; font-size:1.35rem; }
   .jg-timer { top:calc(var(--jg-top) + 3.1rem); min-width:4rem; padding:.2rem .6rem .3rem; }
   .jg-score strong { font-size:2rem; }
-  .jg-fire { width:5rem; height:5rem; font-size:1.15rem !important; }
   .jg-quip { left:50%; bottom:calc(var(--jg-bottom) + 9.4rem); transform:translateX(-50%); width:max-content; max-width:86%; font-size:.82rem; }
   .jg-timer { top:var(--jg-top); left:40%; padding:.3rem; }
   .jg-timer strong { font-size:1.15rem; }
@@ -294,10 +278,8 @@
   .jg-score em { margin-top:.3rem; }
   .jg-timer { padding:.15rem .6rem .25rem; }
   .jg-timer strong { font-size:1.5rem; }
-  .jg-fire { width:4.6rem; height:4.6rem; }
   .jg-quip { left:auto; right:var(--jg-right); bottom:calc(var(--jg-bottom) + 5.4rem); font-size:.8rem; max-width:28%; }
   .jg-banner { top:calc(var(--jg-top) + 3.65rem); }
-  .jg-rack[data-touch=true] { width:14rem; display:flex; align-items:end; justify-content:center; }
   .jg-rack .jg-weapon { padding:.3rem; }
   .jg-rack .jg-weapon-name { font-size:.9rem; }
 }
@@ -318,10 +300,8 @@
   .jg-actions .jg-ghost { flex:1; }
 }
 @media (max-width:355px) {
-  .jg-rack[data-touch=true] { width:34%; }
   .jg-rack .jg-weapon-name { font-size:.85rem; }
   .jg-rack .jg-weapon { padding:.18rem; }
-  .jg-rack[data-touch=true] + .jg-cover, .joker-game .jg-stick { width:4.7rem; }
   .jg-timer { min-width:0; padding:.25rem; }
   .jg-timer strong { font-size:1rem; }
   .jg-timer span { font-size:.51rem; letter-spacing:0; }
@@ -350,4 +330,56 @@
   .joker-game .sb-board-panel > .jg-kicker { display:none; }
   .joker-game .sb-board-panel .mw[data-standalone] { margin-top:0; }
   .joker-game .sb-board-panel > .jg-actions { margin-top:.6rem; padding-top:0; border-top:0; }
+}
+
+/* ---------------------------------------------------------------- new guns: ammo pips and the scope */
+.jg-shells[data-type=sniper] i { width:.4rem; height:1.25rem; border-radius:.3rem .3rem .1rem .1rem; background:linear-gradient(#d9a640 0 30%, var(--jg-deep) 30%); }
+.jg-shells[data-type=grenade] i { width:.85rem; height:.85rem; border-radius:50%; background:radial-gradient(circle at 35% 30%, #7fb35a, #3d6b2a 70%); }
+.jg-shells[data-type=sniper] i[data-spent], .jg-shells[data-type=grenade] i[data-spent] { background:transparent; }
+.jg-wild[data-type=sniper] { color:#ffd36a; }
+.jg-wild[data-type=grenade] { color:#ff8a5c; }
+/* Scoped Long Laugh: a dark lens vignette with the 3-second countdown along the bottom (real time, like the limit). */
+.jg-scope { position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 46%, transparent 0 34%, #0a0612cc 62%, #0a0612f2 100%); animation:jg-fade .15s ease-out; }
+.jg-scope span { position:absolute; left:50%; top:calc(var(--jg-top) + 5.4rem); transform:translateX(-50%); padding:.3rem .7rem; background:var(--jg-ink); color:#ffd36a; border:2px solid #ffd36a;
+  font:700 .78rem/1 var(--jg-mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
+.jg-scope i { position:absolute; left:20%; right:20%; top:calc(var(--jg-top) + 7.3rem); height:6px; background:#ffd36a; border:2px solid var(--jg-ink); transform-origin:left; animation:jg-scope 3s linear forwards; }
+@keyframes jg-scope { to { transform:scaleX(0); } }
+@keyframes jg-fade { from { opacity:0; } }
+
+/* ---------------------------------------------------------------- touch controls
+   Thumb zones: ◀ and ▶ sit in the bottom corners. The weapon card stacks above ◀ (left thumb), Cover above ▶ and
+   Reload beside it (right thumb). The middle of the street stays clear for tapping targets. */
+.joker-game[data-touch] { --jg-pad:4.25rem; --jg-lift:calc(var(--jg-bottom) + var(--jg-pad) + .7rem); }
+.joker-game .jg-arrow {
+  position:absolute; bottom:var(--jg-bottom); display:grid; place-items:center; width:var(--jg-pad); height:var(--jg-pad); padding:0;
+  border:3px solid var(--jg-ink); border-radius:14px; background:var(--jg-white); color:var(--jg-ink); box-shadow:4px 4px 0 var(--jg-ink);
+  touch-action:none; transition:transform .06s, box-shadow .06s;
+}
+.jg-arrow[data-side=left] { left:var(--jg-left); }
+.jg-arrow[data-side=right] { right:var(--jg-right); }
+.jg-arrow svg { width:58%; height:58%; fill:none; stroke:currentColor; stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; }
+.jg-arrow[data-pressed] { transform:translate(4px,4px); box-shadow:0 0 0 var(--jg-ink); background:var(--jg-neon); }
+.joker-game[data-touch] .jg-rack { display:contents; }
+.joker-game[data-touch] .jg-weapon { position:absolute; left:var(--jg-left); bottom:var(--jg-lift); width:min(9.5rem, 44%); justify-items:start; }
+.joker-game[data-touch] .jg-cover { left:auto; right:var(--jg-right); bottom:var(--jg-lift); width:6rem; min-height:3.4rem; padding:.25rem .3rem; font-size:1.05rem; }
+.joker-game[data-touch] .jg-load {
+  position:absolute; right:calc(var(--jg-right) + var(--jg-pad) + .7rem); bottom:var(--jg-bottom);
+  width:5.4rem; height:var(--jg-pad); padding:.2rem; font-size:1.05rem; line-height:1.05;
+}
+.joker-game[data-touch] .jg-load:active, .joker-game[data-touch] .jg-cover:active, .joker-game[data-touch] .jg-weapon:active { transform:translate(3px,3px); box-shadow:0 0 0 var(--jg-ink); }
+.joker-game[data-touch] .jg-quip { bottom:calc(var(--jg-lift) + 6.2rem); }
+/* Landscape phones: one low row, [◀][weapon] … [reload][cover][▶], so the street keeps its height. */
+@media (max-height:480px) and (orientation:landscape) {
+  .joker-game[data-touch] { --jg-pad:3.6rem; }
+  .joker-game[data-touch] .jg-weapon { left:calc(var(--jg-left) + var(--jg-pad) + .6rem); bottom:var(--jg-bottom); width:10rem; min-height:var(--jg-pad); }
+  .joker-game[data-touch] .jg-cover { right:calc(var(--jg-right) + var(--jg-pad) + .6rem); bottom:var(--jg-bottom); width:6.4rem; min-height:var(--jg-pad); }
+  .joker-game[data-touch] .jg-load { right:calc(var(--jg-right) + var(--jg-pad) + 7.6rem); width:5rem; }
+  .joker-game[data-touch] .jg-quip { bottom:calc(var(--jg-bottom) + var(--jg-pad) + .8rem); }
+  .jg-scope span { top:calc(var(--jg-top) + 3.6rem); }
+  .jg-scope i { top:calc(var(--jg-top) + 5.4rem); }
+}
+@media (max-width:355px) {
+  .joker-game[data-touch] { --jg-pad:3.9rem; }
+  .joker-game[data-touch] .jg-load { width:4.6rem; font-size:.95rem; }
+  .joker-game[data-touch] .jg-cover { width:5.3rem; font-size:.95rem; }
 }

@@ -2,7 +2,7 @@ import { GAME_CONFIG, order, VOLLEY, WEAPONS, type Weapon } from "./config";
 
 function fullRack() {
   const magazine = (type: Weapon) => ({ loaded: WEAPONS[type].capacity, reserve: WEAPONS[type].reserve });
-  return { pistol: magazine("pistol"), shotgun: magazine("shotgun"), burst: magazine("burst") };
+  return Object.fromEntries(order.map((type) => [type, magazine(type)])) as Record<Weapon, { loaded: number; reserve: number }>;
 }
 
 export class Arsenal {

@@ -35,6 +35,14 @@ const initialHud: Hud = {
   warning: "",
   banner: "",
   running: false,
+  scope: false,
+};
+
+/** One line under the weapon's name: how this gun behaves. */
+const WEAPON_HINT: Partial<Record<keyof typeof WEAPONS, string>> = {
+  burst: "⚡ Wild Chain",
+  sniper: "Hold · slow-mo",
+  grenade: "3 s fuse",
 };
 
 /** "Joker's Last Laugh": the hidden arcade game. React owns screens and HUD; the engine owns the scene. */
@@ -69,7 +77,8 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
   });
   const [coarse] = useState(() => matchMedia("(pointer: coarse)").matches);
   const [portrait] = useState(() => matchMedia("(orientation: portrait)").matches);
-  const fireRef = useRef<HTMLButtonElement>(null);
+  /** When each touch arrow went down, so a quick tap (dash between covers) can be told from a hold (peek). */
+  const arrowAt = useRef({ "-1": 0, "1": 0 });
   const [reducedMotion] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   /** Set when the browser cannot start WebGL (disabled, blocked or unsupported); the game shows a notice instead. */
   const [unsupported, setUnsupported] = useState(false);
@@ -272,6 +281,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
       className="joker-game"
       data-contrast={contrast ? "" : undefined}
       data-phase={phase}
+      data-touch={coarse ? "" : undefined}
       data-reduced={reducedMotion ? "" : undefined}
       role="dialog"
       aria-modal="true"
@@ -282,10 +292,16 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
         ref={canvasRef}
         className="jg-canvas"
         tabIndex={0}
-        aria-label="Gotham backstreet. Aim with the mouse, touch or arrow keys; shoot with a click, a tap or F. Space toggles cover."
+        aria-label="Gotham backstreet. Aim with the mouse, touch or arrow keys; shoot with a click, a tap or F (hold for the Long Laugh's scope). Space toggles cover."
       />
       <div className="jg-grain" aria-hidden="true" />
       {hurt > 0 && <div key={hurt} className="jg-hurt" aria-hidden="true" />}
+      {phase === "playing" && hud.scope && (
+        <div className="jg-scope" aria-hidden="true">
+          <span>Slow-mo · let go to fire</span>
+          <i />
+        </div>
+      )}
 
       {phase === "playing" && (
         <div className="jg-hud" aria-live="off">
@@ -344,7 +360,11 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
                 {WEAPONS[hud.weapon].name}
                 {!coarse && <kbd>Q</kbd>}
               </span>
-              {hud.weapon === "burst" && <span className="jg-wild">⚡ Wild Chain</span>}
+              {WEAPON_HINT[hud.weapon] && (
+                <span className="jg-wild" data-type={hud.weapon}>
+                  {WEAPON_HINT[hud.weapon]}
+                </span>
+              )}
               <strong>
                 {hud.loaded} <small>/ {hud.reserve}</small>
               </strong>
@@ -379,34 +399,38 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
                   ))}
                 </span>
               </button>
-              {coarse && (
-                <button
-                  className="jg-stick"
-                  aria-label="Move or peek left and right"
-                  onPointerDown={(event) => {
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    const rect = event.currentTarget.getBoundingClientRect();
-                    const dir = event.clientX < rect.left + rect.width / 2 ? -1 : 1;
-                    engineRef.current?.move(dir, event.clientY < rect.top + rect.height * 0.28);
-                    event.currentTarget.dataset.dir = String(dir);
-                  }}
-                  onPointerMove={(event) => {
-                    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-                    const r = event.currentTarget.getBoundingClientRect();
-                    const dir = event.clientX < r.left + r.width / 2 ? -1 : 1;
-                    if (String(dir) !== event.currentTarget.dataset.dir) {
-                      engineRef.current?.move(dir);
-                      event.currentTarget.dataset.dir = String(dir);
-                    }
-                  }}
-                  onLostPointerCapture={(event) => {
-                    delete event.currentTarget.dataset.dir;
-                    engineRef.current?.releasePeek();
-                  }}
-                >
-                  ◀ <i /> ▶
-                </button>
-              )}
+              {coarse &&
+                ([-1, 1] as const).map((dir) => (
+                  <button
+                    key={dir}
+                    type="button"
+                    className="jg-arrow"
+                    data-side={dir < 0 ? "left" : "right"}
+                    aria-label={dir < 0 ? "Move left (hold in cover to peek)" : "Move right (hold in cover to peek)"}
+                    onPointerDown={(event) => {
+                      event.preventDefault();
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      event.currentTarget.dataset.pressed = "";
+                      arrowAt.current[dir] = performance.now();
+                      engineRef.current?.arrowDown(dir);
+                    }}
+                    onPointerUp={(event) => {
+                      delete event.currentTarget.dataset.pressed;
+                      engineRef.current?.arrowUp(dir, performance.now() - arrowAt.current[dir] < 260);
+                    }}
+                    onLostPointerCapture={(event) => {
+                      delete event.currentTarget.dataset.pressed;
+                      engineRef.current?.arrowUp(dir, false);
+                    }}
+                    onClick={(event) => {
+                      if (event.detail === 0) engineRef.current?.move(dir, true);
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d={dir < 0 ? "M15 4 7 12l8 8" : "m9 4 8 8-8 8"} />
+                    </svg>
+                  </button>
+                ))}
             </>
           )}
         </div>
@@ -450,28 +474,6 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
         </p>
       )}
 
-      {coarse && phase === "playing" && (
-        <button
-          ref={fireRef}
-          type="button"
-          className="jg-fire"
-          onPointerDown={(event) => {
-            event.preventDefault();
-            fireRef.current?.setAttribute("data-pressed", "");
-            engineRef.current?.fire();
-          }}
-          onPointerUp={() => fireRef.current?.removeAttribute("data-pressed")}
-          onPointerCancel={() => fireRef.current?.removeAttribute("data-pressed")}
-          onPointerLeave={() => fireRef.current?.removeAttribute("data-pressed")}
-          onClick={(event) => {
-            if (event.detail === 0) engineRef.current?.fire();
-          }}
-          data-weapon={hud.weapon}
-        >
-          {hud.weapon === "shotgun" ? "BLAST" : "FIRE"}
-        </button>
-      )}
-
       {menu === "settings" && (
         <section className="jg-panel" aria-label="Game settings">
           <h2>Settings</h2>
@@ -500,7 +502,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
             <li>
               {coarse ? (
                 <>
-                  Tap to shoot, or drag to aim and hit <b>Fire</b>.
+                  Tap the street to shoot. Drag to aim, then tap.
                 </>
               ) : (
                 <>
@@ -514,7 +516,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
             </li>
             <li>
               {coarse ? (
-                "Use the stick to move or peek. Tap its top corners to sprint."
+                "◀ ▶ move between covers. In cover, hold an arrow to peek."
               ) : (
                 <>
                   <b>A / D</b> move or peek. <b>Shift</b> sprints to the next cover. <b>P</b> pauses.
@@ -529,7 +531,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
                   <b>Q</b> cycles weapons. <b>R</b> reloads.
                 </>
               )}{" "}
-              The Jester chains hits to nearby targets and interrupts attacks.
+              The Jester chains hits. The Long Laugh scopes in slow motion while held. Gag Grenades blow 3 s after landing.
             </li>
           </ul>
           {coarse && portrait && <p className="jg-tip">Turn sideways for a wider street.</p>}
