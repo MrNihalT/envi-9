@@ -37,6 +37,8 @@ export function CardVerifyPage() {
     const card = state.kind === "ok" ? state.card : null;
     const title = card ? `${card.playerName} · ENVI 9 certificate` : "ENVI 9 certificate check";
     document.title = title;
+    // A player's certificate is shared on purpose but stays out of search results (robots.txt also disallows /card/).
+    setMeta("name", "robots", "noindex, nofollow");
     setMeta("property", "og:title", title);
     setMeta("property", "og:type", "website");
     setMeta("name", "twitter:card", "summary");

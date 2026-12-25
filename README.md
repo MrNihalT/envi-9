@@ -44,7 +44,7 @@ Edit [`src/envi9/data/events.json`](src/envi9/data/events.json). The hall poster
 The preview contains **Hackathon**, **Star of ENVI**, **Escape Room**, **Vibe Coding**, **Ad / Poster Making**, **Debate**, **UI/UX**, and **Quiz**. Keep event IDs stable. The first record is the main poster ahead, and the remaining records alternate between the left and right walls.
 
 - **Programme** — Set `day` to `1` or `2` once assigned. Use `null` while the day is pending. Add the confirmed display time, venue, description, and rules to the same record.
-- **Artwork** — Set `poster` to the approved artwork’s browser path. Vite serves `public/envi9` from the URL root, so `public/envi9/eventTemplate.jpg` is available at `/eventTemplate.jpg`.
+- **Artwork** — Set `poster` to the approved artwork’s browser path. Vite serves `public/envi9` from the URL root, so `design-source/eventTemplate.jpg` is available at `/eventTemplate.jpg`.
 - **Registration and payment** — Keep `preview: true` during review. Set `preview: false` once the organizer approves the record. To enable the UPI panel, supply the confirmed `fee` and a `payment` object with `qrSrc`, `upiId`, and `payeeName`. Participants pay in their UPI app. Organizers handle registration and reconciliation.
 
 ## Project map

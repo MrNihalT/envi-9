@@ -91,7 +91,7 @@ export function EventsDirectory() {
       </Panel>
       <Panel span={{ c: 5, r: 4, tc: 12, tr: 3, mc: 6, mr: 3 }} shape="wedge-t" tone="ink" tilt={.8} enter="iris" bleed className="cb-dir-art"
         overlay={<Caption tone="paper" className="cb-dir-art-cap">Somewhere inside, a filing cabinet creaks open…</Caption>}>
-        <Backdrop src="/arkham-hall-cinematic.webp" pos="50% 45%" drift />
+        <Backdrop src="/images/story/arkham-hall-cinematic.webp" pos="50% 45%" drift />
       </Panel>
       <Panel span={{ c: 12, r: 3, mc: 6, mr: 6 }} shape="rect" tone="night" num="B" enter="up" className="cb-dir-console"
         overlay={<Caption tone="green" className="cb-dir-console-cap">Search terminal · authorised staff only</Caption>}>

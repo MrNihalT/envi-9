@@ -4,8 +4,8 @@ import { style as cardStyle, shortCode, type Ring } from "./cardStyle";
 import { cardDisplayUrl, cardQr, qrPath } from "./links";
 import "./envi-card.css";
 
-export const CARD_LOGO = "/gameVerification/logo/brandLogo.png";
-export const CARD_WORDMARK = "/gameVerification/logo/brandName.png";
+export const CARD_LOGO = "/images/brand/brandLogo.webp";
+export const CARD_WORDMARK = "/images/brand/brandName.webp";
 const CARD_W = 390;
 const CARD_H = 546;
 /** The reference fits about one line of name and two of college; longer ones step down a size to stay on the card. */

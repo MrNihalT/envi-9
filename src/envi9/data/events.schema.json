@@ -33,7 +33,7 @@
         "venue": { "type": "string" },
         "fee": { "type": "string", "description": "e.g. \"₹200 per team\", or \"TBA\"." },
         "poster": { "type": "string", "description": "Background art path (served from public/envi9)." },
-        "eventPoster": { "type": "string", "pattern": "\\.jpg$", "description": "Poster JPEG in public/envi9/posters/web. A <name>-top.webp crop must sit beside it while postersConfirmed is false." },
+        "eventPoster": { "type": "string", "pattern": "^/images/events/posters/[\\w-]+\\.webp$", "description": "900×1200 poster WebP in public/envi9/images/events/posters, with the full poster at images/events/posters/full/<name>-poster.webp. A <name>-top.webp crop must sit beside it while postersConfirmed is false." },
         "card": {
           "type": "object", "required": ["src", "focus"], "additionalProperties": false,
           "description": "Playing-card art on the festival info cards.",

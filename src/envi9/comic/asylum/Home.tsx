@@ -112,7 +112,7 @@ function PageOneGates() {
           <Sfx className="cb-sfx-pop cb-sfx-ha">HA!</Sfx>
           <span className="cb-tape" aria-hidden="true">Security level: restricted</span>
         </>}>
-        <Backdrop src="/arkham-gate-cinematic.webp" pos="50% 62%" eager className="cb-bg-gate" />
+        <Backdrop src="/images/story/arkham-gate-cinematic.webp" pos="50% 62%" eager className="cb-bg-gate" />
         <AsylumGate />
         <div className="cb-fog" aria-hidden="true" />
         <h1 id="asy-hero-title" className="cb-cover-title" aria-label="Welcome to the asylum">
@@ -128,7 +128,7 @@ function PageOneGates() {
 
       <Panel span={{ c: 4, r: 4, cs: 9, rs: 4, tc: 6, tr: 3, mc: 6, mr: 4 }} shape="wedge-t" tone="purple" num={3} tilt={-.6} className="cb-bomb-panel"
         overlay={<Sfx className="cb-sfx-pop cb-sfx-tick">tick… tick…</Sfx>}>
-        <Backdrop src="/seriousGraffiti.webp" pos="50% 22%" className="cb-bg-faint" />
+        <Backdrop src="/images/scene/seriousGraffiti.webp" pos="50% 22%" className="cb-bg-faint" />
         <Caption tone="green">{countdown.state === "running" ? "Doors open in" : countdown.state === "done" ? "Status" : "Countdown"}</Caption>
         <div className="cb-bomb">
           <Boom className="cb-bomb-boom" fill="#29143b" />
@@ -187,7 +187,7 @@ function PageTwoTransmission() {
     <ComicPage id="asy-intro" number={2} title="The transmission" labelledBy="asy-intro-title" next="Somewhere below, the archive door creaks open…" tabIndex={-1}>
       <Panel span={{ c: 5, r: 6, tc: 12, tr: 5, mc: 6, mr: 5 }} shape="jag-r" tone="ink" num={4} tilt={-.5} className="cb-monitor"
         overlay={<Caption tone="red" className="cb-caption-top">REC · Channel 09 · Classified</Caption>}>
-        <Backdrop src="/joker-cinema.webp" pos="58% 35%" className="cb-bg-monitor" />
+        <Backdrop src="/images/story/joker-cinema.webp" pos="58% 35%" className="cb-bg-monitor" />
         <h2 id="asy-intro-title" className="cb-panel-title">The last security transmission</h2>
         <div className="cb-crt">
           <p className="asy-sr">{lines.join(" ")}</p>
@@ -207,7 +207,7 @@ function PageTwoTransmission() {
             <div><dt>Festival</dt><dd>{siteConfig.festivalName}</dd></div>
           </dl>
         </div>}>
-        <Backdrop src="/arkham-hall-cinematic.webp" pos="50% 55%" alt="A long gothic asylum hall at night, lanterns reflected on a wet stone floor" className="cb-bg-hall" />
+        <Backdrop src="/images/story/arkham-hall-cinematic.webp" pos="50% 55%" alt="A long gothic asylum hall at night, lanterns reflected on a wet stone floor" className="cb-bg-hall" />
         <div className="cb-corridor-copy">
           <h2 className="cb-over-title">Not every experiment is an accident.</h2>
           <Caption className="cb-corridor-cap">{siteConfig.festivalName} is the technology festival of the {siteConfig.departmentName} at {siteConfig.collegeName}, {siteConfig.campus}, {siteConfig.city}.</Caption>
@@ -249,7 +249,7 @@ function PageThreeArchive() {
   return <ComicPage id="asy-archive" number={3} title="The archives" labelledBy="asy-archive-title" next="Someone has been pinning things to the wall…" tabIndex={-1}>
     <Panel span={{ c: 5, r: 2, cs: 8, rs: 1, tc: 12, mc: 6, mr: 3 }} shape="wedge-b" tone="red" num="A" tilt={1} className="cb-archive-title"
       overlay={<>
-        <figure className="cb-polaroid" aria-hidden="true"><img src="/asylum-archive-duo.webp" alt="" loading="lazy" decoding="async" /><figcaption>Exhibit A</figcaption></figure>
+        <figure className="cb-polaroid" aria-hidden="true"><img src="/images/story/asylum-archive-duo.webp" alt="" loading="lazy" decoding="async" /><figcaption>Exhibit A</figcaption></figure>
         {!archivePhotos.length && <p className="cb-sticky" aria-hidden="true">Photos not supplied yet: these frames show the layout only.</p>}
       </>}>
       <h2 id="asy-archive-title" className="cb-panel-title cb-panel-title-xl">The archives never lie</h2>
@@ -287,7 +287,7 @@ function PageFourCellBlock() {
     {caseFiles.slice(0, 6).map((file, i) => <EventPanel key={file.id} file={file} layout={homeEventLayout[i]} lead={i === 0} />)}
     <Panel span={{ c: 6, r: 4, tc: 12, mc: 6, mr: 6 }} shape="slant-l" tone="ink" num="C" className="cb-db"
       overlay={<BurstLink to={COMIC_EVENTS} className="cb-db-burst">Open all classified files</BurstLink>}>
-      <Backdrop src="/floor-mask-clown.webp" pos="50% 40%" className="cb-bg-db" />
+      <Backdrop src="/images/scene/floor-mask-clown.webp" pos="50% 40%" className="cb-bg-db" />
       <h2 className="cb-panel-title">The complete experiment database</h2>
       <p className="cb-narration cb-narration-light">Every challenge. Every competition. Every restricted file. The complete list is waiting inside.</p>
       <dl className="cb-db-counts">
@@ -316,7 +316,7 @@ function PageFiveCast() {
   return <ComicPage number={6} title="The cast" labelledBy="asy-sponsors-title" next="Lost already? There’s a number to call…">
     <Panel id="asy-sponsors" span={{ c: 8, r: 6, cs: 1, rs: 1, tc: 12, tr: 5, mc: 6, mr: 7 }} shape="wedge-t" tone="deep" num={1} className="cb-wall"
       overlay={<Sfx className="cb-sfx-pop cb-sfx-clink">Clink!</Sfx>}>
-      <Backdrop src="/harley-wall-mural.webp" pos="50% 25%" className="cb-bg-wall" />
+      <Backdrop src="/images/scene/harley-wall-mural.webp" pos="50% 25%" className="cb-bg-wall" />
       <h2 id="asy-sponsors-title" className="cb-over-title cb-wall-title">The people funding the madness</h2>
       <Caption className="cb-wall-cap">Behind every experiment stands an organization willing to support the chaos.</Caption>
       <ul className={hasLead ? "cb-plaques" : "cb-plaques cb-plaques-even"}>
@@ -333,7 +333,7 @@ function PageFiveCast() {
 
     <Panel span={{ c: 4, r: 3, cs: 9, rs: 1, tc: 6, mc: 6, mr: 3 }} shape="kite" tone="paper" num={2} tilt={1.2} interactive className="cb-ad"
       overlay={<Sfx className="cb-sfx-ad">Wanted!</Sfx>}>
-      <div className="cb-ad-mug" aria-hidden="true"><img src="/joker-dc.jpg" alt="" loading="lazy" decoding="async" /></div>
+      <div className="cb-ad-mug" aria-hidden="true"><img src="/images/story/joker-dc.webp" alt="" loading="lazy" decoding="async" /></div>
       <div className="cb-ad-copy">
       <p className="cb-ad-kicker">Vacancy notice</p>
       <p className="cb-ad-title">Become an authorized partner</p>
@@ -349,7 +349,7 @@ function PageFiveCast() {
     </Panel>
 
     <Panel span={{ c: 12, r: 2, tc: 12, mc: 6, mr: 2 }} shape="lean" tone="ink" num={4} className="cb-switch-panel">
-      <Backdrop src="/asylum-aged-stone.webp" className="cb-bg-stone" />
+      <Backdrop src="/images/scene/asylum-aged-stone.webp" className="cb-bg-stone" />
       <Switchboard />
     </Panel>
   </ComicPage>;
@@ -431,7 +431,7 @@ function PageSixContact() {
   return <ComicPage id="asy-contact" number={7} title="Communication" labelledBy="asy-contact-title" next="One last thing before the doors close…" tabIndex={-1}>
     <Panel span={{ c: 7, r: 8, cs: 1, rs: 1, tc: 12, tr: 7, mc: 6, mr: 9 }} shape="wedge-t" tone="paper" num={1} className="cb-advert"
       overlay={<div className="cb-advert-burst" aria-hidden="true"><Boom fill="#e3102b" /><span>Free!<small>No stamp needed</small></span></div>}>
-      <img className="cb-advert-figure" src="/joker-walking-ink.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+      <img className="cb-advert-figure" src="/images/story/joker-walking-ink.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" />
       <p className="cb-advert-kicker">An announcement from the facility</p>
       <h2 id="asy-contact-title" className="cb-advert-title">Lost? Confused? <em>Contact the facility.</em></h2>
       <p className="cb-advert-lead">Every question has an answer. Every visitor has a contact point.</p>
@@ -446,7 +446,7 @@ function PageSixContact() {
 
     <Panel span={{ c: 5, r: 4, cs: 8, rs: 5, tc: 12, mc: 6, mr: 6 }} shape="slant-l" tone="ink" num={3} tilt={-.6} className="cb-location"
       overlay={<InkArrow className="cb-location-arrow" />}>
-      <Backdrop src="/arkham-overlook.webp" pos="50% 40%" className="cb-bg-overlook" />
+      <Backdrop src="/images/story/arkham-overlook.webp" pos="50% 40%" className="cb-bg-overlook" />
       <h2 className="cb-panel-title">Find your way into the asylum</h2>
       <dl className="cb-address">{address.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? <Pending />}</dd></div>)}</dl>
       <a className="asy-btn asy-btn-red cb-directions" href={directionsUrl} target="_blank" rel="noopener noreferrer"><Navigation aria-hidden="true" size={20} /> Get directions<span className="asy-sr"> (opens Google Maps)</span></a>
@@ -454,7 +454,7 @@ function PageSixContact() {
 
     <Panel span={{ c: 12, r: 5, tc: 12, mc: 6, mr: 5 }} shape="lean" tone="night" bleed num={4} className="cb-map-panel"
       overlay={<Caption tone="green" className="cb-map-cap"><MapPin aria-hidden="true" size={16} /> X marks the facility: {siteConfig.collegeName}, {siteConfig.campus}</Caption>}>
-      <Backdrop src="/arkham-asylum-reference.webp" pos="50% 60%" />
+      <Backdrop src="/images/story/arkham-asylum-reference.webp" pos="50% 60%" />
       <iframe title={`Map showing ${siteConfig.collegeName}, ${siteConfig.campus}`} src={mapEmbedUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
     </Panel>
   </ComicPage>;
@@ -466,7 +466,7 @@ function PageSevenFinal() {
   return <ComicPage number={8} title="The final page" labelledBy="asy-final-title">
     <Panel span={{ c: 12, r: 6, tc: 12, mc: 6, mr: 8 }} shape="wedge-b" tone="purple" bleed className="cb-splash"
       overlay={<><Sfx className="cb-sfx-pop cb-sfx-knock">Knock knock!</Sfx><Caption tone="ink" className="cb-the-end">The end…?</Caption></>}>
-      <Backdrop src="/joker-flag-scene.webp" pos="78% 50%" className="cb-bg-splash" />
+      <Backdrop src="/images/story/joker-flag-scene.webp" pos="78% 50%" className="cb-bg-splash" />
       <div className="cb-splash-lines" aria-hidden="true" />
       <div className="cb-splash-ink" aria-hidden="true" />
       <div className="cb-splash-inner">

@@ -16,7 +16,7 @@ function Briefing({ onPlay }: { onPlay: (contract: Contract) => void }) {
       <span>ENVI 9 / ARCHIVE GAME</span>
     </header>
     <section className="ld-dossier" aria-labelledby="ld-title">
-      <div className="ld-art"><img src="/asylum-archive-duo.webp" alt="A weathered portrait of Joker and Harley Quinn" width="1120" height="1400" /></div>
+      <div className="ld-art"><img src="/images/story/asylum-archive-duo.webp" alt="A weathered portrait of Joker and Harley Quinn" width="1120" height="1400" /></div>
       <div className="ld-brief-copy">
         <p className="ld-eyebrow">Joker’s Last Laugh</p>
         <h1 id="ld-title">Lockdown</h1>

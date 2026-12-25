@@ -77,30 +77,30 @@ export function AsylumNav({ route }: { route: ComicRoute }) {
 
 /** A slim closing strip: the ENVI 9 logo, the sign-off, playing-card links with thumbnails, the address and the
  *  credits. Apart from the ENVI 9 logo, images are small copies in public/envi9/footer made from
- *  public/envi9/arkhamPin and public/envi9/cardImages; no inline artwork. */
+ *  public/envi9/images/characters; no inline artwork. */
 export function AsylumFooter({ route }: { route: ComicRoute }) {
   const label = (id: string) => sections.find(s => s.id === id)?.label;
   const home = (id: string, className: string, children: ReactNode) => route.view === "home"
     ? <a className={className} href={`#${id}`}>{children}</a>
     : <PageLink className={className} to={homeSection(id)}>{children}</PageLink>;
   const card = (img: string, suit: string, text: ReactNode) => <>
-    <img className="cbf-thumb" src={`/footer/${img}.webp`} alt="" width="96" height="96" loading="lazy" decoding="async" />
+    <img className="cbf-thumb" src={img} alt="" width="96" height="96" loading="lazy" decoding="async" />
     <span className="cbf-pip" aria-hidden="true">{suit}</span>{text}
   </>;
   return <footer className="cbf">
     <div className="cbf-row">
       <p className="cbf-brand">
-        <span className="cbf-logo"><img src="/logo/Logo-intro.webp" alt="ENVI 9 logo" width="520" height="520" loading="lazy" decoding="async" /></span>
+        <span className="cbf-logo"><img src="/images/brand/Logo-intro.webp" alt="ENVI 9 logo" width="520" height="520" loading="lazy" decoding="async" /></span>
         <span><strong>ARKHAM</strong><small>{siteConfig.festivalName}</small></span>
         <span className="cbf-bubble">The asylum never sleeps.</span>
       </p>
       <nav aria-label="Footer">
         <ul className="cbf-deck">
-          <li>{home("asy-archive", "cbf-card", card("archive", "♠", label("asy-archive")))}</li>
-          <li><PageLink className="cbf-card cbf-red" to={COMIC_EVENTS}>{card("events", "♥", "All events")}</PageLink></li>
-          <li>{home("asy-sponsors", "cbf-card", card("sponsors", "♣", label("asy-sponsors")))}</li>
-          <li>{home("asy-contact", "cbf-card cbf-red", card("contact", "♦", label("asy-contact")))}</li>
-          <li><a className="cbf-card cbf-joker" href="/">{card("main", "★", "Main ENVI 9 site")}</a></li>
+          <li>{home("asy-archive", "cbf-card", card("/images/footer/archive.webp", "♠", label("asy-archive")))}</li>
+          <li><PageLink className="cbf-card cbf-red" to={COMIC_EVENTS}>{card("/images/footer/events.webp", "♥", "All events")}</PageLink></li>
+          <li>{home("asy-sponsors", "cbf-card", card("/images/footer/sponsors.webp", "♣", label("asy-sponsors")))}</li>
+          <li>{home("asy-contact", "cbf-card cbf-red", card("/images/footer/contact.webp", "♦", label("asy-contact")))}</li>
+          <li><a className="cbf-card cbf-joker" href="/">{card("/images/footer/main.webp", "★", "Main ENVI 9 site")}</a></li>
         </ul>
       </nav>
       {socialLinks.length > 0 && <ul className="cbf-social">

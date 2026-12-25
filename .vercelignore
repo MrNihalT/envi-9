@@ -1,0 +1,4 @@
+# Original full-size artwork: kept in the repository, never part of a deployment (see design-source/README.md).
+design-source/
+test-results/
+playwright-report/

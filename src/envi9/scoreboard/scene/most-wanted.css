@@ -40,7 +40,7 @@
 }
 .mw-sky {
   position:absolute; inset:0 0 auto; height:62%; z-index:-1; pointer-events:none;
-  background:linear-gradient(180deg, #2c183826 0%, #2c18388c 50%, var(--deep-2) 100%), url("/arkhamPin/961c515b4ae6b54ac40f4312340611a4.webp") 50% 38% / cover no-repeat;
+  background:linear-gradient(180deg, #2c183826 0%, #2c18388c 50%, var(--deep-2) 100%), url("/images/characters/961c515b4ae6b54ac40f4312340611a4.webp") 50% 38% / cover no-repeat;
 }
 .mw[data-standalone] { height:min(27rem,66vh); margin-top:1rem; border:3px solid var(--ink); border-radius:12px; box-shadow:4px 4px 0 var(--ink); }
 
@@ -88,7 +88,7 @@
   background:linear-gradient(100deg, var(--paper-2) 0%, var(--paper) 100%);
   box-shadow:4px 4px 0 var(--ink);
 }
-/* --art (the rogue's portrait) is set per card from public/envi9/mugshots, a fresh pick each time the board opens. */
+/* --art (the rogue's portrait) is set per card from public/envi9/images/characters/web, a fresh pick each time the board opens. */
 .mw-card[data-place="1"] { --mark:#ffe066; transform:rotate(-.6deg); }
 .mw-card[data-place="2"] { --mark:#ffb3bf; transform:rotate(.5deg); }
 .mw-card[data-place="3"] { --mark:#c9f5a6; transform:rotate(-.3deg); }

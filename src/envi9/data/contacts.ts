@@ -1,6 +1,6 @@
 /**
- * Contact and support people, read at build time from public/envi9/contactAndSupport/contactAndSupport.json
- * (photos sit beside it and are served at /contactAndSupport). Used by the homepage crew section and the
+ * Contact and support people, read at build time from public/envi9/data/contacts.json
+ * (photos are in public/envi9/images/people). Used by the homepage crew section and the
  * /comic personnel roster. Edit the JSON and rebuild; empty fields are simply not shown.
  */
 import data from "virtual:contacts";

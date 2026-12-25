@@ -12,7 +12,7 @@ import "../styles/schedule.css";
 import { festivalDateRange, festivalDays, festivalYear } from "../data/festival";
 
 const programme: Envi9Event[] = events;
-const previewImages = ["/arkham-gate-cinematic.webp", "/arkham-hall-cinematic.webp", "/arkham-overlook.webp", "/joker-cinema.webp", "/harley-cinema.jpg", "/arkham-asylum-reference.webp"];
+const previewImages = ["/images/story/arkham-gate-cinematic.webp", "/images/story/arkham-hall-cinematic.webp", "/images/story/arkham-overlook.webp", "/images/story/joker-cinema.webp", "/images/story/harley-cinema.webp", "/images/story/arkham-asylum-reference.webp"];
 const categories = ["Build", "Battle", "Create", "Explore"] as const;
 type CategoryFilter = (typeof categories)[number];
 function hasPayment(event: Envi9Event) {

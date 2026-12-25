@@ -16,19 +16,19 @@ export const dialogArt = (id: string) => cardArt[id] ?? (id === "hackathon" ? { 
 /** Two-digit file number in programme order ("01"…). */
 export const fileNumber = (id: string) => String((events as Envi9Event[]).findIndex(e => e.id === id) + 1).padStart(2, "0");
 
-/** Full-size original of a poster: /posters/web/quiz.jpg → /posters/quiz-poster.svg. */
-export const posterOriginal = (web: string) => web.replace("/posters/web/", "/posters/").replace(/\.jpg$/, "-poster.svg");
+/** Full poster for a poster copy: /images/events/posters/quiz.webp → /images/events/posters/full/quiz-poster.webp. */
+export const posterOriginal = (web: string) => web.replace("/images/events/posters/", "/images/events/posters/full/").replace(/\.webp$/, "-poster.webp");
 
 /**
  * The posters share one template whose lower band (prize pool, fee, date, time, venue, coordinator phone
  * numbers and a "scan to register & pay" QR code) still carries sample values, e.g. +91 98765 43210 on every
  * poster. Until the organizers verify that band, the site shows only the title section
- * (posters/web/<name>-top.webp, 900×690) and offers no full-size view. Set to true once every printed detail
+ * (images/events/posters/<name>-top.webp, 900×690) and offers no full-size view. Set to true once every printed detail
  * and QR code has been checked: set `postersConfirmed` in events.json.
  */
 export const posterDetailsConfirmed = postersConfirmed;
 /** The poster image the site may show: the full poster once confirmed, otherwise its title section. */
-export const displayPoster = (web: string) => (posterDetailsConfirmed ? web : web.replace(/\.jpg$/, "-top.webp"));
+export const displayPoster = (web: string) => (posterDetailsConfirmed ? web : web.replace(/\.webp$/, "-top.webp"));
 export const displayPosterSize = posterDetailsConfirmed ? { width: 900, height: 1200 } : { width: 900, height: 690 };
 
 /**

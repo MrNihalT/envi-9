@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <link rel="preload" as="image" href="/logo/Logo-intro.webp" type="image/webp" fetchpriority="high" />
-  <link rel="preload" as="image" href="/asylum-storm-sky.webp" type="image/webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="/images/brand/Logo-intro.webp" type="image/webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="/images/scene/asylum-storm-sky.webp" type="image/webp" fetchpriority="high" />
   <link rel="preload" as="font" type="font/woff2" href="/fonts/intro/bangers.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/fonts/intro/bungeeshade.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/fonts/intro/caveat.woff2" crossorigin />
@@ -44,25 +44,76 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.envifest.in/" />
   <meta property="og:locale" content="en_IN" />
-  <meta property="og:image" content="https://www.envifest.in/arkham-gate-cinematic.webp" />
-  <meta property="og:image:width" content="1672" />
-  <meta property="og:image:height" content="941" />
-  <meta property="og:image:alt" content="The entrance to the ENVI 9 Arkham-inspired event experience" />
+  <meta property="og:image" content="https://www.envifest.in/images/social/envi9-share.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="ENVI 9, January 11–12, 2027, at St. Joseph's College (Autonomous), Devagiri, Calicut" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ENVI 9 | Envifest at Devagiri" />
   <meta name="twitter:description" content="Events and schedule for ENVI 9, the Devagiri computer science techfest." />
-  <meta name="twitter:image" content="https://www.envifest.in/arkham-gate-cinematic.webp" />
+  <meta name="twitter:image" content="https://www.envifest.in/images/social/envi9-share.jpg" />
+  <meta name="twitter:image:alt" content="ENVI 9, January 11–12, 2027, at St. Joseph's College (Autonomous), Devagiri, Calicut" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/favicon_io/android-chrome-192x192.png" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon_io/favicon-32x32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicon_io/favicon-16x16.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/favicon_io/apple-touch-icon.png" />
-  <link rel="manifest" href="/favicon_io/site.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/android-chrome-192x192.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <!-- Structured data: confirmed festival dates and venue only (src/envi9/data/festival.ts). No fees or prizes until confirmed. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://www.envifest.in/#website",
+        "url": "https://www.envifest.in/",
+        "name": "ENVI 9 | Envifest",
+        "alternateName": ["Envifest", "ENVI Nine"],
+        "inLanguage": "en-IN",
+        "publisher": { "@id": "https://www.envifest.in/#organizer" }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://www.envifest.in/#organizer",
+        "name": "Department of Computer Science, St. Joseph's College (Autonomous), Devagiri",
+        "url": "https://www.envifest.in/",
+        "logo": "https://www.envifest.in/icons/android-chrome-512x512.png"
+      },
+      {
+        "@type": "Event",
+        "@id": "https://www.envifest.in/#event",
+        "name": "ENVI 9",
+        "alternateName": "Envifest 2027",
+        "description": "ENVI 9 is the techfest of the Department of Computer Science at St. Joseph's College (Autonomous), Devagiri, Calicut.",
+        "url": "https://www.envifest.in/",
+        "image": ["https://www.envifest.in/images/social/envi9-share.jpg"],
+        "startDate": "2027-01-11",
+        "endDate": "2027-01-12",
+        "eventStatus": "https://schema.org/EventScheduled",
+        "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+        "location": {
+          "@type": "Place",
+          "name": "St. Joseph's College (Autonomous), Devagiri",
+          "address": { "@type": "PostalAddress", "addressLocality": "Calicut", "addressRegion": "Kerala", "addressCountry": "IN" }
+        },
+        "organizer": { "@id": "https://www.envifest.in/#organizer" }
+      }
+    ]
+  }
+  </script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ENVI 9 | Envifest","url":"https://www.envifest.in/","description":"ENVI 9 is the Department of Computer Science techfest at St. Joseph's College (Autonomous), Devagiri, Calicut.","inLanguage":"en-IN"}</script>
 </head>
 <body>
   <div id="root"></div>
-  <noscript>ENVI Nine is the annual techfest of the Department of Computer Science at St. Joseph’s College, Devagiri. Enable JavaScript to browse the festival programme.</noscript>
+  <noscript>
+    <main>
+      <h1>ENVI 9: the Department of Computer Science techfest</h1>
+      <p>ENVI 9 runs on January 11–12, 2027 at St. Joseph’s College (Autonomous), Devagiri, Calicut. Enable JavaScript for the full festival experience.</p>
+      <p><a href="/events">Browse the events</a> · <a href="/schedule">View the schedule</a></p>
+    </main>
+  </noscript>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

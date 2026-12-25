@@ -13,7 +13,7 @@ The old ENVI 8 README and countdown gave different dates. Only organizer-confirm
 - The latest supplied 115-second recording supersedes the early magenta references for the homepage: use black ink, warm white paper, torn edges, red theatre scenes, editorial serif lettering, framed inset panels, and scroll-led character movement. It contains no audio track. Preserve ENVI 9 identity and readable event information.
 - Current story tokens: ink `#151515`, paper `#F7F4ED`, red `#AD1029`, with magenta limited to retained ENVI art. The earlier plum/magenta palette is historical.
 - Use high-contrast black-on-paper and white-on-red type. Keep typography readable; glow is reserved for the intro and occasional hero detail.
-- `public/envi9/logoMain.jpeg` and `public/envi9/Logo.png` are existing ENVI 9 assets. Do not overwrite or move them without a reason. Check legibility and permission before deploying character imagery. Use semantic alt text for meaningful imagery.
+- The ENVI 9 logo originals (`design-source/logoMain.jpeg`, `design-source/Logo.png`) are kept out of the deployed site; the served brand files are in `public/envi9/images/brand`. Do not overwrite them without a reason. Check legibility and permission before deploying character imagery. Use semantic alt text for meaningful imagery.
 - Keep the small, contained Lego duel in the bottom-left corner with pause/resume as a decorative animation. No characters cross the page; reduced motion leaves them still. The standalone theme showcase stays unmounted; no navbar.
 - Keep the game entry in the Archive room. The worn Joker card and its keyboard-accessible link open the standalone Lockdown briefing at `/play.html`. The first-person mission loads after Play, and best scores stay in the visitor's browser. The earlier arcade shooter is kept on its own unlinked `/mad-shot` route (`src/envi9/game/MadShotPage.tsx`, `MadShotGame.tsx`, `mad-shot.css`, with `engine.ts`/`world.ts`/`config.ts`); it has no navigation entry and loads lazily.
 - The homepage now uses six illustrated interactive story chapters inspired by the supplied graphic-novel reference: title entrance, walking Joker, magic hand, character cards, toy flag revolver, and final flip. An original generated shadow-waltz soundtrack, synthesized footsteps and cues, and optional browser speech are opt-in via a visible sound control. The skippable intro uses an original Joker signal graphic. Third-party character art sources and rights status are in `docs/envi9-image-sources.md`.
@@ -55,13 +55,30 @@ Before adding an effect, check its purpose, keyboard path, reduced-motion state,
 
 ## Current handoff
 
-The homepage runs the ENVI 9 interactive story, events, schedule and festival information. The old theme chapters and full-screen Lego duel are retained in source but not mounted; a new compact decorative duel is mounted. The playground games and arcade route have been removed; only the hidden "Joker's Last Laugh" Easter egg remains (see Source of truth). The ENVI 9 static directory is `public/envi9`, which Vite serves at the site root (`public/envi9/eventTemplate.jpg` is `/eventTemplate.jpg` in the browser). The event grid, both day tabs and detail dialog use the records in `src/envi9/data/events.js`. It currently contains 11 explicitly marked preview events requested for design review. Their names, formats, rules and times are illustrative. The poster is shown as a cropped test image because its printed fee, date, contacts and QR are sample data. Do not display that lower area as real event information.
+The homepage runs the ENVI 9 interactive story, events, schedule and festival information. The old theme chapters and full-screen Lego duel are retained in source but not mounted; a new compact decorative duel is mounted. The playground games and arcade route have been removed; only the hidden "Joker's Last Laugh" Easter egg remains (see Source of truth). The ENVI 9 static directory is `public/envi9`, which Vite serves at the site root (`public/envi9/images/social/envi9-share.jpg` is `/images/social/envi9-share.jpg` in the browser). See "Asset layout" below. The event grid, both day tabs and detail dialog use the records in `src/envi9/data/events.js`. It currently contains 11 explicitly marked preview events requested for design review. Their names, formats, rules and times are illustrative. The poster is shown as a cropped test image because its printed fee, date, contacts and QR are sample data. Do not display that lower area as real event information.
 
-The first-load Joker intro is an original animated signal with ghosted laughter typography. Visitors can skip. The homepage has six illustrated story chapters: title entrance, walking Joker, magic hand, a three-card choice, a cartoon flag revolver, and a final Joker card flip. Controls are keyboard accessible; `public/envi9/wild-card-waltz.mp3` is an original opt-in loop with synthesized cues and optional speech. The recording itself has no audio stream. The active look is in `src/envi9/styles/story-reference.css`. Source URLs and publication-rights status are recorded in `docs/envi9-image-sources.md`. It releases the page after the artwork and fonts are ready, with a firm timeout; reduced-motion visitors see the page directly.
+The first-load Joker intro is an original animated signal with ghosted laughter typography. Visitors can skip. The homepage has six illustrated story chapters: title entrance, walking Joker, magic hand, a three-card choice, a cartoon flag revolver, and a final Joker card flip. Controls are keyboard accessible; sound is opt-in (recorded footsteps in `public/envi9/audio`, synthesized cues and optional speech; the original `wild-card-waltz.mp3` loop is kept in `design-source/`). The recording itself has no audio stream. The active look is in `src/envi9/styles/story-reference.css`. Source URLs and publication-rights status are recorded in `docs/envi9-image-sources.md`. It releases the page after the artwork and fonts are ready, with a firm timeout; reduced-motion visitors see the page directly.
 
 Replace preview records with organizer-approved content before publication. Supply verified fees, QR image paths, UPI IDs and payee names before enabling any paid event. The `preview` flag keeps payment actions disabled even if sample payment data appears accidentally.
 
 The local build is ready for organizer review. Confirm the programme and payment details, check each real QR on a phone and review the final content before publication.
+
+## Asset layout
+
+`public/envi9` is served at the site root. Keep new files in these folders and reference them by full path:
+
+| Folder | Contents |
+| --- | --- |
+| `/` | Files that must sit at the root: `robots.txt`, `sitemap.xml`, `favicon.ico`, `site.webmanifest`, the Google verification file, and the static SEO pages (`events.html`, `schedule.html`, `events/*.html`) rewritten in `vercel.json` |
+| `/data` | JSON lists read at build time through `virtual:` modules (`sponsors.json`, `contacts.json`, `developers.json`) |
+| `/images/scene` (`/mobile`) | 3D scene textures; phones load the 60% copies in `mobile/` |
+| `/images/story`, `/images/patterns` | Story and cinematic art; tiling SVGs and backgrounds |
+| `/images/characters` (`/web`) | Character art shared by the comic, scoreboard and cards; `web/` holds 640 px leaderboard portraits |
+| `/images/events/posters` (`/full`) | 900×1200 poster copies and `-top.webp` crops; `full/` holds the full posters |
+| `/images/people`, `/images/sponsors`, `/images/brand`, `/images/archive`, `/images/footer`, `/images/social` | Contact photos, sponsor logos, logos, past-festival photos and reel posters, footer thumbnails, the 1200×630 share image |
+| `/video/archive`, `/audio`, `/fonts`, `/icons`, `/css` | Archive reels, sound, intro fonts, favicons, static-page CSS |
+
+Serve images as WebP (PNG only for icons and pixel art), sized close to their largest display size. Originals and unused files live in `design-source/`, which is not deployed.
 
 ## Phase 0 — audit and content inventory
 

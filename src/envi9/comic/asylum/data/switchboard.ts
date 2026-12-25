@@ -1,7 +1,7 @@
 /**
  * The /comic switchboard: contact and support, read from the shared support directory
  * (src/envi9/data/supportDirectory.ts), which matches each event's coordinators in events.json to the people
- * in public/envi9/contactAndSupport/contactAndSupport.json. People are stored once there; this module only
+ * in public/envi9/data/contacts.json. People are stored once there; this module only
  * reshapes them for the comic and never adds anyone.
  *
  * Shape: every event, the festival help desk and the website bug desk are an `Extension` with a printed
@@ -80,8 +80,8 @@ export const helpExtensions: Extension[] = helpDesks.map(desk => toExtension(des
 export const extensions: Extension[] = [...helpExtensions.filter(ext => ext.kind === "help"), ...eventExtensions, ...helpExtensions.filter(ext => ext.kind === "bug")];
 export const generalExtension = extensions.find(ext => ext.kind === "help") ?? null;
 /** The website team, one file each, for the footer's developer cards. Read at build time from
- *  public/envi9/devImages/developerInfo.json (edit it and rebuild). Empty fields are left out; `image` is the
- *  photo's path as served (for example /contactAndSupport/Nihal-T.jpg), used on the card and in the file. */
+ *  public/envi9/data/developers.json (edit it and rebuild). Empty fields are left out; `image` is the
+ *  photo's path as served (for example /images/people/Nihal-T.webp), used on the card and in the file. */
 export type CrewProfile = { bio: string; skills: string[]; links: { label: string; href: string }[] };
 export type CrewMember = { ext: Extension; photo: string; card: string; profile: CrewProfile };
 const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");

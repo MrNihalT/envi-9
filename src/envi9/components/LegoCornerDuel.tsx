@@ -24,9 +24,9 @@ export function LegoCornerDuel() {
   }, { scope: scene, dependencies: [paused], revertOnUpdate: true });
   return <div className="mini-duel" ref={scene}>
     <div className="mini-stage">
-      <div className="mini-left" aria-hidden="true"><img className="mini-left-art" src="/Lego1.webp" width="602" height="758" alt=""/></div>
+      <div className="mini-left" aria-hidden="true"><img className="mini-left-art" src="/images/story/Lego1.webp" width="602" height="758" alt=""/></div>
       <span className="mini-zap" aria-hidden="true">HA!</span>
-      <div className="mini-right" aria-hidden="true"><span><img className="mini-right-art" src="/Lego1.webp" width="602" height="758" alt=""/></span></div>
+      <div className="mini-right" aria-hidden="true"><span><img className="mini-right-art" src="/images/story/Lego1.webp" width="602" height="758" alt=""/></span></div>
     </div>
     <button className="mini-pause" type="button" onClick={() => setPaused(value => !value)} aria-pressed={paused}>{paused ? "Resume duel" : "Pause duel"}</button>
   </div>;

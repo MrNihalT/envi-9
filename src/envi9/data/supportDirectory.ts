@@ -2,7 +2,7 @@
  * The event-first support directory: every event from events.json, plus a General support desk.
  *
  * People are stored once. Each event's `coordinators` (events.json) are matched by name to the people in
- * public/envi9/contactAndSupport/contactAndSupport.json, so one person can serve several events without a
+ * public/envi9/data/contacts.json, so one person can serve several events without a
  * second profile. Anyone in the contact list who coordinates no event is on the General support desk.
  * This module only reads the data; it never changes it.
  */

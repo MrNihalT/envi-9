@@ -10,7 +10,7 @@ export interface Envi9Event {
   venue: string;
   fee: string;
   poster: string;
-  /** Organizer event poster (portrait 3:4 JPEG copy in public/envi9/posters/web; original SVG beside it in posters/). */
+  /** Organizer event poster (portrait 3:4 WebP in public/envi9/images/events/posters; full poster in its full/ folder; original SVG in design-source/). */
   eventPoster?: string;
   /** true = kept in events.json but not shown anywhere on the site. */
   hidden?: boolean;

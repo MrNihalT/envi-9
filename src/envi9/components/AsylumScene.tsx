@@ -453,14 +453,10 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
       }
       texture.needsUpdate = true;
     };
-    // Organizer posters hang in the hall from WebP copies sized for the canvas (posters/hall/, 1024 px wide); the event
-    // dialog keeps the full-size originals. A poster without a copy yet falls back to its original.
-    const original = currentPoster?.src ?? displayPoster(event.eventPoster!);
-    const hallCopy = currentPoster && /^\/posters\/[^/]+\.jpe?g$/.test(original) ? original.replace(/^\/posters\//, "/posters/hall/").replace(/\.jpe?g$/, ".webp") : null;
-    if (hallCopy) image.onerror = () => { image.onerror = null; image.src = original; };
+    const source = currentPoster?.src ?? displayPoster(event.eventPoster!);
     // The posters hang deep in the hall (their placeholder card shows until they arrive), so they start downloading
     // only once the scene reports ready: before that, the bandwidth goes to the textures the opening view waits for.
-    afterSceneReady(() => { image.src = hallCopy ?? original; });
+    afterSceneReady(() => { image.src = source; });
   }
   return texture;
 }
@@ -594,7 +590,7 @@ function wantedTexture(mobile = false) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   photo.onload = render;
-  photo.src = "/joker-cinema.webp";
+  photo.src = "/images/story/joker-cinema.webp";
   render();
   return texture;
 }
@@ -732,21 +728,24 @@ function floorStainTexture(mobile = false) {
 }
 
 /**
- * Phones (a short screen side of 600 px or less, in either orientation) load the painted textures from /m/: copies at
+ * Phones (a short screen side of 600 px or less, in either orientation) load the painted textures from images/scene/mobile: copies at
  * 60% resolution, about a third of the bytes. On a phone screen each wall covers far fewer pixels than the originals hold,
  * and the scene waits for every texture before the intro lifts.
  */
 const phoneArt = typeof screen !== "undefined" && Math.min(screen.width, screen.height) <= 600;
-const art = (name: string) => (phoneArt ? "/m/" : "/") + name;
+const art = (desktop: string, phone: string) => (phoneArt ? phone : desktop);
+
+const DOOR_MASKS = ["/images/scene/door-clown-mask-1.webp", "/images/scene/door-clown-mask-2.webp", "/images/scene/door-clown-mask-3.webp"];
+const DOOR_MASKS_PHONE = ["/images/scene/mobile/door-clown-mask-1.webp", "/images/scene/mobile/door-clown-mask-2.webp", "/images/scene/mobile/door-clown-mask-3.webp"];
 
 function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingManager) {
   const textureLoader = new THREE.TextureLoader(manager);
-  const stoneMap = textureLoader.load(art("asylum-aged-stone.webp"));
+  const stoneMap = textureLoader.load(art("/images/scene/asylum-aged-stone.webp", "/images/scene/mobile/asylum-aged-stone.webp"));
   stoneMap.colorSpace = THREE.SRGBColorSpace;
   stoneMap.wrapS = stoneMap.wrapT = THREE.RepeatWrapping;
   stoneMap.repeat.set(2, 1.5);
   stoneMap.anisotropy = mobile ? 1 : 4;
-  const hallStoneMap = textureLoader.load(art("asylum-aged-stone.webp"));
+  const hallStoneMap = textureLoader.load(art("/images/scene/asylum-aged-stone.webp", "/images/scene/mobile/asylum-aged-stone.webp"));
   hallStoneMap.colorSpace = THREE.SRGBColorSpace;
   hallStoneMap.wrapS = hallStoneMap.wrapT = THREE.RepeatWrapping;
   hallStoneMap.repeat.set(7, 1);
@@ -782,22 +781,22 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const posterTextures: THREE.Texture[] = [];
   const muralMaps = {
     joker: jokerMuralTexture(manager, mobile),
-    harley: textureLoader.load(art("harley-wall-mural.webp")),
-    drip: textureLoader.load(art("seriousGraffiti.webp")),
+    harley: textureLoader.load(art("/images/scene/harley-wall-mural.webp", "/images/scene/mobile/harley-wall-mural.webp")),
+    drip: textureLoader.load(art("/images/scene/seriousGraffiti.webp", "/images/scene/mobile/seriousGraffiti.webp")),
   };
   Object.values(muralMaps).forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
   const floorMaskMaps = [
-    textureLoader.load(art("floor-mask-clown.webp")),
-    textureLoader.load(art("floor-mask-joker.webp")),
+    textureLoader.load(art("/images/scene/floor-mask-clown.webp", "/images/scene/mobile/floor-mask-clown.webp")),
+    textureLoader.load(art("/images/scene/floor-mask-joker.webp", "/images/scene/mobile/floor-mask-joker.webp")),
   ];
   floorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
-  const doorMaskMaps = [1, 2, 3].map(index => textureLoader.load(art(`door-clown-mask-${index}.webp`)));
+  const doorMaskMaps = [1, 2, 3].map(index => textureLoader.load(art(DOOR_MASKS[index - 1], DOOR_MASKS_PHONE[index - 1])));
   doorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
   const doorMaskMaterials = doorMaskMaps.map(map => new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: .08, side: THREE.DoubleSide, roughness: .8, metalness: .03, emissive: 0x29231e, emissiveIntensity: .12 }));
   const doorMaskBacking = new THREE.MeshStandardMaterial({ color: 0x292b27, roughness: .96 });
   materials.push(...doorMaskMaterials, doorMaskBacking);
   const wantedMap = wantedTexture(mobile);
-  const harleyGateMap = textureLoader.load(art("harley-gate-portrait.webp"));
+  const harleyGateMap = textureLoader.load(art("/images/scene/harley-gate-portrait.webp", "/images/scene/mobile/harley-gate-portrait.webp"));
   harleyGateMap.colorSpace = THREE.SRGBColorSpace;
   harleyGateMap.anisotropy = mobile ? 1 : 4;
   const archiveWidth = 3.5;
@@ -917,7 +916,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     frame.add(portrait);
     return frame;
   };
-  const ivyMap = textureLoader.load(art("asylum-ivy-original.webp"));
+  const ivyMap = textureLoader.load(art("/images/scene/asylum-ivy-original.webp", "/images/scene/mobile/asylum-ivy-original.webp"));
   ivyMap.colorSpace = THREE.SRGBColorSpace;
   ivyMap.anisotropy = mobile ? 1 : 4;
   const crackMap = crackDecalTexture(mobile);

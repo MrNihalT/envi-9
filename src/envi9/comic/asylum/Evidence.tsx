@@ -12,7 +12,7 @@ const tilts = [-4, 3, -2, 5, -3, 2, -5, 4];
 const realBehind = (i: number) => (archivePhotos.length ? archivePhotos[i % archivePhotos.length] : null);
 
 /**
- * Page 4: the detective's evidence wall, built from the images in public/envi9/arkhamPin.
+ * Page 4: the detective's evidence wall, built from the images in public/envi9/images/characters.
  * Each pin is a two-sided card: clicking it flips (CSS 3D, transform only) between the comic art and a real
  * photograph from a previous ENVI. The lens button opens whichever side is showing in the viewer.
  */

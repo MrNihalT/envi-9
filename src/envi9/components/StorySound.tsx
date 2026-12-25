@@ -53,7 +53,7 @@ export function useStorySound() {
     const version = loadVersion.current;
     const controller = new AbortController();
     loadController.current = controller;
-    void fetch("/concrete-boots.mp3", { signal: controller.signal }).then(response => {
+    void fetch("/audio/concrete-boots.mp3", { signal: controller.signal }).then(response => {
         if (!response.ok) throw new Error("Boot audio unavailable");
         return response.arrayBuffer();
       }).then(bytes => audio.decodeAudioData(bytes)).then(buffer => {

@@ -1,5 +1,5 @@
 /* ENVI comic footer (Chrome.tsx, AsylumFooter): a slim closing strip. Apart from the ENVI 9 logo, every image is a small copy in
-   public/envi9/footer made from public/envi9/arkhamPin or public/envi9/cardImages: the Gotham skyline
+   public/envi9/images/footer made from public/envi9/images/characters: the Gotham skyline
    background, the card thumbnails and the Harley and Joker portrait cards. */
 .cbf {
   --cast:clamp(0px, 16vw, 12.5rem);
@@ -9,7 +9,7 @@
   background:
     radial-gradient(circle, #0d0d0d55 1.1px, transparent 1.5px) 0 0/8px 8px,
     linear-gradient(#4b1a7aad, #2c0c4cd9),
-    url("/footer/sky.webp") center 60%/cover var(--purple-deep);
+    url("/images/footer/sky.webp") center 60%/cover var(--purple-deep);
 }
 .cbf-row { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem 1rem; max-width:1240px; margin:0 auto; padding-right:var(--cast); }
 

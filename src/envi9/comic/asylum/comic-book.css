@@ -581,7 +581,7 @@
 /* ══════════ Photographic art layers (public/envi9) ══════════ */
 .cb-book { background:
     linear-gradient(180deg, #100d13b3 0, #100d13 42rem),
-    url("/asylum-storm-sky.webp") top center/max(100%, 1600px) auto no-repeat,
+    url("/images/scene/asylum-storm-sky.webp") top center/max(100%, 1600px) auto no-repeat,
     radial-gradient(circle, #ffffff0d 1px, transparent 1.4px) 0 0/14px 14px,
     var(--background); }
 .cb-book .cb-bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
@@ -591,7 +591,7 @@
 .cb-book .cb-gate-panel .asy-gate-svg { opacity:.42; }
 .cb-book .cb-fog { background:linear-gradient(180deg, #100d13f0 0%, #100d13b0 32%, #100d1300 62%), linear-gradient(0deg, #100d13cc, #100d1300 30%), radial-gradient(circle, #ab5dee22 1.4px, transparent 1.8px) 0 0/10px 10px; }
 .cb-book .cb-bg-faint { opacity:.3; mix-blend-mode:luminosity; }
-.cb-book .cb-ticket-panel .cb-face { background:url("/harlequin-grid.svg") 0 0/120px 120px, var(--tone); }
+.cb-book .cb-ticket-panel .cb-face { background:url("/images/patterns/harlequin-grid.svg") 0 0/120px 120px, var(--tone); }
 .cb-book .cb-ticket-panel .cb-ticket { background:#f5f5f5ee; }
 
 .cb-book .cb-monitor .cb-face { display:flex; flex-direction:column; }
@@ -608,11 +608,11 @@
 .cb-book .cb-polaroid figcaption { position:absolute; bottom:.2rem; left:0; right:0; text-align:center; font:400 .8rem/1 var(--marker); color:var(--ink); }
 .cb-book .cb-polaroid::before { content:""; position:absolute; top:-.6rem; left:50%; width:3.2rem; height:1.1rem; translate:-50% 0; rotate:-4deg; background:#f6e94acc; border:1px solid #0d0d0d44; }
 .cb-book .cb-archive-title .cb-panel-title-xl { padding-right:5.5rem; }
-.cb-book .cb-photo-pending, .cb-book .cb-photo:nth-of-type(n) .cb-photo-pending { background:linear-gradient(160deg, #29143bd9, #0d0d0df0), url("/asylum-aged-stone.webp") center/cover; }
-.cb-book .cb-photo:nth-of-type(3n) .cb-photo-pending { background:linear-gradient(160deg, #0f3a17d9, #0d0d0df0), url("/asylum-aged-stone.webp") center/cover; }
-.cb-book .cb-photo:nth-of-type(4n+1) .cb-photo-pending { background:linear-gradient(160deg, #3b0d16d9, #0d0d0df0), url("/asylum-aged-stone.webp") center/cover; }
-.cb-book #asy-archive::before { content:""; position:absolute; z-index:6; top:-1.2rem; left:-1.4rem; width:clamp(6rem, 14vw, 10rem); aspect-ratio:2 / 3; background:url("/asylum-ivy-original.webp") top left/contain no-repeat; pointer-events:none; }
-.cb-book .cb-page-cover::before { content:""; position:absolute; z-index:6; top:-1rem; right:28%; width:clamp(5rem, 11vw, 8rem); aspect-ratio:2 / 3; background:url("/asylum-ivy-original.webp") top/contain no-repeat; pointer-events:none; scale:-1 1; }
+.cb-book .cb-photo-pending, .cb-book .cb-photo:nth-of-type(n) .cb-photo-pending { background:linear-gradient(160deg, #29143bd9, #0d0d0df0), url("/images/scene/asylum-aged-stone.webp") center/cover; }
+.cb-book .cb-photo:nth-of-type(3n) .cb-photo-pending { background:linear-gradient(160deg, #0f3a17d9, #0d0d0df0), url("/images/scene/asylum-aged-stone.webp") center/cover; }
+.cb-book .cb-photo:nth-of-type(4n+1) .cb-photo-pending { background:linear-gradient(160deg, #3b0d16d9, #0d0d0df0), url("/images/scene/asylum-aged-stone.webp") center/cover; }
+.cb-book #asy-archive::before { content:""; position:absolute; z-index:6; top:-1.2rem; left:-1.4rem; width:clamp(6rem, 14vw, 10rem); aspect-ratio:2 / 3; background:url("/images/scene/asylum-ivy-original.webp") top left/contain no-repeat; pointer-events:none; }
+.cb-book .cb-page-cover::before { content:""; position:absolute; z-index:6; top:-1rem; right:28%; width:clamp(5rem, 11vw, 8rem); aspect-ratio:2 / 3; background:url("/images/scene/asylum-ivy-original.webp") top/contain no-repeat; pointer-events:none; scale:-1 1; }
 
 /* Events: villain card art replaces the drawn cell doors. */
 .cb-book .cb-bg-event { filter:contrast(1.08); transition:transform .4s ease; }
@@ -659,11 +659,11 @@
   .cb-book .cb-event:hover .cb-bg-event { transform:none; }
 }
 
-/* ══════════ PAGE 4 · evidence wall (public/envi9/arkhamPin) ══════════ */
+/* ══════════ PAGE 4 · evidence wall (public/envi9/images/characters) ══════════ */
 .cb-book { background:
-    url("/arkhamPin/a62aeca80772e5e595605080cbd5c0c7.jpg") bottom center/max(100%, 1400px) auto no-repeat,
+    url("/images/characters/a62aeca80772e5e595605080cbd5c0c7.webp") bottom center/max(100%, 1400px) auto no-repeat,
     linear-gradient(180deg, #100d13b3 0, #100d13 42rem, #100d13 calc(100% - 50rem), #100d13aa),
-    url("/asylum-storm-sky.webp") top center/max(100%, 1600px) auto no-repeat,
+    url("/images/scene/asylum-storm-sky.webp") top center/max(100%, 1600px) auto no-repeat,
     radial-gradient(circle, #ffffff0d 1px, transparent 1.4px) 0 0/14px 14px,
     var(--background); }
 .cb-book .cb-ev-title .cb-face { padding-bottom:2.2rem; }

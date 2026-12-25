@@ -134,12 +134,12 @@ test("leaderboard portraits: three different mugshots per board, every listed fi
   const { existsSync } = await import("node:fs");
   const { MUGSHOTS, pickMugshots } = await import("../src/envi9/scoreboard/scene/mugshots.ts");
   assert.ok(MUGSHOTS.length >= 3);
-  for (const name of MUGSHOTS) assert.ok(existsSync(`public/envi9/mugshots/web/${name}`), name);
+  for (const name of MUGSHOTS) assert.ok(existsSync(`public/envi9${name}`), name);
   for (let round = 0; round < 50; round++) {
     const picked = pickMugshots(3);
     assert.equal(picked.length, 3);
     assert.equal(new Set(picked).size, 3);
-    for (const url of picked) assert.match(url, /^\/mugshots\/web\/[\w-]+\.webp$/);
+    for (const url of picked) assert.match(url, /^\/images\/characters\/web\/[\w-]+\.webp$/);
   }
   let seed = 7;
   const seeded = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;

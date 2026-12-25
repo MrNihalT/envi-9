@@ -14,12 +14,12 @@
       "time": "TBA",
       "venue": "TBA",
       "fee": "₹300 per head",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/hackathon.jpg",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
+      "eventPoster": "/images/events/posters/hackathon.webp",
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/joker-wall-mural.webp",
+          "src": "/images/scene/joker-wall-mural.webp",
           "focus": "50% 28%"
         }
       },
@@ -62,21 +62,21 @@
       "time": "9:00 AM – 12:00 PM",
       "venue": "Jubilee Hall",
       "fee": "₹200 per head",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/star-of-envi.jpg",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
+      "eventPoster": "/images/events/posters/star-of-envi.webp",
       "card": {
-        "src": "/cardImages/harley.webp",
+        "src": "/images/characters/harley.webp",
         "focus": "50% 38%"
       },
       "hallPosters": [
         {
-          "src": "/posters/star-of-envi-poster.jpeg",
+          "src": "/images/events/posters/full/star-of-envi-poster.webp",
           "label": "Star of ENVI poster",
           "width": 1080,
           "height": 1350
         },
         {
-          "src": "/posters/star-of-envi-rules.jpeg",
+          "src": "/images/events/posters/full/star-of-envi-rules.webp",
           "label": "Star of ENVI rules and guidelines",
           "width": 1080,
           "height": 1350
@@ -84,7 +84,7 @@
       ],
       "comic": {
         "art": {
-          "src": "/cardImages/harley.webp",
+          "src": "/images/characters/harley.webp",
           "focus": "50% 38%"
         }
       },
@@ -132,15 +132,15 @@
       "time": "9:00 AM (3 hrs)",
       "venue": "Yoga Hall",
       "fee": "₹300 per team",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/escape-room.jpg",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
+      "eventPoster": "/images/events/posters/escape-room.webp",
       "card": {
-        "src": "/cardImages/riddler.jpg",
+        "src": "/images/characters/riddler.webp",
         "focus": "50% 22%"
       },
       "hallPosters": [
         {
-          "src": "/posters/escape-room-poster.jpeg",
+          "src": "/images/events/posters/full/escape-room-poster.webp",
           "label": "Jester’s Judgement poster",
           "width": 1131,
           "height": 1600
@@ -148,7 +148,7 @@
       ],
       "comic": {
         "art": {
-          "src": "/cardImages/riddler.jpg",
+          "src": "/images/characters/riddler.webp",
           "focus": "50% 22%"
         }
       },
@@ -188,16 +188,16 @@
       "time": "9:00 AM – 12:30 PM",
       "venue": "Lab-3A",
       "fee": "₹150 per team",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/vibe-coding.jpg",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
+      "eventPoster": "/images/events/posters/vibe-coding.webp",
       "card": {
-        "src": "/cardImages/bane.webp",
+        "src": "/images/characters/bane.webp",
         "focus": "48% 30%"
       },
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/cardImages/bane.webp",
+          "src": "/images/characters/bane.webp",
           "focus": "48% 30%"
         }
       },
@@ -235,16 +235,16 @@
       "time": "3 hours",
       "venue": "TBA",
       "fee": "₹100 per head",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/ad-poster-making.jpg",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
+      "eventPoster": "/images/events/posters/ad-poster-making.webp",
       "card": {
-        "src": "/cardImages/penguin.jpg",
+        "src": "/images/characters/penguin.webp",
         "focus": "48% 28%"
       },
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/cardImages/penguin.jpg",
+          "src": "/images/characters/penguin.webp",
           "focus": "48% 28%"
         }
       },
@@ -300,15 +300,15 @@
       "time": "9:00 AM – 12:00 PM",
       "venue": "Activity Hall",
       "fee": "₹100 per team",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/debate.jpg",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
+      "eventPoster": "/images/events/posters/debate.webp",
       "card": {
-        "src": "/cardImages/twoface.avif",
+        "src": "/images/characters/twoface.webp",
         "focus": "80% 30%"
       },
       "hallPosters": [
         {
-          "src": "/posters/debate-poster.jpeg",
+          "src": "/images/events/posters/full/debate-poster.webp",
           "label": "Glitch in Gotham debate poster",
           "width": 1131,
           "height": 1600
@@ -316,7 +316,7 @@
       ],
       "comic": {
         "art": {
-          "src": "/cardImages/twoface.avif",
+          "src": "/images/characters/twoface.webp",
           "focus": "80% 30%"
         }
       },
@@ -367,16 +367,16 @@
       "time": "9:00 AM – 12:30 PM (3 hrs)",
       "venue": "Lab 3C",
       "fee": "₹150 per head",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/ui-ux-design.jpg",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
+      "eventPoster": "/images/events/posters/ui-ux-design.webp",
       "card": {
-        "src": "/cardImages/scarecrowArkhamAsylum.jpg",
+        "src": "/images/characters/scarecrowArkhamAsylum.webp",
         "focus": "60% 18%"
       },
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/cardImages/scarecrowArkhamAsylum.jpg",
+          "src": "/images/characters/scarecrowArkhamAsylum.webp",
           "focus": "60% 18%"
         }
       },
@@ -431,16 +431,16 @@
       "time": "TBA",
       "venue": "TBA",
       "fee": "TBA",
-      "poster": "/arkham-gate-cinematic.png",
-      "eventPoster": "/posters/web/quiz.jpg",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
+      "eventPoster": "/images/events/posters/quiz.webp",
       "card": {
-        "src": "/cardImages/constantine-web.webp",
+        "src": "/images/characters/constantine-web.webp",
         "focus": "50% 34%"
       },
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/cardImages/constantine-web.webp",
+          "src": "/images/characters/constantine-web.webp",
           "focus": "50% 34%"
         }
       },
@@ -472,14 +472,14 @@
       "time": "Flexible as per schedule",
       "venue": "Virtual (Online)",
       "fee": "₹50 per head",
-      "poster": "/arkham-gate-cinematic.png",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
       "card": {
-        "src": "/cardImages/efootball-messi.jpg",
+        "src": "/images/characters/efootball-messi.webp",
         "focus": "75% 40%"
       },
       "hallPosters": [
         {
-          "src": "/posters/efootball-poster.jpeg",
+          "src": "/images/events/posters/full/efootball-poster.webp",
           "label": "Efootball Tournament poster",
           "width": 1131,
           "height": 1600
@@ -487,7 +487,7 @@
       ],
       "comic": {
         "art": {
-          "src": "/cardImages/quinn.jpg",
+          "src": "/images/characters/quinn.webp",
           "focus": "50% 24%"
         }
       },
@@ -528,15 +528,15 @@
       "time": "9:00 AM – 12:00 PM (3 hrs)",
       "venue": "Lab 3",
       "fee": "₹150 per team",
-      "poster": "/arkham-gate-cinematic.png",
+      "poster": "/images/story/arkham-gate-cinematic.webp",
       "card": {
-        "src": "/joker-cinema.webp",
+        "src": "/images/story/joker-cinema.webp",
         "focus": "60% 26%"
       },
       "hallPosters": [],
       "comic": {
         "art": {
-          "src": "/joker-cinema.webp",
+          "src": "/images/story/joker-cinema.webp",
           "focus": "60% 26%"
         }
       },

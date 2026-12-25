@@ -269,7 +269,7 @@ test("Leaderboard portraits come from the mugshots and reshuffle each time the b
     await expect(page.locator(".mw-card")).toHaveCount(3);
     const art = await portraits();
     expect(new Set(art).size).toBe(3);
-    for (const url of art) expect(url).toMatch(/^url\("\/mugshots\/web\/[\w-]+\.webp"\)$/);
+    for (const url of art) expect(url).toMatch(/^url\("\/images\/characters\/web\/[\w-]+\.webp"\)$/);
     const image = await page.request.get(art[0].slice(5, -2));
     expect(image.headers()["content-type"]).toContain("image/webp");
     sets.push(art.join("|"));

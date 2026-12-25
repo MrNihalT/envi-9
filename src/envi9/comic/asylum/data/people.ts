@@ -16,15 +16,15 @@ export type Sponsor = { name: string; tier?: string; logo: string; url?: string 
  * Shown in the archive reel and on the back of each evidence-wall pin.
  */
 export const archivePhotos: ArchivePhoto[] = [
-  { src: "/card/envipr1.webp", alt: "A singer and a costumed performer on a red-lit stage", caption: "On stage", year: "Previous edition", category: "Stage" },
-  { src: "/card/envipr2.webp", alt: "ENVI team members wearing festival shirts outdoors", caption: "The crew", year: "Previous edition", category: "Organizing team" },
-  { src: "/card/envipr3.webp", alt: "Three costumed festival participants standing together outdoors", caption: "Between events", year: "Previous edition", category: "Participants" },
-  { src: "/card/envi-abt7.2.webp", alt: "Large red ENVI letters standing at a college entrance", caption: "The front gate", year: "Previous edition", category: "Campus" },
-  { src: "/card/envipr4.webp", alt: "An illuminated ENVI 7 festival installation", caption: "The grounds", year: "Previous edition", category: "Campus" },
-  { src: "/past-events/envi-5.webp", alt: "Close-up of a guitarist performing", caption: "Live music", year: "Previous edition", category: "Stage" },
-  { src: "/card/envi-abt7.3.webp", alt: "Hands on a laptop keyboard, the screen showing a Deadpool graphic", caption: "At the keyboard", year: "Previous edition", category: "Competition" },
-  { src: "/card/envipr6.webp", alt: "Audience in blue concert light, one arm raised", caption: "The crowd", year: "Previous edition", category: "Audience" },
-  { src: "/card/envi-abt7.1.webp", alt: "Someone filming on a phone in a red-lit room", caption: "Caught on camera", year: "Previous edition", category: "Audience" },
+  { src: "/images/archive/envipr1.webp", alt: "A singer and a costumed performer on a red-lit stage", caption: "On stage", year: "Previous edition", category: "Stage" },
+  { src: "/images/archive/envipr2.webp", alt: "ENVI team members wearing festival shirts outdoors", caption: "The crew", year: "Previous edition", category: "Organizing team" },
+  { src: "/images/archive/envipr3.webp", alt: "Three costumed festival participants standing together outdoors", caption: "Between events", year: "Previous edition", category: "Participants" },
+  { src: "/images/archive/envi-abt7.2.webp", alt: "Large red ENVI letters standing at a college entrance", caption: "The front gate", year: "Previous edition", category: "Campus" },
+  { src: "/images/archive/envipr4.webp", alt: "An illuminated ENVI 7 festival installation", caption: "The grounds", year: "Previous edition", category: "Campus" },
+  { src: "/images/archive/envi-5.webp", alt: "Close-up of a guitarist performing", caption: "Live music", year: "Previous edition", category: "Stage" },
+  { src: "/images/archive/envi-abt7.3.webp", alt: "Hands on a laptop keyboard, the screen showing a Deadpool graphic", caption: "At the keyboard", year: "Previous edition", category: "Competition" },
+  { src: "/images/archive/envipr6.webp", alt: "Audience in blue concert light, one arm raised", caption: "The crowd", year: "Previous edition", category: "Audience" },
+  { src: "/images/archive/envi-abt7.1.webp", alt: "Someone filming on a phone in a red-lit room", caption: "Caught on camera", year: "Previous edition", category: "Audience" },
 ];
 export const sponsors: Sponsor[] = sponsorLogos;
 

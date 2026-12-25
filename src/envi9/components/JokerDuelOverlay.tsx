@@ -62,7 +62,7 @@ export function JokerDuelOverlay() {
   }, { scope: scene });
 
   return <div className="joker-duel-overlay" ref={scene} aria-hidden="true">
-    <div className="corner-actor corner-left"><div className="corner-bob"><div className="corner-recoil"><img className="corner-fighter" src="/Lego1.webp" width="602" height="758" alt="" /></div></div></div>
+    <div className="corner-actor corner-left"><div className="corner-bob"><div className="corner-recoil"><img className="corner-fighter" src="/images/story/Lego1.webp" width="602" height="758" alt="" /></div></div></div>
     <span className="center-clash"><span className="center-clash-burst">HA!</span></span>
     <span className="corner-shot corner-shot-left" />
     <span className="corner-impact corner-impact-left">HA!</span>
@@ -70,6 +70,6 @@ export function JokerDuelOverlay() {
     <span className="corner-revive">BACK!</span>
     <span className="corner-shot corner-shot-right" />
     <span className="corner-impact corner-impact-right">HA!</span>
-    <div className="corner-actor corner-right"><div className="corner-bob"><div className="corner-recoil"><img className="corner-fighter" src="/Lego1.webp" width="602" height="758" alt="" /></div></div></div>
+    <div className="corner-actor corner-right"><div className="corner-bob"><div className="corner-recoil"><img className="corner-fighter" src="/images/story/Lego1.webp" width="602" height="758" alt="" /></div></div></div>
   </div>;
 }

@@ -18,7 +18,7 @@ function SponsorCard({ sponsor, index, copy }: { sponsor: Sponsor; index: number
 }
 
 /**
- * Sponsors from public/envi9/sponsors/sponsors.json in a CSS marquee (transform only). The list is rendered
+ * Sponsors from public/envi9/data/sponsors.json in a CSS marquee (transform only). The list is rendered
  * twice so the loop is seamless; the second copy is hidden from assistive technology and the tab order.
  * Motion stops with the Pause button, while hovered, while a card has keyboard focus (all cards are then laid
  * out so the focused one is visible), and for reduced-motion visitors, who get the static grid.

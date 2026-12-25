@@ -21,7 +21,7 @@ export function HeroSection({ reveal = true }: { reveal?: boolean }) {
     return () => media.revert();
   }, {scope:stage, dependencies:[reveal], revertOnUpdate:true});
   return <section id="hero" className="hero" aria-labelledby="festival-title" ref={stage}>
-    <ParallaxLayer className="hero-atmosphere" speed={.14}><img className="hero-cinema" src="/joker-cinema.webp" width="3840" height="2400" alt=""/><div className="halftone"/></ParallaxLayer>
+    <ParallaxLayer className="hero-atmosphere" speed={.14}><img className="hero-cinema" src="/images/story/joker-cinema.webp" width="3840" height="2400" alt=""/><div className="halftone"/></ParallaxLayer>
     <div className="wrap hero-layout">
       <ParallaxLayer className="hero-copy" speed={-.08}>
         <p className="kicker" data-enter><span className="pink-rule"/> ST. JOSEPH’S COLLEGE · DEVAGIRI</p>
@@ -41,7 +41,7 @@ export function HeroSection({ reveal = true }: { reveal?: boolean }) {
             <span className="card-frame"/>
             <span className="card-index">9<small>♦</small></span>
             <span className="card-cartouche">ENVIFEST</span>
-            <span className="card-image"><img src="/joker-dc.jpg" width="384" height="582" alt=""/></span>
+            <span className="card-image"><img src="/images/story/joker-dc.webp" width="384" height="582" alt=""/></span>
             <span className="card-legend"><i>♦</i><strong>THE JOKER</strong><i>♦</i></span>
             <span className="card-suits">♠ ♥ ♣ ♦</span>
             <span className="card-index inverse">9<small>♦</small></span>
@@ -49,7 +49,7 @@ export function HeroSection({ reveal = true }: { reveal?: boolean }) {
           <span className="deck-face hero-card-reverse" aria-hidden="true">
             <span className="card-frame"/><span className="card-index">J<small>♠</small></span>
             <span className="card-cartouche">HARLEY QUINN</span>
-            <span className="card-image"><img src="/harley-dc.jpg" width="384" height="582" alt="" /></span>
+            <span className="card-image"><img src="/images/story/harley-dc.webp" width="384" height="582" alt="" /></span>
             <span className="card-legend"><strong>WILD AT HEART.</strong></span>
             <span className="card-suits">YOUR MOVE.</span>
             <span className="card-index inverse">J<small>♠</small></span>

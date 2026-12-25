@@ -3,11 +3,29 @@ import { AnimatePresence, useReducedMotion } from "motion/react";
 import { crew } from "./data/switchboard";
 import { DevModal } from "./DevModal";
 
-/** Art from public/envi9/devImages, as small copies in public/envi9/footer/cards (150×200, named by the first
+/** Character art from public/envi9/images/characters, as small copies in public/envi9/images/footer/cards (150×200, named by the first
  *  12 characters of the source file). Mixed so neighbouring cards rarely show the same character. */
-const ART = ["harley", "0bff5e1d739f", "riddler", "5d62141798a8", "scarecrow", "608196c11a36", "bane", "67de6b216057", "penguin",
-  "6a5fd710816d", "twoface", "a5ec786205f7", "quinn", "aef1f6085a35", "scarecrowArk", "be47cff5b788", "constantine", "2b81b8ac750b", "scarecrowDar"]
-  .map(name => `/footer/cards/${name}.webp`);
+const ART = [
+  "/images/footer/cards/harley.webp",
+  "/images/footer/cards/0bff5e1d739f.webp",
+  "/images/footer/cards/riddler.webp",
+  "/images/footer/cards/5d62141798a8.webp",
+  "/images/footer/cards/scarecrow.webp",
+  "/images/footer/cards/608196c11a36.webp",
+  "/images/footer/cards/bane.webp",
+  "/images/footer/cards/67de6b216057.webp",
+  "/images/footer/cards/penguin.webp",
+  "/images/footer/cards/6a5fd710816d.webp",
+  "/images/footer/cards/twoface.webp",
+  "/images/footer/cards/a5ec786205f7.webp",
+  "/images/footer/cards/quinn.webp",
+  "/images/footer/cards/aef1f6085a35.webp",
+  "/images/footer/cards/scarecrowArk.webp",
+  "/images/footer/cards/be47cff5b788.webp",
+  "/images/footer/cards/constantine.webp",
+  "/images/footer/cards/2b81b8ac750b.webp",
+  "/images/footer/cards/scarecrowDar.webp",
+];
 
 /**
  * The footer's three developer cards. Each deals a new picture every second with a quick card-turn; hovering or

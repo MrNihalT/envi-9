@@ -72,7 +72,7 @@ The site kept its comic-book / Arkham identity. The main risks were sample data 
   - payment QR, UPI ID and payee name
 - Poster lower bands with real details. Then set `posterDetailsConfirmed = true`.
 - Real Coordinators names. The current names are placeholders.
-- Any further sponsors and tiers, added to `public/envi9/sponsors/sponsors.json`.
+- Any further sponsors and tiers, added to `public/envi9/data/sponsors.json`.
 
 ## J. Verdict
 Ready for organizer review, not for publication until section I is complete and real QR codes have been checked on a phone.

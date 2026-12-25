@@ -1,0 +1,15 @@
+[
+  { "name": "RedTeam Hacker Academy", "logo": "/images/sponsors/RedTeam.webp", "url": "https://redteamacademy.com/" },
+  { "name": "Tanishq", "logo": "/images/sponsors/Tanishq.svg", "url": "https://www.tanishq.co.in/" },
+  { "name": "Decathlon", "logo": "/images/sponsors/decathlon.webp", "url": "https://www.decathlon.in/" },
+  { "name": "Milma", "logo": "/images/sponsors/milma.webp", "url": "https://milma.com/" },
+  { "name": "Paragon", "logo": "/images/sponsors/paragon.webp", "url": "https://paragonrestaurant.in/" },
+  { "name": "Bridgeon", "logo": "/images/sponsors/bridgeon.webp", "url": "https://bridgeon.in/" },
+  { "name": "Corbit Technologies", "logo": "/images/sponsors/corbit.webp", "url": "https://www.corbittechnologies.com/" },
+  { "name": "Zoople Technologies", "logo": "/images/sponsors/zoople.webp", "url": "https://zoople.in/" },
+  { "name": "Codeme Hub", "logo": "/images/sponsors/codeme.webp", "url": "https://codemehub.com/" },
+  { "name": "Evolve Robotics", "logo": "/images/sponsors/evolveRobotics.webp", "url": "https://www.evolveroboticsindia.com/" },
+  { "name": "English Cafe", "logo": "/images/sponsors/englishCafe.webp", "url": "https://englishcafeonline.com/" },
+  { "name": "Maitexa", "logo": "/images/sponsors/maitexa.webp", "url": "https://maitexa.in/" },
+  { "name": "µLearn", "logo": "/images/sponsors/mulearn.webp", "url": "https://mulearn.org/" }
+]

@@ -172,8 +172,8 @@ export function JokerIntroLoader({ onReveal }: JokerIntroLoaderProps) {
           <div ref={compositionRef} className="multiverse-composition">
             <span className="multiverse-caption">Department of Computer Science presents</span>
             <div className="multiverse-mark">
-              <img src="/logo/Logo-intro.webp" alt="" width="520" height="520" decoding="sync" />
-              <img className="mv-pixel" src="/logo/Logo-pixel.png" alt="" width="44" height="44" />
+              <img src="/images/brand/Logo-intro.webp" alt="" width="520" height="520" decoding="sync" />
+              <img className="mv-pixel" src="/images/brand/Logo-pixel.png" alt="" width="44" height="44" />
             </div>
             <div className="multiverse-title"><span>E</span><span>N</span><span>V</span><span>I</span><span className="mv-gap" /><em>9</em></div>
             <span className="multiverse-edition">The ninth edition</span>

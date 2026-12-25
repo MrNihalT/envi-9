@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+# Personal score certificates: shared on purpose, but not for search results.
+Disallow: /card/
 
 Sitemap: https://www.envifest.in/sitemap.xml
