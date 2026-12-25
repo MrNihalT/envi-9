@@ -372,3 +372,25 @@ test("Touch controls: arrows move between positions, no Fire button or stick", a
   await page.evaluate(() => window.__jokerGame.debugAdvance(1500));
   expect(await page.evaluate(() => window.__jokerGame.debug().x)).toBeLessThan(x1 - 0.5);
 });
+
+test("Explore ENVI 9 Fest: one highlighted link back to the festival on the title screen, gone during play", async ({ page }) => {
+  await page.goto("/mad-shot?jgq=low");
+  // The title screen appears once the 3D street has loaded; the placement is CSS, so one load serves every size.
+  await expect(page.getByRole("button", { name: "Start game" })).toBeVisible({ timeout: 30_000 });
+  for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }, { width: 1366, height: 768 }]) {
+    await page.setViewportSize(size);
+    const explore = page.getByRole("link", { name: "Explore ENVI 9 Fest" });
+    // Exactly one is shown: floating where there is room, inside the playbill on short screens.
+    await expect(explore).toHaveCount(1);
+    await expect(explore).toBeVisible();
+    await expect(explore).toHaveAttribute("href", "/");
+    const [link, panel, start] = await Promise.all([explore.boundingBox(), page.locator(".jg-title").boundingBox(), page.getByRole("button", { name: "Start game" }).boundingBox()]);
+    const inside = link!.y >= panel!.y && link!.y + link!.height <= panel!.y + panel!.height + 1;
+    const clear = link!.y + link!.height <= panel!.y || link!.x + link!.width <= panel!.x;
+    expect(inside || clear, JSON.stringify({ size, link, panel })).toBe(true);
+    // Start game stays above it and in view.
+    expect(start!.y + start!.height).toBeLessThanOrEqual(panel!.y + panel!.height);
+  }
+  await page.getByRole("button", { name: "Start game" }).click();
+  await expect(page.getByRole("link", { name: "Explore ENVI 9 Fest" })).toHaveCount(0);
+});

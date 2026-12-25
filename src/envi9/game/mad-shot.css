@@ -383,3 +383,37 @@
   .joker-game[data-touch] .jg-load { width:4.6rem; font-size:.95rem; }
   .joker-game[data-touch] .jg-cover { width:5.3rem; font-size:.95rem; }
 }
+
+/* ---------------------------------------------------------------- Explore ENVI 9 Fest (title screen only) */
+/* It floats in the top-left corner; on short landscape screens it sits inside the playbill, under the menu. */
+.joker-game .xf-float { position:absolute; left:var(--jg-left); top:var(--jg-top); }
+.joker-game .xf-inpanel { display:none; }
+/* Centred playbill (phones, tablets): it moves down out of the floating ticket's strip instead of sitting under it. */
+@media (max-width:959px) and (orientation:portrait), (max-width:959px) and (min-height:701px) {
+  .joker-game[data-phase="title"] .jg-title {
+    top:calc(50% + 1.9rem);
+    max-height:calc(100% - var(--jg-top) - var(--jg-bottom) - .6rem - 3.8rem);
+  }
+  /* The speech bubble (decoration) gives that room back on the shorter of these screens. */
+  @media (max-height:760px) {
+    .joker-game[data-phase="title"] .jg-title .jg-bubble { display:none; }
+  }
+}
+@media (max-width:959px) and (max-height:700px) and (orientation:landscape) {
+  .joker-game .xf-float { display:none; }
+  .joker-game .xf-inpanel {
+    /* Level, not tilted: a tilt on a strip this wide would add height and make the playbill scroll. */
+    display:flex; justify-content:center; width:calc(100% - 7px); margin:.9rem 0 .45rem;
+    animation:none; transform:none;
+  }
+  .joker-game .xf-inpanel:hover { transform:translate(-2px,-2px); }
+  .joker-game .xf-inpanel:active { transform:translate(3px,3px); }
+  .jg-title > .xf-inpanel { grid-column:1 / -1; }
+}
+/* Short landscape playbill (two columns): the ticket takes the right end of the top line, where the hatched stripe was. */
+@media (max-height:480px) and (orientation:landscape) and (min-width:600px) {
+  .jg-title > .jg-kicker { grid-column:1; }
+  .jg-title > .xf-inpanel { grid-column:2; grid-row:1; justify-self:end; align-self:start; width:auto; margin:0 0 .45rem; }
+  .jg-title > .xf-inpanel .xf-label { font-size:1.05rem; }
+  .jg-title > .xf-inpanel .xf-go { width:28px; height:28px; }
+}

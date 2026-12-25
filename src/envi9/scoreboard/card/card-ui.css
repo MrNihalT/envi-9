@@ -88,7 +88,6 @@
 }
 .cv-home { display:inline-flex; min-height:44px; align-items:center; }
 .cv-home img { display:block; height:34px; width:auto; }
-.cv-tag { padding:.35rem .6rem .3rem; border:1.5px dashed #f6b96a80; font:700 .62rem/1.2 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--gold); }
 .cv-main {
   max-width:1120px; margin:0 auto; padding:2rem max(5vw,1rem) 3rem;
   display:grid; grid-template-columns:minmax(0,390px) minmax(0,1fr); gap:3rem; align-items:start;

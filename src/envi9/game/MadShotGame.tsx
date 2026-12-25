@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { ExploreFestLink } from "../components/ExploreFestLink";
 import { createJokerGame, type FeedbackEvent, type Hud, type JokerGame as Engine, type Phase, type Results } from "./engine";
 import { GAME_CONFIG, WEAPONS, WAVES } from "./config";
 import "@fontsource/bangers/latin-400.css";
@@ -566,8 +567,11 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
               Exit
             </button>
           </div>
+          {/* Short screens: inside the playbill, under the menu (CSS shows one of the two). */}
+          <ExploreFestLink className="xf-inpanel" />
         </section>
       )}
+      {phase === "title" && menu === "main" && <ExploreFestLink className="xf-float" />}
 
       {menu === "leaderboard" && (
         <section ref={boardPanelRef} className="jg-panel sb-board-panel" aria-label="Leaderboard">

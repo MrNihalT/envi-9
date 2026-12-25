@@ -346,6 +346,16 @@ test("Verify page: a laptop screen holds the whole page; a phone shows the facts
   expect(deck.shapes.every(Boolean)).toBe(true);
 });
 
+test("Verify page: the top bar leads back to the festival with a highlighted Explore link", async ({ page }) => {
+  await mockApi(page);
+  await page.goto(`/card/${CARD_ID}`);
+  const explore = page.getByRole("banner").getByRole("link", { name: "Explore ENVI 9 Fest" });
+  await expect(explore).toBeVisible();
+  await expect(explore).toHaveAttribute("href", "/");
+  await explore.click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test("Verify page: a made-up card still offers the game, with no challenge to share", async ({ page }) => {
   await mockApi(page, [fail(404, "CARD_NOT_FOUND", "No card with this ID.")]);
   await page.goto("/card/ZZ9Q4KF1x0nope");

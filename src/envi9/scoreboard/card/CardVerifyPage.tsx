@@ -8,6 +8,7 @@ import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import type { CardData } from "../types";
 import { shortCode } from "./cardStyle";
+import { ExploreFestLink } from "../../components/ExploreFestLink";
 import { CardActions } from "./CardActions";
 import { CardChallenge } from "./CardChallenge";
 import { AREA, areasOf, artFor, dealDeck, type FactKey, type Shape } from "./factDeck";
@@ -149,7 +150,7 @@ export function CardVerifyPage() {
         <a className="cv-home" href="/">
           <img src={CARD_WORDMARK} alt="ENVI Nine, home" />
         </a>
-        <span className="cv-tag">Certificate check</span>
+        <ExploreFestLink />
       </header>
 
       <main className="cv-main">
