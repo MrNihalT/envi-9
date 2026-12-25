@@ -45,6 +45,23 @@ const WEAPON_HINT: Partial<Record<keyof typeof WEAPONS, string>> = {
   grenade: "3 s fuse",
 };
 
+/**
+ * The thumb layout (◀ ▶ in the corners, weapon / reload / cover beside them): any touch screen, or a window too
+ * narrow or short for the desktop HUD. Live, so it follows rotation, resizing and a browser's device emulator.
+ */
+const TOUCH_LAYOUT = "(pointer: coarse), (any-pointer: coarse), (hover: none), (max-width: 760px), (max-height: 480px)";
+function useTouchLayout() {
+  const [touch, setTouch] = useState(() => matchMedia(TOUCH_LAYOUT).matches);
+  useEffect(() => {
+    const query = matchMedia(TOUCH_LAYOUT);
+    const update = () => setTouch(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return touch;
+}
+
 /** "Joker's Last Laugh": the hidden arcade game. React owns screens and HUD; the engine owns the scene. */
 export function MadShotGame({ onExit }: { onExit(): void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -75,7 +92,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
       return false;
     }
   });
-  const [coarse] = useState(() => matchMedia("(pointer: coarse)").matches);
+  const coarse = useTouchLayout();
   const [portrait] = useState(() => matchMedia("(orientation: portrait)").matches);
   /** When each touch arrow went down, so a quick tap (dash between covers) can be told from a hold (peek). */
   const arrowAt = useRef({ "-1": 0, "1": 0 });

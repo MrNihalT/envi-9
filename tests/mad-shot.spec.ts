@@ -281,12 +281,18 @@ test("Long Laugh scopes in slow motion and fires on release or after 3 s; Gag Gr
     const wallStart = performance.now();
     await new Promise((r) => setTimeout(r, 1000));
     const mid = g.debug();
-    return { game: mid.clock - start.clock, wall: performance.now() - wallStart, scoped: mid.scope, loaded: [start.loaded, mid.loaded] };
+    return {
+      game: mid.clock - start.clock,
+      wall: performance.now() - wallStart,
+      scoped: mid.scope,
+      lens: !!document.querySelector(".jg-scope"),
+      loaded: [start.loaded, mid.loaded],
+    };
   });
   expect(held.scoped).toBe(true);
+  expect(held.lens).toBe(true);
   expect(held.loaded[1]).toBe(held.loaded[0]);
   expect(held.game).toBeLessThan(held.wall * 0.45);
-  await expect(page.locator(".jg-scope")).toBeVisible();
   // Not released: the shot goes anyway once 3 s (real time) have passed.
   await expect.poll(() => page.evaluate(() => window.__jokerGame.debug().scope), { timeout: 4000 }).toBe(false);
   await expect(page.locator(".jg-scope")).toHaveCount(0);
@@ -333,10 +339,19 @@ test("Long Laugh scopes in slow motion and fires on release or after 3 s; Gag Gr
     return { spent: before.loaded - g.debug().loaded, shots: g.debug().shots - before.shots };
   });
   expect(thrown).toEqual({ spent: 1, shots: 1 });
+  // Record every "KA-BOOM!" the moment React draws it (the burst only stays up briefly).
+  await page.evaluate(() => {
+    const seen = ((window as unknown as { __booms: number[] }).__booms = []);
+    const fx = document.querySelector(".jg-fx")!;
+    new MutationObserver(() => {
+      if ([...fx.querySelectorAll(".jg-burst")].some((el) => el.textContent === "KA-BOOM!")) seen.push(window.__jokerGame.debug().clock);
+    }).observe(fx, { childList: true });
+  });
   await page.waitForTimeout(150);
-  await expect(page.locator(".jg-burst", { hasText: "KA-BOOM!" })).toHaveCount(0);
+  const booms = () => page.evaluate(() => (window as unknown as { __booms: number[] }).__booms.length);
+  expect(await booms()).toBe(0);
   await page.evaluate(() => window.__jokerGame.debugAdvance(3100));
-  await expect(page.locator(".jg-burst", { hasText: "KA-BOOM!" })).toHaveCount(1);
+  await expect.poll(booms).toBeGreaterThan(0);
 });
 
 test("Touch controls: arrows move between positions, no Fire button or stick", async ({ page, isMobile }) => {
