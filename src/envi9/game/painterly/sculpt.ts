@@ -49,6 +49,8 @@ export type HeadSpec = {
   asym?: number;
   /** Lengthens the lower half (jaw and chin) relative to the cranium; 0 keeps the head symmetric. */
   drop?: number;
+  /** Hollows the cheeks under the cheekbones (a gaunt face). */
+  hollow?: number;
   segments?: number;
 };
 
@@ -73,6 +75,7 @@ export function sculptHead(s: HeadSpec) {
     nz = z > 0 ? nz * (1 - .1 * gauss(y - .1, .55)) : nz * crown;
     nz += brow * gauss(y - .3, .1) * front * front * (1 - .5 * x * x);
     nz -= socket * gauss(Math.abs(x) - .36, .16) * gauss(y - .13, .12) * front;
+    nz -= (s.hollow ?? 0) * gauss(Math.abs(x) - .52, .2) * gauss(y + .3, .17) * front;
     if (y < -.82) ny = -.82 + (y + .82) * .55;
     if (y > .75) ny = .75 + (y - .75) * .85;
     nx += asym * y * front;

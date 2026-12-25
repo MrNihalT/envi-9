@@ -124,6 +124,192 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     return { brows, lids, mouth };
   };
 
+  /* ------------------------------------------------------------ the player's face */
+  /**
+   * An original clown-villain face for the player: harlequin diamonds painted over wide, protruding teal eyes,
+   * sharply raised uneven brows, a long hooked nose, and a huge open laugh (dark mouth, uneven aged teeth top
+   * and bottom, a tongue, smeared crimson lips) with deep creases from nose to jaw. Everything is laid on the
+   * sculpted skull itself: each point is projected onto the real head surface, so nothing floats or sinks.
+   * The face is a little lopsided on purpose: left eye and corner higher, right brow higher.
+   */
+  type XY = readonly [number, number];
+  const clownFace = (head: THREE.Group, headGeo: THREE.BufferGeometry, c: number, skin: Paint, hair: Paint) => {
+    const probeMaterial = new THREE.MeshBasicMaterial();
+    const probe = new THREE.Mesh(headGeo, probeMaterial);
+    probe.position.set(0, c, 0);
+    probe.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster(), from = new THREE.Vector3(), back = new THREE.Vector3(0, 0, -1);
+    const depth = new Map<string, number>();
+    /** Depth of the skin at (x, y) in head coordinates, found by casting a ray at the sculpted skull. */
+    const at = (x: number, y: number) => {
+      const key = `${Math.round(x * 2e4)},${Math.round(y * 2e4)}`;
+      let z = depth.get(key);
+      if (z === undefined) {
+        ray.set(from.set(x, y, 2), back);
+        z = ray.intersectObject(probe, false)[0]?.point.z ?? headSurface({ width: .42, height: .62, depth: .5 }, x, y - c);
+        depth.set(key, z);
+      }
+      return z;
+    };
+    let seed = 11;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    /** Index a grid of vertices into front-facing triangles (flipped if the grid runs the other way). */
+    const mesh = (pos: number[], cols: number, rows: number) => {
+      const idx: number[] = [];
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const k = j * (cols + 1) + i;
+        idx.push(k, k + 1, k + cols + 1, k + 1, k + cols + 2, k + cols + 1);
+      }
+      let area = 0;
+      for (let t = 0; t < idx.length; t += 3) {
+        const a = idx[t] * 3, b = idx[t + 1] * 3, d = idx[t + 2] * 3;
+        area += (pos[b] - pos[a]) * (pos[d + 1] - pos[a + 1]) - (pos[b + 1] - pos[a + 1]) * (pos[d] - pos[a]);
+      }
+      if (area < 0) for (let t = 0; t < idx.length; t += 3) [idx[t + 1], idx[t + 2]] = [idx[t + 2], idx[t + 1]];
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    };
+    /** A painted patch between two curves (u ∈ 0…1 along each), lying `lift` above the skin. */
+    const strip = (lo: (u: number) => XY, hi: (u: number) => XY, lift: number, cols = 28, rows = 6) => {
+      const pos: number[] = [];
+      for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+        const a = lo(i / cols), b = hi(i / cols), v = j / rows;
+        const x = a[0] + (b[0] - a[0]) * v, y = a[1] + (b[1] - a[1]) * v;
+        pos.push(x, y, at(x, y) + lift);
+      }
+      return mesh(pos, cols, rows);
+    };
+    /** A painted patch filling an outline around a centre (any outline the centre can see all of). */
+    const fan = (centre: XY, outline: XY[], lift: number, rings = 5) => {
+      const n = outline.length, pos: number[] = [];
+      for (let j = 0; j <= rings; j++) for (let i = 0; i <= n; i++) {
+        const o = outline[i % n], r = j / rings;
+        const x = centre[0] + (o[0] - centre[0]) * r, y = centre[1] + (o[1] - centre[1]) * r;
+        pos.push(x, y, at(x, y) + lift);
+      }
+      return mesh(pos, n, rings);
+    };
+    /** An ink or skin crease drawn along the face: a thin tube laid on the surface. */
+    const crease = (points: XY[], radius: number, paint: Paint, lift = .001, ink: Ink = false) => {
+      const curve = new THREE.CatmullRomCurve3(points.map(([x, y]) => new THREE.Vector3(x, y, at(x, y) + lift + radius * .4)));
+      return add(head, new THREE.TubeGeometry(curve, Math.max(8, points.length * 6), radius, 5), paint, [0, 0, 0], [0, 0, 0], 1, ink);
+    };
+    const skinShadow = 0x9aa59b, darkCrease = 0x2a2c2e, makeup = 0x120d16;
+
+    /* Eyes: big, round and protruding, pale sclera, teal irises with small pupils. */
+    const ey = c + .046;
+    const eyes = [{ side: -1, x: -.089, y: ey + .004, r: .049 }, { side: 1, x: .088, y: ey, r: .046 }];
+    for (const e of eyes) {
+      // Harlequin diamond: a long point down the cheek, a short one at the bridge, ragged dry-brush edges.
+      const top: XY = [e.x + e.side * .006, e.y + (e.side < 0 ? .074 : .068)];
+      const outer: XY = [e.x + e.side * .078, e.y - .004];
+      const bottom: XY = [e.x + e.side * .012, e.y - (e.side < 0 ? .118 : .104)];
+      const inner: XY = [e.x - e.side * .05, e.y + .002];
+      const corners = [top, outer, bottom, inner];
+      const outline: XY[] = [];
+      for (let k = 0; k < 4; k++) {
+        const a = corners[k], b = corners[(k + 1) % 4];
+        for (let t = 0; t < 9; t++) {
+          const f = t / 9, wob = 1 + (rand() - .5) * .1 * Math.sin(f * Math.PI);
+          const mx = a[0] + (b[0] - a[0]) * f, my = a[1] + (b[1] - a[1]) * f;
+          outline.push([e.x + (mx - e.x) * wob, e.y + (my - e.y) * wob]);
+        }
+      }
+      add(head, fan([e.x, e.y], outline, .0032, 8), makeup, [0, 0, 0], [0, 0, 0], 1, false);
+      const z = at(e.x, e.y) - e.r * .42;
+      add(head, bead, 0xf0e7cc, [e.x, e.y, z], [0, 0, 0], [e.r, e.r * 1.03, e.r * .86], false);
+      // Iris: a dark limbal ring, the teal iris, a small sharp pupil and a catch-light; a slight inward stare.
+      const ix = e.x - e.side * e.r * .08, iy = e.y + e.r * .04, front = z + e.r * .86;
+      add(head, bead, 0x0b4f4c, [ix, iy, front - e.r * .1], [0, 0, 0], [e.r * .5, e.r * .5, e.r * .12], false);
+      add(head, bead, 0x21b8a6, [ix, iy, front - e.r * .07], [0, 0, 0], [e.r * .43, e.r * .43, e.r * .12], false);
+      add(head, bead, 0x050407, [ix, iy, front - e.r * .02], [0, 0, 0], [e.r * .15, e.r * .15, e.r * .06], false);
+      add(head, bead, kit.flat(0xfffaf0), [ix + e.r * .14, iy + e.r * .16, front + e.r * .02], [0, 0, 0], e.r * .07, false);
+      // Ink rim where the eyeball meets the lids, and a tense lower lid with two creases under it.
+      const ring: XY[] = [];
+      for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 2; ring.push([e.x + Math.cos(a) * e.r * .93, e.y + Math.sin(a) * e.r * .95]); }
+      crease(ring, .0026, makeup, .0005);
+      // Crow's feet: two short creases fanning up and down from the outer point of the paint.
+      for (const a of [-1, 1]) {
+        const x0 = e.x + e.side * .084, y0 = e.y - .004;
+        crease([[x0, y0 + a * .006], [x0 + e.side * .012, y0 + a * .016], [x0 + e.side * .02, y0 + a * .028]], .0016, skinShadow);
+      }
+    }
+    // Brows: thin, arched hard and high (the right one higher still), with folds pinched between them.
+    for (const side of [-1, 1]) {
+      const lift = side > 0 ? .016 : 0;
+      crease([[side * .03, ey + .066], [side * .062, ey + .1 + lift], [side * .098, ey + .118 + lift], [side * .132, ey + .094 + lift]], .0062, hair, .0012, "fine");
+      crease([[side * .012, ey + .058], [side * .016, ey + .074]], .0016, skinShadow);
+    }
+    // A broad forehead creased by the raised brows, between their peaks.
+    for (let k = 0; k < 3; k++) {
+      const y = ey + .118 + k * .016, pts: XY[] = [];
+      for (let t = 0; t <= 6; t++) { const x = -.06 + t * .02; pts.push([x, y + Math.sin(t * 1.3 + k) * .003 + x * .08]); }
+      crease(pts, .0016, skinShadow);
+    }
+
+    /* Nose: long, with a defined bridge and a slight hook; dark nostrils and a shadow under the tip. */
+    const noseY = c - .028;
+    add(head, shape("clownNose", () => sculptNose({ width: .062, length: .066, height: .16, hook: .28 })), skin, [0, noseY, at(0, noseY) - .014], [0, 0, 0], 1, "fine");
+    for (const side of [-1, 1]) add(head, bead, 0x1a1418, [side * .015, noseY - .072, at(side * .015, noseY - .072) + .012], [.35, 0, side * .3], [.009, .0045, .006], false);
+
+    /* The laugh: wide open, corners driven up into the cheeks (the left higher). */
+    const mc = c - .158, w = .122;
+    const corner = (s: number) => .036 - (s + 1) * .006;
+    const upper = (u: number): XY => { const s = u * 2 - 1; return [s * w, mc + corner(s) * s * s + .007 * (1 - s * s)]; };
+    const lower = (u: number): XY => { const s = u * 2 - 1; return [s * w, mc + corner(s) * s * s - .09 * Math.pow(1 - s * s, .8)]; };
+    // Smeared lipstick under everything, wider than the mouth, dragged towards the corners.
+    const smear = (u: number, out: number): XY => {
+      const s = u * 2 - 1, edge = 1 - s * s, jag = Math.sin(u * 37) * .003 + Math.sin(u * 91) * .002;
+      return out > 0 ? [s * w * 1.13, upper(u)[1] + .012 + jag + .006 * edge] : [s * w * 1.13, lower(u)[1] - .016 * Math.pow(edge, .5) - jag];
+    };
+    add(head, strip(u => smear(u, -1), u => smear(u, 1), .0012), 0x7c0d1f, [0, 0, 0], [0, 0, 0], 1, false);
+    add(head, strip(lower, upper, .0026), 0x14070a, [0, 0, 0], [0, 0, 0], 1, false);
+    // Tongue resting in the dark at the bottom of the mouth.
+    add(head, ball, kit.paint(0x5c2726, { brushAmount: .3 }), [.01, mc - .064, at(.01, mc - .064) + .0035], [0, 0, 0], [.044, .018, .006], false);
+    // Teeth: separate, uneven, aged ivory; longer canines; the upper row under the raised lip, a lower row above the jaw.
+    const ivory = kit.paint(0xd8c690, { brushAmount: .25 }), canine = kit.paint(0xcdb878, { brushAmount: .25 });
+    const tooth = shape("clownTooth", () => new RoundedBoxGeometry(1, 1, 1, 2, .3));
+    const fang = shape("clownFang", () => bentSpike({ length: 1, radius: .32, flat: .8, radial: 6 }));
+    const UPPER = 12;
+    for (let k = 0; k < UPPER; k++) {
+      const u = .11 + k / (UPPER - 1) * .78, s = u * 2 - 1, [x, y] = upper(u);
+      const isFang = k === 3 || k === UPPER - 4;
+      const h = (isFang ? .034 : .026 - Math.abs(s) * .007) * (.9 + rand() * .2), tw = w * 1.44 / UPPER * (.9 + rand() * .08);
+      const ty = y - h / 2 - .002, z = at(x, ty) + .008;
+      if (isFang) add(head, fang, canine, [x, ty + h / 2, z], [Math.PI, 0, (rand() - .5) * .2], [tw * .95, h, .012], "fine");
+      else add(head, tooth, ivory, [x, ty, z], [0, 0, (rand() - .5) * .16 + s * .2], [tw, h, .012], "fine");
+    }
+    const LOWER = 10;
+    for (let k = 0; k < LOWER; k++) {
+      const u = .2 + k / (LOWER - 1) * .6, s = u * 2 - 1, [x, y] = lower(u);
+      const h = (.018 + rand() * .004) * (1 - Math.abs(s) * .2), tw = w * 1.2 / LOWER * (.9 + rand() * .08);
+      const ty = y + h / 2 + .004;
+      add(head, tooth, ivory, [x, ty, at(x, ty) + .008], [0, 0, (rand() - .5) * .2 - s * .25], [tw, h, .011], "fine");
+    }
+    // Lips: a thin stretched upper lip and a heavier lower one, crimson with black ink outlines.
+    const lipLine = (f: (u: number) => XY) => Array.from({ length: 15 }, (_, k) => f(k / 14));
+    crease(lipLine(upper), .0062, 0x9b1226, .006, "fine");
+    crease(lipLine(lower), .0092, 0x8a0f21, .006, "fine");
+
+    /* Creases: nose to mouth corner, the corners biting up into the cheeks, a chin fold; hollow cheek shadows. */
+    for (const side of [-1, 1]) {
+      const cy = corner(side) + mc;
+      // The fold from the nose wing down past the corner: a soft grey-green groove with a dark core near the mouth.
+      // Bracketing the whole laugh: from the nose wing, out round the corner and down the cheek.
+      crease([[side * .03, noseY - .058], [side * .07, noseY - .07], [side * (w + .016), cy + .012], [side * (w + .016), cy - .036], [side * (w + .002), cy - .078]], .0034, 0x56605a, .0008);
+      // The corner bites up into the cheek.
+      crease([[side * (w - .002), cy + .002], [side * (w + .012), cy + .016], [side * (w + .016), cy + .034]], .0024, darkCrease, .0012);
+      // Under the cheekbone, a dry-brush stroke of grey-green shadow down into the hollow.
+      crease([[side * .128, c - .045], [side * .14, c - .075], [side * .138, c - .108]], .0022, skinShadow, .0008);
+    }
+    crease([[-.04, mc - .118], [0, mc - .126], [.04, mc - .116]], .0024, skinShadow);
+
+    probeMaterial.dispose();
+  };
+
   /* ------------------------------------------------------------ goons */
   const TORSO: Ring[] = [
     { y: -.14, rx: .29, rz: .2 }, { y: .1, rx: .26, rz: .18, back: .02 }, { y: .36, rx: .31, rz: .2, front: .035 },
@@ -543,9 +729,10 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     const satin = kit.paint(0x2e0d4c, { rimStrength: .45 });
     const vest = kit.fabric({ base: 0x1da11f, pattern: "knit", energy: .4, folds: [.4] }, [3, 3], { side: THREE.DoubleSide });
     const shirt = kit.fabric({ base: 0xd9c9ef, energy: .3, folds: [.5] }, [2, 2], { side: THREE.DoubleSide });
-    const skin = kit.skin({ base: 0xf3eee4, clown: true, blush: 0xe8d6d8, seed: 9 });
+    // Pale ivory with a grey-green undertone; the make-up is modelled on the face, not painted into the skin.
+    const skin = kit.skin({ base: 0xebe9dc, blush: 0xd5dccd, seed: 9 });
     const glove = 0xf4efe4;
-    const hairBright = kit.hair(0x47ad33), hairDark = kit.hair(0x116031);
+    const hairBright = kit.hair(0x2fb24a), hairDark = kit.hair(0x0c5a2c), hairLime = kit.hair(0x9fe04a);
     const shoe = kit.paint(0x2a7a1f, { rimStrength: .45 });
 
     const legs = group(root);
@@ -590,11 +777,15 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     const head = group(torso, [0, 1.36, 0]);
     const headF = group(head); headF.quaternion.copy(HALF_TURN);
     const c = .14;
-    const spec: HeadSpec = { width: .44, height: .6, depth: .5, jaw: .52, chin: .24, cheek: .24, brow: .13, socket: .12, crown: 1.05, asym: .04, segments: headSeg };
-    add(headF, shape("jokerHead", () => sculptHead(spec)), skin, [0, c, 0]);
-    face(headF, { head: spec, centre: c, skin, hair: hairDark, iris: 0x4d8a3c, eye: .042, eyeX: .088, sclera: 0xe8dcb0, nose: { width: .046, length: .11, height: .17, hook: .35 }, mouth: { width: .1, lip: .017, grin: 1, teeth: true }, brow: { length: .12, thick: .016, tilt: .38 }, ear: .115 });
-    // Hair: a dark cap with ~26 swept locks, longest at the back and crown, pushed back and up.
-    add(headF, ball, hairDark, [0, c + .2, -.05], [0, 0, 0], [.235, .19, .265]);
+    // Long and gaunt: a narrow jaw and forward chin, high cheekbones over hollow cheeks, deep sockets.
+    const spec: HeadSpec = { width: .39, height: .64, depth: .5, jaw: .64, chin: .28, cheek: .26, brow: .14, socket: .13, crown: 1.05, asym: .05, drop: .12, hollow: .16, segments: Math.max(headSeg, 28) };
+    const headGeo = shape("jokerHead", () => sculptHead(spec));
+    add(headF, headGeo, skin, [0, c, 0]);
+    clownFace(headF, headGeo, c, skin, hairDark);
+    for (const side of [-1, 1] as const) add(headF, shape(`ear.115${side}`, () => sculptEar(.115, side)), skin, [side * spec.width * .49, c - .01, -.02], [0, 0, side * -.08], 1, "fine");
+    // Hair: a dark cap with ~26 swept locks, longest at the back and crown, pushed back and up. The cap sits
+    // high so the forehead stays broad.
+    add(headF, ball, hairDark, [0, c + .225, -.06], [0, 0, 0], [.232, .18, .262]);
     // The back of the head (the side the camera sees) is all hair, down to the nape.
     add(headF, ball, hairDark, [0, c + .05, -.1], [.25, 0, 0], [.228, .26, .2]);
     const rand = (() => { let s = 4; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();
@@ -620,9 +811,19 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
       q.setFromUnitVectors(up, dir).multiply(twist.setFromAxisAngle(up, rand() * Math.PI));
       const len = .19 + rand() * .09 + smooth(-.6, .4, e) * .08;
       const lock = shape(`lock${i % 6}`, () => bentSpike({ length: .26 + (i % 6) * .03, radius: .102, flat: .68, bendZ: -.12 + (i % 3) * .03, radial: 10 }));
-      const mesh = add(headF, lock, i % 2 ? hairBright : hairDark, [p.x, p.y, p.z], [0, 0, 0], [1, len / .34, 1], i % 2 ? true : "fine");
+      const mesh = add(headF, lock, i % 5 === 3 ? hairLime : i % 2 ? hairBright : hairDark, [p.x, p.y, p.z], [0, 0, 0], [1, len / .34, 1], i % 2 ? true : "fine");
       mesh.quaternion.copy(q);
     }
+    // Wild forelocks: big curling locks that sweep up and out from the hairline, clear of the eyes.
+    const FORELOCKS: { x: number; tilt: number; len: number; paint: Paint }[] = [
+      { x: -.13, tilt: -.85, len: .3, paint: hairDark }, { x: -.075, tilt: -.45, len: .34, paint: hairBright }, { x: -.02, tilt: -.12, len: .3, paint: hairLime },
+      { x: .04, tilt: .28, len: .36, paint: hairBright }, { x: .095, tilt: .6, len: .3, paint: hairDark }, { x: .14, tilt: .95, len: .26, paint: hairBright },
+    ];
+    FORELOCKS.forEach((f, i) => {
+      const lock = shape(`forelock${i % 3}`, () => bentSpike({ length: .3, radius: .062, flat: .55, bendZ: -.1 - (i % 3) * .03, bendX: (i % 2 ? .05 : -.05), radial: 9 }));
+      const mesh = add(headF, lock, f.paint, [f.x, c + .26 - Math.abs(f.x) * .35, .15 - Math.abs(f.x) * .4], [-.35 - (i % 2) * .15, 0, -f.tilt], [1, f.len / .3, 1], i % 2 ? true : "fine");
+      mesh.rotateX(-.25);
+    });
 
     // Gun arm: one rigid sleeve from the shoulder joint, pointing -z, ending in a gloved fist on the grip.
     const shoulder = group(torso, [.398, .91, 0]);

@@ -11,3 +11,5 @@ shipped or served.
   `public/envi9/images/...` (or `src/envi9/assets`).
 
 Rights status for third-party art: `docs/envi9-image-sources.md`.
+
+- `game/lockdown/busted-art-film-still.avif`: the film still the Lockdown "Joker busted" screen used before. Replaced on 2026-12-25 by `src/envi9/game/lockdown/busted-art.webp`, a render of the game's own 3D clown face. Kept for reference only; not deployed.

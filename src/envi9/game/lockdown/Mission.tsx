@@ -5,7 +5,7 @@ import { KIT, makeRun, nextObjective, type Contract } from "./model";
 import FloorPlan from "./FloorPlan";
 import ObjectivePointer from "./ObjectivePointer";
 import { CAPTURE_DURATION_MS } from "./captureTiming";
-import bustedArt from "./busted-art.avif";
+import bustedArt from "./busted-art.webp";
 
 const clearInput = { forward: 0, strafe: 0, sprint: false };
 const KEYS = new Set(["w", "a", "s", "d", "shift", "arrowleft", "arrowright", "arrowup", "arrowdown"]);
@@ -288,7 +288,7 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
       </section>}
       {!active && !capturing && <div className="ld-curtain" data-caught={caught || undefined}>
         <section className="ld-panel" aria-labelledby="ld-result">
-          {caught && <div className="ld-result-art"><img src={bustedArt} width="960" height="540" alt="Batman confronts the Joker" /></div>}
+          {caught && <div className="ld-result-art"><img src={bustedArt} width="960" height="540" alt="The Joker caught in a searchlight against a police height chart, laughing" /></div>}
           <div className="ld-result-copy">
             <p className="ld-eyebrow">{contract === "story" ? "Arkham / Standard" : "Arkham / Blackout"}</p>
             <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
