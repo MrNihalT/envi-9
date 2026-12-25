@@ -30,7 +30,7 @@ function useOneScreen() {
 
 const SUITS = ["♠", "♥", "♣", "♦"];
 /** Long values (colleges reach 120 characters) step their type down so a fact card grows as little as possible. */
-const lengthClass = (text: string) => (text.length > 60 ? "is-xlong" : text.length > 26 ? "is-long" : undefined);
+const lengthClass = (text: string) => (text.length > 60 ? "is-xlong" : text.length > 22 ? "is-long" : undefined);
 
 /** Arkham photographs pinned beside the facts like case evidence. Decorative: captions are original, not claims. */
 const EVIDENCE = [
