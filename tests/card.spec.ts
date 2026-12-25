@@ -300,13 +300,21 @@ test("Verify page: a laptop screen holds the whole page; a phone shows the facts
   const laptop = await page.evaluate(() => {
     const main = document.querySelector(".cv-main")!.getBoundingClientRect();
     const parts = [...document.querySelectorAll(".cv-info > *, .cv-card-col > *, .cv-close > *")].map((part) => part.getBoundingClientRect());
+    // No photo may sit on the text beside it (WebKit once sized the polaroid column from the photos' pixel width).
+    const help = document.querySelector(".cv-help")!.getBoundingClientRect();
+    const covered = [...document.querySelectorAll(".cv-pin")].some((pin) => {
+      const box = pin.getBoundingClientRect();
+      return box.width > 0 && box.left < help.right && help.left < box.right && box.top < help.bottom && help.top < box.bottom;
+    });
     return {
+      covered,
+      helpWidth: help.width > 200,
       scroll: document.documentElement.scrollHeight - innerHeight,
       spill: parts.filter((part) => part.height && part.bottom > main.bottom + 2).length,
       footer: document.querySelector(".cv-foot")!.getBoundingClientRect().bottom <= innerHeight,
     };
   });
-  expect(laptop).toEqual({ scroll: 0, spill: 0, footer: true });
+  expect(laptop).toEqual({ covered: false, helpWidth: true, scroll: 0, spill: 0, footer: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
   const facts = page.locator(".cv-fact");

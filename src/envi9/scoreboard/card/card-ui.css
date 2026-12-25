@@ -190,7 +190,8 @@
   content:""; position:absolute; top:-9px; left:50%; width:54px; height:18px; transform:translateX(-50%) rotate(-3deg);
   background:#ffe066b8; box-shadow:0 1px 0 #0003;
 }
-.cv-pin img { display:block; width:100%; aspect-ratio:4 / 3; object-fit:cover; filter:grayscale(.3) contrast(1.06); background:var(--deep-2); }
+/* min-width:0 + an explicit width keep a photo's natural pixel size (640 px) out of the layout maths: WebKit otherwise sizes the row from it. */
+.cv-pin img { display:block; width:100%; min-width:0; max-width:100%; aspect-ratio:4 / 3; object-fit:cover; filter:grayscale(.3) contrast(1.06); background:var(--deep-2); }
 .cv-pin figcaption { padding:.4rem 0 .1rem; font:700 .56rem/1.2 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--ink); text-align:center; }
 
 /* Footer over the night skyline. */
@@ -269,11 +270,13 @@
   .cv-facts dd.is-xlong { font-size:.8rem; }
   .cv-facts .cv-score { font-size:1.45rem; }
 
-  .cv-close { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1.2rem; align-items:start; }
+  /* The polaroid column has a definite width (three pins and two gaps), never "auto" from the photos inside. */
+  .cv-close { --pin:clamp(84px,13vh,132px); flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) calc(3 * var(--pin) + 1.4rem); gap:1.2rem; align-items:start; }
   .cv-close-text { display:grid; gap:.6rem; min-width:0; }
   .cv-help { font-size:.88rem; line-height:1.45; }
   .cv-evidence { padding:.55rem 0 0; gap:.7rem; }
-  .cv-pin { flex:0 0 clamp(84px,13vh,132px); }
+  .cv-evidence { width:100%; min-width:0; }
+  .cv-pin { flex:0 0 var(--pin); width:var(--pin); }
   .cv-pin figcaption { font-size:.5rem; }
 
   .cv-foot {
