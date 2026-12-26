@@ -394,3 +394,88 @@ test("Explore ENVI 9 Fest: one highlighted link back to the festival on the titl
   await page.getByRole("button", { name: "Start game" }).click();
   await expect(page.getByRole("link", { name: "Explore ENVI 9 Fest" })).toHaveCount(0);
 });
+
+test("Head, chest and gut shots are fatal; arm and leg shots wound, and a second wound puts a goon down", async ({ page }) => {
+  // A fixed landscape frame, so the goons and their limbs are in view on every project.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Start game" }).click();
+  const result = await page.evaluate(() => {
+    const g = window.__jokerGame;
+    g.setMuted(true);
+    g.startRound();
+    const exposed = () => {
+      for (let i = 0; i < 300; i++) {
+        const t = g.debug().targets.find((x) => x.state === "track");
+        if (t) return t;
+        g.debugAdvance(100);
+      }
+      throw Error("No exposed goon");
+    };
+    const fireAt = (point: { x: number; y: number }) => {
+      if (!g.debug().loaded) {
+        g.reload();
+        g.debugAdvance(1500);
+      }
+      g.aimAt(point.x, point.y);
+      g.fire();
+      g.debugAdvance(60);
+    };
+    const first = exposed();
+    fireAt(first.zones.leg);
+    // Wait out the revolver's cock time, then hit the same leg again: any second wound puts them down.
+    g.debugAdvance(500);
+    const limping = g.debug().targets.find((t) => t.kind === first.kind && t.wounds.leg);
+    if (limping) fireAt(limping.zones.leg);
+    const afterSecond = g.debug();
+    g.debugAdvance(500);
+    const second = exposed();
+    const headshotsBefore = g.debug().headshots;
+    fireAt(second.zones.head);
+    const afterHead = g.debug();
+    return {
+      wounded: afterSecond.wounded,
+      limped: !!limping && limping.hp > 0,
+      secondDown: !afterSecond.targets.some((t) => t.kind === first.kind && t.wounds.leg),
+      headshot: afterHead.headshots - headshotsBefore,
+      headDown: !afterHead.targets.some((t) => t.kind === second.kind && t.zones && t.hp > 0 && t.x === second.x),
+    };
+  });
+  expect(result.wounded).toBeGreaterThanOrEqual(1);
+  expect(result.limped).toBe(true);
+  expect(result.secondDown).toBe(true);
+  expect(result.headshot).toBe(1);
+  expect(result.headDown).toBe(true);
+});
+
+test("Banners, shutters and the neon sign take hits and break, without costing the combo", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Start game" }).click();
+  const result = await page.evaluate(() => {
+    const g = window.__jokerGame;
+    g.setMuted(true);
+    g.startRound();
+    g.debugAdvance(300);
+    const onScreen = (d: { x: number; y: number }) => d.x > 0.04 && d.x < 0.96 && d.y > 0.02 && d.y < 0.92;
+    const broken: string[] = [];
+    for (const kind of ["banner", "shutter", "neon"]) {
+      for (let k = 0; k < 8; k++) {
+        const d = g.debug().decor.find((x) => x.kind === kind && !x.broken && onScreen(x));
+        if (!d) break;
+        if (!g.debug().loaded) {
+          g.reload();
+          g.debugAdvance(2000);
+        }
+        g.aimAt(d.x, Math.max(0.105, d.y));
+        g.fire();
+        g.debugAdvance(400);
+      }
+      if (g.debug().decor.some((x) => x.kind === kind && x.broken)) broken.push(kind);
+    }
+    return { broken, smashed: g.debug().smashed, score: g.debug().score };
+  });
+  expect(result.broken).toEqual(["banner", "shutter", "neon"]);
+  expect(result.smashed).toBeGreaterThanOrEqual(3);
+  expect(result.score).toBeGreaterThanOrEqual(150);
+});

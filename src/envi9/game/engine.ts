@@ -3,7 +3,7 @@ import { createGameAudio, type Cue } from "./audio";
 import { BURST_WORDS, CAST, GAME_CONFIG as C, GRENADE, WEAPONS, SHOTGUN, SNIPER, survivalWave, streetZ, order, comboMultiplier, type Weapon } from "./config";
 import { Arsenal } from "./arsenal";
 import { detectQuality } from "./quality";
-import { buildWorld, type EnemyRig } from "./world";
+import { buildWorld, type Decor, type EnemyRig } from "./world";
 
 /**
  * "Joker's Last Laugh": one authoritative loop owns gameplay, animation and rendering. React only receives
@@ -12,6 +12,9 @@ import { buildWorld, type EnemyRig } from "./world";
  * Gameplay runs on `clock` (frozen while paused); visual animation runs on `vt`, which also stops while
  * paused, so nothing jumps on resume. Every blend is frame-rate independent (exponential damping by dt).
  */
+
+/** The title-screen arm pose (shoulder joint, radians): the gun raised out to his side, clear of his face. */
+const TITLE_ARM = { yaw: 1.3, pitch: 0.45, roll: -0.6 };
 
 export type Phase = "title" | "playing" | "paused" | "ending" | "over";
 export type Hud = {
@@ -78,7 +81,26 @@ type Enemy = {
   cycle: number;
   flash: number;
   born: number;
+  /** Non-fatal wounds: a leg hit makes them limp, an arm hit spoils their aim. A second wound puts them down. */
+  wounds: { leg: boolean; arm: boolean };
 };
+/**
+ * Where a bullet lands on a goon, by height in the body's own frame (feet at 0, head joint at 1.92) and distance from
+ * the centre line: head, chest and gut shots are fatal; arms, shoulders and legs only wound.
+ */
+type Zone = "head" | "chest" | "gut" | "arm" | "leg";
+const HIT_ZONES: Record<Zone, { fatal: boolean; label: string; points: number }> = {
+  head: { fatal: true, label: "Headshot", points: 2 },
+  chest: { fatal: true, label: "Chest", points: 1.4 },
+  gut: { fatal: true, label: "Gut shot", points: 1.2 },
+  arm: { fatal: false, label: "Winged", points: 0.6 },
+  leg: { fatal: false, label: "Leg hit", points: 0.6 },
+};
+const zoneAt = (y: number, x: number): Zone =>
+  y >= 1.92 ? "head" : Math.abs(x) >= 0.29 && y >= 0.95 ? "arm" : y >= 1.38 ? "chest" : y >= 1.0 ? "gut" : "leg";
+/** Score and popup words for shooting scenery to pieces. */
+const DECOR_WORDS = { banner: ["RIP!", "SHRED!"], shutter: ["CLANG!", "CRASH!"], neon: ["ZZT!", "FIZZ!"] } as const;
+const DECOR_POINTS = 50;
 const BEST_KEY = "envi9-joker-best";
 const QUIPS = {
   lose: ["Tough crowd.", "Nobody laughs at MY jokes..."],
@@ -190,7 +212,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     hits = 0,
     shots = 0,
     landed = 0,
-    escaped = 0;
+    escaped = 0,
+    headshots = 0,
+    wounded = 0,
+    smashed = 0;
   let weapon: Weapon = "pistol";
   let lastHud = "";
   let kick = 0;
@@ -251,6 +276,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     cycle: 0,
     flash: 0,
     born: 0,
+    wounds: { leg: false, arm: false },
   }));
   const targetable = () => enemies.filter((e) => e.state === "track" || e.state === "warn" || e.state === "salvo");
   const hittable = () => enemies.filter((e) => e.state !== "hidden" && e.state !== "hit");
@@ -450,6 +476,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     e.previous = e.lane;
     e.path.length = 0;
     e.hp = CAST[kind].hp;
+    e.wounds.leg = e.wounds.arm = false;
     e.flash = 0;
     e.cycle = 0;
     e.rounds = 0;
@@ -548,7 +575,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       const dx = tx - p.x,
         dz = tz - p.z;
       const distance = Math.hypot(dx, dz);
-      const step = k * rate * (0.6 + 0.4 * type.speed);
+      const step = k * rate * (0.6 + 0.4 * type.speed) * (e.wounds.leg ? 0.5 : 1);
       if (distance <= step) {
         p.x = tx;
         p.z = tz;
@@ -606,8 +633,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           if (!type.shots) withdraw();
           else if (clock >= nextAttack) {
             e.state = "warn";
-            e.until = clock + w.warn + (isFlank(e.lane) ? C.flankWarning : 0);
-            e.rounds = type.shots;
+            e.until = clock + (w.warn + (isFlank(e.lane) ? C.flankWarning : 0)) * (e.wounds.arm ? 1.6 : 1);
+            e.rounds = e.wounds.arm ? Math.max(1, type.shots - 1) : type.shots;
             nextAttack = e.until + C.attackGap;
             play("warning");
           }
@@ -659,15 +686,18 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     r.body.rotation.z = damp(r.body.rotation.z, e.state === "hit" ? 1.5 : 0, 10, k);
     walk(r.root, walking ? Math.sin(s * 13) * 0.56 : 0);
     r.spine.rotation.x = damp(r.spine.rotation.x, e.flash > clock ? -0.17 : 0, 10, k);
+    // A leg wound leans them over the bad leg and adds a hitch to the walk.
+    r.spine.rotation.z = damp(r.spine.rotation.z, e.wounds.leg ? 0.16 + (walking ? Math.abs(Math.sin(s * 13)) * 0.12 : 0) : 0, 10, k);
     r.head.rotation.y = warning ? 0 : Math.sin(s * 3) * 0.32;
     r.face.brows.rotation.z = warning ? 0.14 : 0;
     r.flash[0].opacity = clamp01((e.flash - clock) / 165) * 0.62;
     if (type.shots && r.armR && r.armL) {
-      r.armR.rotation.x = damp(r.armR.rotation.x, warning ? -1.56 : retreat ? -0.25 : -1, 11, k);
-      r.armL.rotation.x = damp(r.armL.rotation.x, warning ? -1.48 : -0.8, 9, k);
+      // An arm wound leaves the gun arm hanging; the other arm does the aiming.
+      r.armR.rotation.x = damp(r.armR.rotation.x, e.wounds.arm ? -0.12 : warning ? -1.56 : retreat ? -0.25 : -1, 11, k);
+      r.armL.rotation.x = damp(r.armL.rotation.x, warning ? -1.48 : e.wounds.arm ? -1.1 : -0.8, 9, k);
     } else if (r.armL && r.armR) {
       r.armL.rotation.z = -0.45 + Math.sin(s * 7) * 0.4;
-      r.armR.rotation.z = -r.armL.rotation.z;
+      r.armR.rotation.z = e.wounds.arm ? 0.08 : -r.armL.rotation.z;
     }
   }
   /* ---------------------------------------------------------------- shooting */
@@ -680,14 +710,40 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     raycaster.setFromCamera(ndc, camera);
   };
 
-  /** First thing a shot at (x, y) touches: an exposed enemy's hitbox or a car (cars block shots behind them). */
+  /** Scenery in this street that can still be shot (banners, shutters, the neon). */
+  const decorLeft = () => street().decor.filter((d) => d.hp > 0);
+  /**
+   * First thing a shot at (x, y) touches: an exposed enemy's hitbox, a car or cover (they block shots behind them),
+   * or a piece of scenery.
+   */
   const castAt = (x: number, y: number) => {
     rayAt(x, y);
-    const candidates: THREE.Object3D[] = [...solids(), ...hittable().map((e) => e.rig.hitbox)];
+    const scenery = decorLeft();
+    const candidates: THREE.Object3D[] = [...solids(), ...hittable().map((e) => e.rig.hitbox), ...scenery.map((d) => d.proxy)];
     const hit = raycaster.intersectObjects(candidates, false)[0];
     const enemy = hit ? enemies.find((e) => e.rig.hitbox === hit.object) : undefined;
-    return { hit, enemy };
+    const decor = hit && !enemy ? scenery.find((d) => d.proxy === hit.object) : undefined;
+    return { hit, enemy, decor };
   };
+  /** Bullet holes, a jolt and a word for each hit on scenery; it breaks for a small bonus when its hits run out. */
+  function hitDecor(d: Decor, point: THREE.Vector3, normal?: THREE.Vector3, blast = false) {
+    if (d.hp <= 0) return;
+    d.hp = blast ? 0 : d.hp - 1;
+    if (normal && !blast) world.scar(d, point, normal);
+    d.swingV += d.kind === "banner" ? 3.2 * (Math.random() < 0.5 ? -1 : 1) : 2.4;
+    const screen = toScreen(point);
+    if (d.hp > 0) {
+      callbacks.onFeedback({ type: "popup", ...screen, text: d.kind === "neon" ? "ZAP!" : d.kind === "banner" ? "RIP" : "CLANG" });
+      play("block");
+      return;
+    }
+    d.fallT = 0;
+    score += DECOR_POINTS;
+    smashed++;
+    callbacks.onFeedback({ type: "burst", ...screen, text: pick(DECOR_WORDS[d.kind]), big: false });
+    callbacks.onFeedback({ type: "popup", ...screen, text: "+" + DECOR_POINTS });
+    play(d.kind === "neon" ? "warning" : "block");
+  }
   /**
    * Touch reach: if a finger lands just outside an exposed goon (within TOUCH_REACH pixels of its hitbox on
    * screen), the shot goes to the goon's centre instead, but only if that line of fire is not blocked by a car.
@@ -850,14 +906,17 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
    * grenade blasts) ignores a riot shield.
    */
   function strike(
-    targets: { enemy: Enemy; point: THREE.Vector3 }[],
+    targets: { enemy: Enemy; point: THREE.Vector3; real?: boolean }[],
     damage: number,
     { big = false, aimed = false, wild = false, pierce = false } = {},
   ) {
-    targets.forEach(({ enemy: e, point }, i) => {
-      const local = e.rig.hitbox.worldToLocal(point.clone());
-      const precise = i === 0 && aimed && Math.abs(local.x) < C.precision && Math.abs(local.y) < C.precision;
-      const guarded = e.rig.kind === "shield" && local.y < 0.1 && e.state !== "warn" && !pierce;
+    targets.forEach(({ enemy: e, point, real }, i) => {
+      // Zones only apply where a bullet really landed (not the Jester's arcs or blast centres).
+      const body = e.rig.body.worldToLocal(point.clone());
+      const zone = real && !(wild && i > 0) ? zoneAt(body.y, body.x) : null;
+      const precise = i === 0 && aimed && zone === "head";
+      // The riot shield covers everything below the head.
+      const guarded = e.rig.kind === "shield" && body.y < 1.92 && e.state !== "warn" && !pierce;
       if (wild && (e.state === "warn" || e.state === "salvo")) {
         e.state = "track";
         e.rounds = 0;
@@ -865,7 +924,29 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         e.rig.alert.visible = false;
         callbacks.onFeedback({ type: "popup", ...toScreen(point), text: "JAMMED!" });
       }
-      e.hp -= (wild && i > 0 ? C.chainDamage : damage) * (guarded ? C.shieldScale : 1);
+      let downed = "";
+      if (zone && !guarded) {
+        if (HIT_ZONES[zone].fatal) {
+          e.hp = 0;
+          downed = zone === "head" ? "HEADSHOT!" : "";
+        } else if (e.wounds.leg || e.wounds.arm) {
+          e.hp = 0;
+          downed = "OUT COLD!";
+        } else {
+          e.wounds[zone === "leg" ? "leg" : "arm"] = true;
+          e.hp = Math.max(1, e.hp - damage);
+          wounded++;
+          // The hit staggers them: a leg wound buys time before they act, an arm wound spoils a volley.
+          e.until = Math.max(e.until, clock) + (zone === "leg" ? 420 : 0);
+          if (zone === "arm" && (e.state === "warn" || e.state === "salvo")) {
+            e.state = "track";
+            e.rounds = 0;
+            e.until = clock + C.chainInterrupt;
+            e.rig.alert.visible = false;
+          }
+        }
+        if (zone === "head") headshots++;
+      } else e.hp -= (wild && i > 0 ? C.chainDamage : damage) * (guarded ? C.shieldScale : 1);
       hits++;
       combo++;
       bestCombo = Math.max(bestCombo, combo);
@@ -874,18 +955,18 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         play("combo");
         quip(reward);
       }
-      const gain = C.hitPoints * comboMultiplier(combo) + (precise ? C.perfectBonus : 0) + (i ? C.multiBonus : 0);
+      const gain = Math.round(C.hitPoints * comboMultiplier(combo) * (zone && !guarded ? HIT_ZONES[zone].points : 1)) + (precise ? C.perfectBonus : 0) + (i ? C.multiBonus : 0);
       score += gain;
       e.flash = clock + 165;
       const screen = toScreen(point);
-      callbacks.onFeedback({ type: "popup", ...screen, text: (precise ? "Bullseye " : "") + "+" + gain });
+      callbacks.onFeedback({ type: "popup", ...screen, text: (zone && !guarded ? HIT_ZONES[zone].label + " " : guarded ? "Blocked " : "") + "+" + gain });
       play(precise ? "perfect" : "hit");
       if (e.hp <= 0) {
         down++;
         e.state = "hit";
         e.until = clock + 360;
         e.rig.alert.visible = false;
-        callbacks.onFeedback({ type: "burst", ...screen, text: pick(BURST_WORDS), big });
+        callbacks.onFeedback({ type: "burst", ...screen, text: downed || pick(BURST_WORDS), big: big || downed === "HEADSHOT!" });
       }
     });
   }
@@ -918,6 +999,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     callbacks.onFeedback({ type: "burst", ...at, text: "KA-BOOM!", big: true });
     play("blast");
     kick = 1;
+    for (const d of decorLeft()) {
+      const at = d.proxy.getWorldPosition(new THREE.Vector3());
+      if (Math.hypot(at.x - centre.x, at.z - centre.z) <= GRENADE.radius + 1.2 && at.y < 4.5) hitDecor(d, at, undefined, true);
+    }
     if (!targets.length) {
       combo = 0;
       return;
@@ -966,7 +1051,11 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     // Resolve the muzzle path before removing cover. Even the last hit stops at the prop.
     const impact = obstacle(from, direct.hit?.point ?? aimPoint) ?? direct.hit;
     const post = postAt(impact?.object);
-    const candidates = shotgun ? blastTargets() : direct.enemy && direct.hit ? [{ enemy: direct.enemy, point: direct.hit.point }] : [];
+    const candidates: { enemy: Enemy; point: THREE.Vector3; real?: boolean }[] = shotgun
+      ? blastTargets().map((t) => (t.enemy === direct.enemy && direct.hit ? { ...t, point: direct.hit.point, real: true } : t))
+      : direct.enemy && direct.hit
+        ? [{ enemy: direct.enemy, point: direct.hit.point, real: true }]
+        : [];
     const targets = candidates.filter((t) => !obstacle(from, t.point));
     // arsenal.queued already counts this round off: +1 is the rounds left in the volley, this one included.
     play(shotgun ? "blast" : weapon === "burst" ? "burst" : "shoot", arsenal.queued + 1);
@@ -983,6 +1072,12 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         landed++;
         return;
       }
+    }
+    // Scenery takes the bullet when nothing closer did; it never breaks the combo.
+    if (!targets.length && direct.decor && direct.hit && !obstacle(from, direct.hit.point)) {
+      const normal = direct.hit.face ? direct.hit.face.normal.clone().transformDirection(direct.hit.object.matrixWorld) : undefined;
+      hitDecor(direct.decor, direct.hit.point, normal);
+      return;
     }
     if (!targets.length) {
       for (const civilian of targetable()) {
@@ -1089,11 +1184,13 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const r = phase === "playing" ? recoil(since) : 0;
     const aiming = phase === "playing" || phase === "paused";
     const resting = !aiming || !!jokerAnim.final || runAt >= 0 || duck > 0.45 || !!arsenal.reloadAt;
-    j.shoulder.rotation.y = damp(j.shoulder.rotation.y, resting ? 0.2 : yaw, resting ? 5 : 22, k);
+    // On the title screen he shows the gun off instead of letting the arm hang behind the crate.
+    const show = titleTurn && !jokerAnim.final;
+    j.shoulder.rotation.y = damp(j.shoulder.rotation.y, show ? TITLE_ARM.yaw : resting ? 0.2 : yaw, resting ? 5 : 22, k);
     const loading = arsenal.reloadAt ? Math.sin((Math.PI * (arsenal.reloadAt - clock)) / arsenal.spec.reload) : 0;
     const restPitch = arsenal.reloadAt ? -0.2 + loading * (weapon === "shotgun" ? -0.7 : 0.98) : -1.1;
-    j.shoulder.rotation.z = loading * (weapon === "burst" ? 1.1 : -0.5);
-    j.shoulder.rotation.x = damp(j.shoulder.rotation.x, resting ? restPitch : pitch, resting ? 5 : 22, k);
+    j.shoulder.rotation.z = show ? TITLE_ARM.roll : loading * (weapon === "burst" ? 1.1 : -0.5);
+    j.shoulder.rotation.x = damp(j.shoulder.rotation.x, show ? TITLE_ARM.pitch : resting ? restPitch : pitch, resting ? 5 : 22, k);
     // Recoil is layered on top of the aim so it never fights the damping.
     const heavy = jokerAnim.heavy ? 1.7 : 1;
     for (const held of [j.gun, j.shotgun, j.burst]) {
@@ -1219,6 +1316,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   }
   function resetRound() {
     clock = score = combo = bestCombo = hits = shots = landed = escaped = immune = blocked = nextAttack = nextStep = ambient = 0;
+    headshots = wounded = smashed = 0;
     lives = C.startingLives;
     arsenal = new Arsenal();
     jokerAnim.final = false;
@@ -1647,7 +1745,21 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         hits,
         targets: targetable().map((e) => {
           const p = toScreen(e.rig.hitbox.getWorldPosition(new THREE.Vector3()));
-          return { kind: e.rig.kind, state: e.state, hp: e.hp, x: p.x / size.w, y: p.y / size.h, until: e.until - clock };
+          // Screen points of each hit zone, for tests that aim at a head or a leg.
+          e.rig.body.updateWorldMatrix(true, false);
+          const at = (bx: number, by: number) => {
+            const q = toScreen(e.rig.body.localToWorld(new THREE.Vector3(bx, by, 0.2)));
+            return { x: q.x / size.w, y: q.y / size.h };
+          };
+          const zones = { head: at(0, 2.15), chest: at(0, 1.62), gut: at(0, 1.18), leg: at(0.12, 0.55), arm: at(0.4, 1.4) };
+          return { kind: e.rig.kind, state: e.state, hp: e.hp, x: p.x / size.w, y: p.y / size.h, until: e.until - clock, wounds: { ...e.wounds }, zones };
+        }),
+        headshots,
+        wounded,
+        smashed,
+        decor: street().decor.map((d) => {
+          const q = toScreen(d.proxy.getWorldPosition(new THREE.Vector3()));
+          return { kind: d.kind, hp: d.hp, broken: d.fallT >= 0, x: q.x / size.w, y: q.y / size.h };
         }),
       };
     },

@@ -39,6 +39,27 @@ export type EnemyRig = {
   flash: THREE.MeshBasicMaterial[];
 };
 
+/**
+ * Street scenery the player can shoot to pieces for fun: hanging banners, shop shutters and the neon marquee. Each
+ * has an invisible hit box that is not a collider (it never blocks enemies or cover), and a hinge that the street
+ * animates: banners sway and then tear loose, shutters jolt and then crash down into the kerb, the neon shorts out.
+ */
+export type Decor = {
+  kind: "banner" | "shutter" | "neon";
+  hinge: THREE.Group;
+  proxy: THREE.Mesh;
+  capacity: number;
+  hp: number;
+  /** Sway angle and speed (radians, radians per second). */
+  swing: number;
+  swingV: number;
+  /** Milliseconds since it broke; -1 while intact. */
+  fallT: number;
+  /** Where the banner's top sits above the ground, for its fall. */
+  drop: number;
+};
+const DECOR_HITS = { banner: 2, shutter: 4, neon: 3 } as const;
+
 /** Where the gun models' grips sit in the shoulder joint's frame: in the Joker's right hand. */
 const GUN_GRIP = { y: -0.03, z: -0.88 };
 
@@ -906,12 +927,113 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     };
     return { layer, update };
   }
+  /* -------------------------------------------------- bullet holes and shop interiors */
+  const holeTexture = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const rim = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+    rim.addColorStop(0, "rgba(10,8,12,1)");
+    rim.addColorStop(0.32, "rgba(18,14,20,0.95)");
+    rim.addColorStop(0.42, "rgba(220,205,190,0.55)");
+    rim.addColorStop(0.62, "rgba(40,32,40,0.35)");
+    rim.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rim;
+    g.fillRect(0, 0, 64, 64);
+    g.strokeStyle = "rgba(15,10,18,0.7)";
+    g.lineWidth = 1.4;
+    for (let n = 0; n < 6; n++) {
+      const a = (n / 6) * Math.PI * 2 + random() * 0.6;
+      g.beginPath();
+      g.moveTo(32 + Math.cos(a) * 9, 32 + Math.sin(a) * 9);
+      g.lineTo(32 + Math.cos(a) * (18 + random() * 10), 32 + Math.sin(a) * (18 + random() * 10));
+      g.stroke();
+    }
+    return tex(c, { wrap: false });
+  })();
+  const holeMaterial = keepM(
+    new THREE.MeshBasicMaterial({ map: holeTexture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+  );
+  const holes = Array.from({ length: 48 }, () => {
+    const hole = new THREE.Mesh(plane, holeMaterial);
+    hole.scale.setScalar(0.17);
+    hole.visible = false;
+    hole.raycast = () => {};
+    hole.userData.keep = true;
+    hole.renderOrder = 2;
+    return hole;
+  });
+  let nextHole = 0;
+  const facing = new THREE.Quaternion(), parentTurn = new THREE.Quaternion(), forward = new THREE.Vector3(0, 0, 1);
+  /** Leaves a bullet hole on a piece of scenery, facing out along the hit surface's normal. */
+  const scar = (decor: Decor, point: THREE.Vector3, normal: THREE.Vector3) => {
+    const hole = holes[nextHole++ % holes.length];
+    const parent = decor.hinge;
+    parent.add(hole);
+    parent.updateWorldMatrix(true, false);
+    hole.position.copy(parent.worldToLocal(point.clone().addScaledVector(normal, 0.012)));
+    facing.setFromUnitVectors(forward, normal);
+    hole.quaternion.copy(parent.getWorldQuaternion(parentTurn).invert().multiply(facing));
+    hole.rotateZ(random() * Math.PI * 2);
+    hole.scale.setScalar(0.13 + random() * 0.08);
+    hole.visible = true;
+  };
+  /** A warm, cluttered shop seen behind a shutter once it comes down. */
+  const interiorMaterial = keepM(
+    new THREE.MeshBasicMaterial({
+      map: (() => {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 192;
+        const g = c.getContext("2d")!;
+        const light = g.createLinearGradient(0, 0, 0, 192);
+        light.addColorStop(0, "#f3c47a");
+        light.addColorStop(0.55, "#8a4a2a");
+        light.addColorStop(1, "#24120e");
+        g.fillStyle = light;
+        g.fillRect(0, 0, 256, 192);
+        const goods = ["#d7263d", "#9fe34a", "#f6b96a", "#6b3fa0", "#f4f1de"];
+        for (const y of [44, 88, 132]) {
+          g.fillStyle = "#2a160f";
+          g.fillRect(8, y, 240, 7);
+          for (let x = 14; x < 240; x += 9 + random() * 10) {
+            const h = 10 + random() * 22;
+            g.fillStyle = goods[Math.floor(random() * goods.length)];
+            g.fillRect(x, y - h, 6 + random() * 6, h);
+          }
+        }
+        g.fillStyle = "#1a0d0a";
+        g.fillRect(0, 150, 256, 42);
+        g.fillStyle = "rgba(255,230,170,0.5)";
+        g.fillRect(96, 6, 64, 5);
+        return tex(c, { wrap: false });
+      })(),
+      toneMapped: false,
+    }),
+  );
+
   const blocks = WAVES.map(({ sign, color }, i) => {
     const block = new THREE.Group();
     const z = streetZ(0) - i * GAME_CONFIG.spacing;
     block.position.z = z;
     scene.add(block);
     const colliders: THREE.Mesh[] = [];
+    const decor: Decor[] = [];
+    /** A shootable piece of scenery: an outer group placed and turned in the street, and a hinge inside it. */
+    const addDecor = (kind: Decor["kind"], position: THREE.Vector3, rotation: THREE.Euler, drop = 0) => {
+      const mount = new THREE.Group();
+      mount.position.copy(position);
+      mount.rotation.copy(rotation);
+      const hinge = new THREE.Group();
+      mount.add(hinge);
+      block.add(mount);
+      const proxy = new THREE.Mesh(box, colliderMaterial);
+      proxy.userData.keep = true;
+      hinge.add(proxy);
+      const item: Decor = { kind, hinge, proxy, capacity: DECOR_HITS[kind], hp: DECOR_HITS[kind], swing: 0, swingV: 0, fallT: -1, drop };
+      decor.push(item);
+      return item;
+    };
 
     const solid = (x: number, y: number, d: number, w: number, h: number, depth: number, parent = block) => {
       const proxy = part(parent, box, colliderMaterial, v(x, y, d), v(w, h, depth), undefined, false);
@@ -959,7 +1081,11 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     );
     for (const side of [-1, 1]) {
       const x = side * width;
-      part(block, plane, pennant, v(side * 4.82, 4.01, -8.78), v(1.45, 3.22, 1), new THREE.Euler(0, -side * 0.21, side * 0.05), false);
+      // The hanging banner hinges at its top edge so it can sway when hit and tear loose.
+      const banner = addDecor("banner", v(side * 4.82, 4.01 + 1.61, -8.78), new THREE.Euler(0, -side * 0.21, side * 0.05), 4.01 + 1.61);
+      part(banner.hinge, plane, pennant, v(0, -1.61, 0), v(1.45, 3.22, 1), undefined, false);
+      banner.proxy.position.set(0, -1.61, 0);
+      banner.proxy.scale.set(1.45, 3.22, 0.12);
       for (let m = 0; m < 10; m++) {
         const p = v(side * (width - 1.2 - random()), 0.033, 1 - random() * 10);
         part(
@@ -994,7 +1120,14 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
         const h = 10 + ((i + n + side + 2) % 4) * 1.6;
         const d = n ? -5.85 : -1;
         part(block, box, walls[(i + n + side + 2) % 3], v(x + side * 2, h / 2, d), v(4, h, n ? 3.7 : 6), undefined, false);
-        part(block, plane, n ? shutterMaterial : doorMaterial, v(x - side * 0.05, 1.68, d), v(n ? 4 : 1.7, 3, 1), along, false);
+        if (n) {
+          // A lit shop sits behind each shutter; the shutter hinges at its foot so it can crash down into the kerb.
+          part(block, plane, interiorMaterial, v(x - side * 0.02, 1.68, d), v(4, 3, 1), along, false);
+          const shutter = addDecor("shutter", v(x - side * 0.05, 0.18, d), along);
+          part(shutter.hinge, plane, shutterMaterial, v(0, 1.5, 0), v(4, 3, 1), undefined, false);
+          shutter.proxy.position.set(0, 1.5, 0.02);
+          shutter.proxy.scale.set(4, 3, 0.08);
+        } else part(block, plane, doorMaterial, v(x - side * 0.05, 1.68, d), v(1.7, 3, 1), along, false);
         part(block, can, pipe, v(x - side * 0.2, 4, d - (n ? 1.74 : 2.7)), v(0.15, 8, 0.15), undefined, false);
         for (const y of [3.4, 6.8, h]) part(block, box, iron, v(x, y, d), v(0.9, 0.14, 6), undefined, false);
         if (i === 2 || i === 0) {
@@ -1026,7 +1159,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     for (const side of [-1, 1]) part(block, box, iron, v(side * 5.7, 4.2, -9), v(0.16, 3.6, 0.16));
     part(block, box, iron, v(0, 5.7, -9), v(11.6, 0.18, 0.22));
     part(block, box, iron, v(0, 5.7, -8.8), v(4.65, 1.42, 0.24));
-    part(block, plane, marquee, v(0, 5.7, -8.66), v(4.5, 1.32, 1), undefined, false);
+    const neon = addDecor("neon", v(0, 5.7, -8.66), new THREE.Euler());
+    part(neon.hinge, plane, marquee, v(0, 0, 0), v(4.5, 1.32, 1), undefined, false);
+    neon.proxy.scale.set(4.5, 1.32, 0.2);
     part(block, plane, spill, v(0, 5.7, -8.6), v(8, 4, 1), undefined, false);
     part(block, plane, reflection, v(0, 0.026, -6), v(2, 5, 1), flat, false);
 
@@ -1170,12 +1305,62 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
         c.group.updateMatrixWorld(true);
         if (reset) c.hp = c.capacity;
       }
+      if (reset) {
+        for (const d of decor) {
+          d.hp = d.capacity;
+          d.fallT = -1;
+          d.swing = d.swingV = 0;
+          d.hinge.position.set(0, 0, 0);
+          d.hinge.rotation.set(0, 0, 0);
+          d.hinge.visible = true;
+          for (const hole of holes) if (hole.parent === d.hinge) hole.visible = false;
+        }
+      }
       syncCover();
     }
+    /** Sway, jolts and falls for this street's scenery. */
+    function stepDecor(dt: number, still: boolean) {
+      const k = Math.min(dt, 50) / 1000;
+      for (const d of decor) {
+        if (d.fallT < 0) {
+          // A damped spring: hits kick swingV, and the piece settles back.
+          const stiffness = d.kind === "banner" ? 16 : 260;
+          d.swingV += (-d.swing * stiffness - d.swingV * (d.kind === "banner" ? 2.4 : 18)) * k;
+          d.swing += d.swingV * k;
+          if (d.kind === "neon") d.hinge.position.y = d.swing * 0.12;
+          else d.hinge.rotation.x = d.swing;
+          continue;
+        }
+        d.fallT += dt;
+        const t = d.fallT / 1000;
+        if (still) {
+          // Reduced motion: no fall, the piece is simply gone.
+          d.hinge.visible = d.kind === "neon";
+          continue;
+        }
+        if (d.kind === "banner") {
+          // The banner drops, flutters and lands flat on the pavement.
+          const fallen = Math.min(d.drop - 0.04, 4.9 * t * t);
+          const p = fallen / (d.drop - 0.04);
+          d.hinge.position.y = -fallen;
+          d.hinge.rotation.x = -(Math.PI / 2) * p * p + Math.sin(t * 15) * 0.3 * (1 - p);
+        } else if (d.kind === "shutter") {
+          // The shutter tips out and slides down its rails into the kerb, revealing the shop.
+          d.hinge.position.y = -Math.min(3.05, 4.9 * t * t);
+          d.hinge.rotation.x = Math.min(0.34, t * 1.6);
+          if (t > 1) d.hinge.visible = false;
+        } else {
+          d.hinge.position.y = t < 0.35 ? Math.sin(t * 90) * 0.03 : 0;
+        }
+      }
+    }
+    /** The neon marquee is out: it stays dark until the street is reset. */
+    const neonOut = () => neon.fallT >= 0;
+    const neonDamaged = () => neon.hp < neon.capacity;
     place(z, true);
     bake(block, { cast: false, receive: quality.shadows });
     block.updateMatrixWorld(true);
-    return { block, colliders, cover, posts, breakables, marquee, tint: new THREE.Color(color), width, place, syncCover };
+    return { block, colliders, cover, posts, breakables, decor, marquee, tint: new THREE.Color(color), width, place, syncCover, stepDecor, neonOut, neonDamaged };
   });
   cars.forEach((car) => car.group.removeFromParent());
   const rainCount = quality.dust * 3;
@@ -1200,13 +1385,15 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     }
   }
   const follow = (z: number, index: number, time: number, still: boolean) => {
-    blocks.forEach(({ block, breakables, marquee }, n) => {
+    blocks.forEach(({ block, breakables, marquee, neonOut, neonDamaged }, n) => {
       block.visible = block.position.z - z < 9.7 && z - block.position.z < 39;
       for (const c of breakables) {
         c.group.visible = block.visible && c.hp > 0;
         c.wreck.visible = block.visible && !c.hp;
       }
-      marquee.color.setScalar(still || Math.sin(time * 0.047 + n) < 0.94 ? 1 : 0.78);
+      marquee.color.setScalar(
+        neonOut() ? 0.1 : neonDamaged() && !still ? (Math.sin(time * 0.09 + n) > 0.55 ? 0.3 : 1) : still || Math.sin(time * 0.047 + n) < 0.94 ? 1 : 0.78,
+      );
     });
     moon.position.z = z + 8;
     moon.target.position.z = z - 6;
@@ -1267,8 +1454,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     glow.raycast = () => {};
     glow.userData.keep = true;
     body.add(glow);
-    // Hitbox: the visible head and upper torso only, no larger.
-    const box3 = { width: 0.82, height: 1.08, centerY: 2.04 };
+    // Hitbox: the whole body, so the engine can tell head, chest, gut, arm and leg hits apart (see HIT_ZONES).
+    // Cover and cars still stop shots at whatever they hide.
+    const box3 = { width: 0.86, height: 2.52, centerY: 1.28 };
     // Not drawn (material.visible = false) but still raycast, unlike an invisible mesh.
     const hitbox = new THREE.Mesh(box, hitboxMaterial);
     hitbox.position.set(0, box3.centerY, 0);
@@ -1509,6 +1697,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   /** Ambient animation: sign flicker, a failing street lamp, distant lightning and drifting dust. */
   const update = (time: number, dt: number, still: boolean) => {
     jokerShadow.position.set(joker.position.x, 0.03, joker.position.z + 0.1);
+    for (const b of blocks) if (b.block.visible) b.stepDecor(dt, still);
     if (still) return;
     signMaterials[0].color.setScalar(Math.sin(time / 90) * Math.sin(time / 1300) > 0.95 ? 0.35 : 1);
     signGlows[0].opacity = signMaterials[0].color.r * 0.4;
@@ -1534,6 +1723,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
 
   return {
     blocks,
+    scar,
     arrange,
     follow,
     enemies,
