@@ -97,3 +97,11 @@ Page 4 of `/comic` (`src/envi9/comic/asylum/Evidence.tsx`, data in `art.ts`) sho
 - The full poster is displayed (user request, 2026-12-07). Its lower block shows prize pools, fees, dates, venue, coordinator phone numbers (+91 98765 43210, +91 91234 56789) and a "scan to register & pay" QR. The event records still list these as pending; confirm the poster values and test each QR before publication.
 - The posters reuse character artwork (Joker, Harley Quinn, Riddler, Two-Face and others) from the sources above; publication rights are not confirmed.
 - `design-source/cardImages/constantine.jpg` (2430×5268, Constantine comic illustration, source and rights unconfirmed) is the Quiz card art. `constantine-web.jpg` is a 900 px wide copy used by the site.
+
+## Joker 3D model (2026-12-26)
+
+| Local asset | Origin | Use | Rights |
+| --- | --- | --- | --- |
+| `public/envi9/models/joker/joker.glb` | Derived from the user-supplied `B-ACL_iOS_VILLAIN_Joker_Arkham_City` OBJ (source in `design-source/3d/joker`). The file names indicate it was extracted from the iOS game *Batman: Arkham City Lockdown*. | Mad Shot: the Joker's whole body (posed, weighted and rigged in Blender) on the title screen and in play | Unconfirmed. A model extracted from a commercial game needs the rights holder's permission before public deployment. |
+| `src/envi9/game/lockdown/busted-art.webp` | Rendered in this workspace: the supplied Joker model pinned to a tiled wall by Lockdown's own procedural Batman figure (`figures.ts`, capture pose) | Lockdown "Joker busted" screen | Same as above (the Batman figure is the game's own procedural model) |
+

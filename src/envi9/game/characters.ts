@@ -779,15 +779,17 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     const c = .14;
     // Long and gaunt: a narrow jaw and forward chin, high cheekbones over hollow cheeks, deep sockets.
     const spec: HeadSpec = { width: .39, height: .64, depth: .5, jaw: .64, chin: .28, cheek: .26, brow: .14, socket: .13, crown: 1.05, asym: .05, drop: .12, hollow: .16, segments: Math.max(headSeg, 28) };
+    // The procedural body and head are a fallback: the supplied model replaces them once loaded (see world.ts).
+    const fallbackHead = group(headF);
     const headGeo = shape("jokerHead", () => sculptHead(spec));
-    add(headF, headGeo, skin, [0, c, 0]);
-    clownFace(headF, headGeo, c, skin, hairDark);
-    for (const side of [-1, 1] as const) add(headF, shape(`ear.115${side}`, () => sculptEar(.115, side)), skin, [side * spec.width * .49, c - .01, -.02], [0, 0, side * -.08], 1, "fine");
+    add(fallbackHead, headGeo, skin, [0, c, 0]);
+    clownFace(fallbackHead, headGeo, c, skin, hairDark);
+    for (const side of [-1, 1] as const) add(fallbackHead, shape(`ear.115${side}`, () => sculptEar(.115, side)), skin, [side * spec.width * .49, c - .01, -.02], [0, 0, side * -.08], 1, "fine");
     // Hair: a dark cap with ~26 swept locks, longest at the back and crown, pushed back and up. The cap sits
     // high so the forehead stays broad.
-    add(headF, ball, hairDark, [0, c + .225, -.06], [0, 0, 0], [.232, .18, .262]);
+    add(fallbackHead, ball, hairDark, [0, c + .225, -.06], [0, 0, 0], [.232, .18, .262]);
     // The back of the head (the side the camera sees) is all hair, down to the nape.
-    add(headF, ball, hairDark, [0, c + .05, -.1], [.25, 0, 0], [.228, .26, .2]);
+    add(fallbackHead, ball, hairDark, [0, c + .05, -.1], [.25, 0, 0], [.228, .26, .2]);
     const rand = (() => { let s = 4; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();
     const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion(), twist = new THREE.Quaternion();
     // Locks grow from the scalp and flow away from a hairline at the front: over the crown, back towards the
@@ -811,7 +813,7 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
       q.setFromUnitVectors(up, dir).multiply(twist.setFromAxisAngle(up, rand() * Math.PI));
       const len = .19 + rand() * .09 + smooth(-.6, .4, e) * .08;
       const lock = shape(`lock${i % 6}`, () => bentSpike({ length: .26 + (i % 6) * .03, radius: .102, flat: .68, bendZ: -.12 + (i % 3) * .03, radial: 10 }));
-      const mesh = add(headF, lock, i % 5 === 3 ? hairLime : i % 2 ? hairBright : hairDark, [p.x, p.y, p.z], [0, 0, 0], [1, len / .34, 1], i % 2 ? true : "fine");
+      const mesh = add(fallbackHead, lock, i % 5 === 3 ? hairLime : i % 2 ? hairBright : hairDark, [p.x, p.y, p.z], [0, 0, 0], [1, len / .34, 1], i % 2 ? true : "fine");
       mesh.quaternion.copy(q);
     }
     // Wild forelocks: big curling locks that sweep up and out from the hairline, clear of the eyes.
@@ -821,7 +823,7 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     ];
     FORELOCKS.forEach((f, i) => {
       const lock = shape(`forelock${i % 3}`, () => bentSpike({ length: .3, radius: .062, flat: .55, bendZ: -.1 - (i % 3) * .03, bendX: (i % 2 ? .05 : -.05), radial: 9 }));
-      const mesh = add(headF, lock, f.paint, [f.x, c + .26 - Math.abs(f.x) * .35, .15 - Math.abs(f.x) * .4], [-.35 - (i % 2) * .15, 0, -f.tilt], [1, f.len / .3, 1], i % 2 ? true : "fine");
+      const mesh = add(fallbackHead, lock, f.paint, [f.x, c + .26 - Math.abs(f.x) * .35, .15 - Math.abs(f.x) * .4], [-.35 - (i % 2) * .15, 0, -f.tilt], [1, f.len / .3, 1], i % 2 ? true : "fine");
       mesh.rotateX(-.25);
     });
 
@@ -882,7 +884,7 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     add(leftArm, body("jokerCuff", [{ y: -.82, rx: .072, rz: .072 }, { y: -.74, rx: .082, rz: .082 }]), shirt, [0, 0, 0], [0, 0, 0], 1, "fine");
     add(leftArm, shape("jokerHandL", () => sculptHand({ size: .16, curl: .45, thumb: -1, segments: 8 })), glove, [0, -.8, 0], [0, -Math.PI / 2, 0], 1, "fine");
 
-    return { legs, torso, head, shoulder, gun, shotgun, burst, sniper, launcher, leftArm, tails };
+    return { legs, legsFront: legsF, torso, torsoFront: torsoF, head, headFront: headF, fallbackHead, shoulder, gun, shotgun, burst, sniper, launcher, leftArm, tails };
   };
 
   return { buildGoon, buildJoker };

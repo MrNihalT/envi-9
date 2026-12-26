@@ -6,6 +6,7 @@ import type { Quality } from "./quality";
 import * as paint from "./textures";
 import { createCharacterShop, type FaceRig } from "./characters";
 import { createPaintKit } from "./painterly/kit";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 /**
  * The game's stage: a Gotham backstreet built from procedural geometry. Cars and the street use physically
@@ -1297,7 +1298,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   joker.position.set(-1.7, 0.18, 1.9);
   joker.scale.setScalar(0.92);
   scene.add(joker);
-  const { torso, head, shoulder, gun, shotgun, burst, sniper, launcher, leftArm, tails } = characters.buildJoker(joker);
+  const { legsFront, torso, torsoFront, head, headFront, fallbackHead, shoulder, gun, shotgun, burst, sniper, launcher, leftArm, tails } = characters.buildJoker(joker);
   const muzzle = new THREE.Object3D();
   muzzle.position.set(0, 0.1, -1.38);
   gun.add(muzzle);
@@ -1324,6 +1325,86 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   launcher.add(launcherMuzzle);
   launcher.visible = false;
   bake(joker, { cast: quality.shadows, receive: false });
+  // The supplied Joker model replaces the procedural body once it has loaded; until then, or if it fails, the
+  // procedural one stays. joker.glb is one skinned mesh, posed and weighted in Blender (right arm forward for the
+  // guns, left arm down), with seven bones whose origins sit at this rig's joints. Each bone is attached to the
+  // matching joint group, so the engine's walk, aim, head turn and coat-tail flap bend the mesh at the shoulders,
+  // hips and neck instead of splitting it. It keeps the scene's painterly shading and ink outline.
+  let disposed = false;
+  void new GLTFLoader().loadAsync("/models/joker/joker.glb").then((gltf) => {
+    let source: THREE.SkinnedMesh | undefined;
+    gltf.scene.traverse((child) => { if ((child as THREE.SkinnedMesh).isSkinnedMesh) source = child as THREE.SkinnedMesh; });
+    const loaded = source?.material as THREE.MeshStandardMaterial | undefined;
+    const map = loaded?.map;
+    if (disposed || !source || !map) {
+      gltf.scene.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        const material = mesh.material as THREE.MeshStandardMaterial;
+        material.map?.dispose();
+        material.dispose();
+      });
+      return;
+    }
+    loaded.dispose();
+    keepT(map);
+    keepG(source.geometry);
+    map.anisotropy = anisotropy;
+
+    // Joints move to the model's own joints (the rig's torso joint is at y 1.1; the torso, head and legs groups
+    // face +z like the model, while the arms and tails hang off the torso in the rig's -z frame).
+    const hips = new Map(["LegR", "LegL"].map((name, i) => [name, legsFront.getObjectByName(i ? "rightHip" : "leftHip")!]));
+    const joints: Record<string, THREE.Object3D> = {
+      Torso: torsoFront, Head: headFront, ArmR: shoulder, ArmL: leftArm, Tails: tails, LegR: hips.get("LegR")!, LegL: hips.get("LegL")!,
+    };
+    const rest = new Map<THREE.Object3D, THREE.Vector3>([
+      [torso, new THREE.Vector3(0, 1.1, 0)],
+      [head, new THREE.Vector3(0, 2.1813 - 1.1, 0.08)],
+      [shoulder, new THREE.Vector3(0.2625, 2 - 1.1, 0.0491)],
+      [leftArm, new THREE.Vector3(-0.2625, 2 - 1.1, 0.0491)],
+      [tails, new THREE.Vector3(0, 1.4 - 1.1, 0.12)],
+      [joints.LegR, new THREE.Vector3(-0.1116, 1.25, -0.0707)],
+      [joints.LegL, new THREE.Vector3(0.1116, 1.25, -0.0707)],
+    ]);
+    // Bind in the rest pose (every joint unrotated). The joints keep their new positions; the engine gets back its
+    // rotations and the torso's animated position.
+    const saved = [...rest.keys()].map((joint) => [joint, joint.position.clone(), joint.quaternion.clone()] as const);
+    rest.forEach((position, joint) => { joint.position.copy(position); joint.quaternion.identity(); });
+    const bones = source.skeleton.bones.map((bone) => {
+      const own = new THREE.Bone();
+      own.name = bone.name;
+      joints[bone.name]?.add(own);
+      return own;
+    });
+    const material = kit.paint(0xfffffe, { map, brushAmount: 0.12, rimStrength: 0.24 });
+    const body = new THREE.SkinnedMesh(source.geometry, material);
+    body.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+    const outline = new THREE.SkinnedMesh(source.geometry, kit.fineInk);
+    outline.raycast = () => {};
+    for (const mesh of [body, outline]) {
+      mesh.frustumCulled = false;
+      mesh.userData.keep = true;
+    }
+    body.castShadow = quality.shadows;
+    joker.add(body);
+    body.add(outline);
+    joker.updateMatrixWorld(true);
+    const skeleton = new THREE.Skeleton(bones);
+    body.bind(skeleton);
+    outline.bind(skeleton, body.bindMatrix);
+    saved.forEach(([joint, position, quaternion]) => {
+      joint.quaternion.copy(quaternion);
+      if (joint === torso) joint.position.copy(position);
+    });
+
+    const hide = (group: THREE.Object3D) => group.children.forEach((child) => {
+      if ((child as THREE.Mesh).isMesh && !child.userData.keep) child.visible = false;
+    });
+    [torsoFront, tails, shoulder, leftArm, joints.LegR, joints.LegL].forEach(hide);
+    fallbackHead.visible = false;
+  }).catch(() => { /* keep the procedural Joker */ });
+
   const jokerShadow = blob(scene, 0, 0, 1.6, 1.3, 0.03);
   shotgun.visible = false;
   const jokerRig: JokerRig = {
@@ -1412,6 +1493,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
       return n;
     },
     dispose() {
+      disposed = true;
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
