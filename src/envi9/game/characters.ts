@@ -18,7 +18,7 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
 const HALF_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 
 export type FaceRig = { brows: THREE.Group; lids: THREE.Group; mouth: THREE.Group | null };
-export type GoonParts = { spine: THREE.Group; head: THREE.Group; face: FaceRig; armL?: THREE.Object3D; armR?: THREE.Object3D };
+export type GoonParts = { spine: THREE.Group; head: THREE.Group; face: FaceRig; armL?: THREE.Object3D; armR?: THREE.Object3D; gunMount?: THREE.Group };
 
 export function createCharacterShop(kit: PaintKit, segments: number) {
   const shapes = new Map<string, THREE.BufferGeometry>();
@@ -351,7 +351,7 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
     const trousers = kit.fabric({ base: kind === "showoff" ? 0x4a3418 : 0x262a34, folds: [.35, .62], seams: [.5], energy: .5 }, [2, 2]);
     legs(root, trousers, shoes);
     const spine = group(root, [0, 1.0, 0]);
-    let armL: THREE.Object3D | undefined, armR: THREE.Object3D | undefined;
+    let armL: THREE.Object3D | undefined, armR: THREE.Object3D | undefined, gunMount: THREE.Group | undefined;
 
     const officer = !["lookout", "showoff", "sneaky"].includes(kind);
     const commander = kind === "elite";
@@ -404,8 +404,11 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
         if (armor) add(pivot, panel, piping, [0, -0.06, 0], [0, 0, 0], [0.27, 0.17, 0.24]);
         if (side === 1) {
           armR = pivot;
-          add(pivot, panel, plate, [0, -0.78, 0.1], [0, 0, 0], [0.14, 0.48, 0.16]);
-          add(pivot, panel, piping, [0, -0.98, 0.1], [0, 0, 0], [0.15, 0.05, 0.17]);
+          // The sidearm sits in its own group so a gun model can replace it (world.ts).
+          gunMount = group(pivot);
+          gunMount.name = "gunMount";
+          add(gunMount, panel, plate, [0, -0.78, 0.1], [0, 0, 0], [0.14, 0.48, 0.16]);
+          add(gunMount, panel, piping, [0, -0.98, 0.1], [0, 0, 0], [0.15, 0.05, 0.17]);
         } else armL = pivot;
       }
       add(spine, panel, piping, [0, 0.54, armor ? 0.31 : 0.22], [0, 0, 0], [0.55, 0.055, 0.035], false);
@@ -711,7 +714,7 @@ export function createCharacterShop(kit: PaintKit, segments: number) {
       for (const side of [-1, 1] as const) add(head, shape(`tache${side}`, () => bentSpike({ length: .1, radius: .02, flat: .6, bendX: -side * .035 })), hair, [side * .015, c - .095, headSurface(headSpec, 0, -.1) + .01], [0, 0, -side * 1.85], 1, "fine");
       add(head, ball, hair, [0, c + .08, -.1], [0, 0, 0], [.26, .16, .22], false);
     }
-    return { spine, head, face: rig, armL, armR };
+    return { spine, head, face: rig, armL, armR, gunMount };
   };
 
   /* ------------------------------------------------------------ the Joker */

@@ -46,6 +46,9 @@ export type Results = {
   shots: number;
   accuracy: number;
   escaped: number;
+  /** Goons dropped with a head shot, and non-fatal wounds dealt (legs and arms). */
+  headshots: number;
+  wounded: number;
   wave: number;
   best: number;
   newBest: boolean;
@@ -83,6 +86,8 @@ type Enemy = {
   born: number;
   /** Non-fatal wounds: a leg hit makes them limp, an arm hit spoils their aim. A second wound puts them down. */
   wounds: { leg: boolean; arm: boolean };
+  /** A non-fatal wound stuns them until this clock time; officers then fight back. */
+  stunUntil: number;
 };
 /**
  * Where a bullet lands on a goon, by height in the body's own frame (feet at 0, head joint at 1.92) and distance from
@@ -98,6 +103,10 @@ const HIT_ZONES: Record<Zone, { fatal: boolean; label: string; points: number }>
 };
 const zoneAt = (y: number, x: number): Zone =>
   y >= 1.92 ? "head" : Math.abs(x) >= 0.29 && y >= 0.95 ? "arm" : y >= 1.38 ? "chest" : y >= 1.0 ? "gut" : "leg";
+/** Police take this much longer to react: the wait before they decide to shoot and their "!" warning both stretch. */
+const OFFICER_REACTION = 1.4;
+/** How long a non-fatal wound stuns a goon (ms). A leg wound drops them to one knee; an arm wound makes them clutch it. */
+const STUN_MS = { leg: 1500, arm: 1000 } as const;
 /** Score and popup words for shooting scenery to pieces. */
 const DECOR_WORDS = { banner: ["RIP!", "SHRED!"], shutter: ["CLANG!", "CRASH!"], neon: ["ZZT!", "FIZZ!"] } as const;
 const DECOR_POINTS = 50;
@@ -277,6 +286,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     flash: 0,
     born: 0,
     wounds: { leg: false, arm: false },
+    stunUntil: 0,
   }));
   const targetable = () => enemies.filter((e) => e.state === "track" || e.state === "warn" || e.state === "salvo");
   const hittable = () => enemies.filter((e) => e.state !== "hidden" && e.state !== "hit");
@@ -477,6 +487,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     e.path.length = 0;
     e.hp = CAST[kind].hp;
     e.wounds.leg = e.wounds.arm = false;
+    e.stunUntil = 0;
+    e.rig.body.position.y = 0;
+    e.rig.spine.rotation.y = 0;
     e.flash = 0;
     e.cycle = 0;
     e.rounds = 0;
@@ -575,7 +588,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       const dx = tx - p.x,
         dz = tz - p.z;
       const distance = Math.hypot(dx, dz);
-      const step = k * rate * (0.6 + 0.4 * type.speed) * (e.wounds.leg ? 0.5 : 1);
+      const step = k * rate * (0.6 + 0.4 * type.speed) * (e.wounds.leg ? 0.45 : 1);
       if (distance <= step) {
         p.x = tx;
         p.z = tz;
@@ -593,7 +606,20 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       e.rounds = 0;
       if (type.shots) play("radio");
     };
-    switch (e.state) {
+    // A fresh wound stuns them: no walking and no shooting until it wears off.
+    const stunned = e.stunUntil > clock && e.state !== "hit";
+    if (!stunned && e.stunUntil && e.state !== "hit") {
+      e.stunUntil = 0;
+      // Officers fight back as soon as they recover, with a short warning so the player can still react.
+      if (type.shots && e.state !== "flee" && e.state !== "withdraw") {
+        e.state = "warn";
+        e.until = clock + w.warn * 0.85;
+        e.rounds = e.wounds.arm ? Math.max(1, type.shots - 1) : type.shots;
+        nextAttack = Math.max(nextAttack, e.until + C.attackGap);
+        play("warning");
+      }
+    }
+    if (!stunned) switch (e.state) {
       case "enter":
         if (walkTo(hideX, back, 6.8)) {
           e.state = "recover";
@@ -608,7 +634,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         } else if (e.state === "exposed") {
           if (walkTo(opening, front, C.rotationSpeed)) {
             e.state = "track";
-            e.until = clock + w.exposure / type.speed;
+            e.until = clock + (w.exposure / type.speed) * (type.shots ? OFFICER_REACTION : 1);
           }
         } else if (walkTo(hideX, back, C.rotationSpeed)) {
           e.state = "recover";
@@ -624,7 +650,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         if (p.x !== opening) walkTo(opening, back);
         else if (walkTo(opening, front)) {
           e.state = "track";
-          e.until = clock + w.exposure / type.speed;
+          e.until = clock + (w.exposure / type.speed) * (type.shots ? OFFICER_REACTION : 1);
         }
         break;
       case "track":
@@ -633,7 +659,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           if (!type.shots) withdraw();
           else if (clock >= nextAttack) {
             e.state = "warn";
-            e.until = clock + (w.warn + (isFlank(e.lane) ? C.flankWarning : 0)) * (e.wounds.arm ? 1.6 : 1);
+            e.until = clock + (w.warn + (isFlank(e.lane) ? C.flankWarning : 0)) * OFFICER_REACTION * (e.wounds.arm ? 1.6 : 1);
             e.rounds = e.wounds.arm ? Math.max(1, type.shots - 1) : type.shots;
             nextAttack = e.until + C.attackGap;
             play("warning");
@@ -684,17 +710,31 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     r.root.scale.setScalar(height);
     r.root.rotation.y = damp(r.root.rotation.y, heading, 13, k);
     r.body.rotation.z = damp(r.body.rotation.z, e.state === "hit" ? 1.5 : 0, 10, k);
-    walk(r.root, walking ? Math.sin(s * 13) * 0.56 : 0);
-    r.spine.rotation.x = damp(r.spine.rotation.x, e.flash > clock ? -0.17 : 0, 10, k);
-    // A leg wound leans them over the bad leg and adds a hitch to the walk.
-    r.spine.rotation.z = damp(r.spine.rotation.z, e.wounds.leg ? 0.16 + (walking ? Math.abs(Math.sin(s * 13)) * 0.12 : 0) : 0, 10, k);
-    r.head.rotation.y = warning ? 0 : Math.sin(s * 3) * 0.32;
+    const kneeling = stunned && e.wounds.leg;
+    const clutching = stunned && e.wounds.arm && !e.wounds.leg;
+    // Legs: a kneel while the leg wound stuns them, then a short, uneven stride on the bad leg.
+    const stride = Math.sin(s * 13);
+    walk(r.root, kneeling ? 0.95 : walking ? stride * (e.wounds.leg ? (stride > 0 ? 0.62 : 0.22) : 0.56) : 0);
+    // Body height: down on one knee, or a dip each time weight lands on the wounded leg.
+    const dip = kneeling ? -0.44 : e.wounds.leg ? (walking ? -Math.max(0, stride) * 0.17 : -0.05) : clutching ? -0.08 : 0;
+    r.body.position.y = damp(r.body.position.y, dip, kneeling ? 14 : 9, k);
+    r.spine.rotation.x = damp(r.spine.rotation.x, e.flash > clock ? -0.17 : kneeling ? 0.38 : clutching ? 0.2 : 0, 10, k);
+    // A leg wound leans them over the bad leg; an arm wound twists them away from it.
+    r.spine.rotation.z = damp(r.spine.rotation.z, e.wounds.leg ? 0.18 + (walking ? Math.max(0, stride) * 0.16 : 0) : 0, 10, k);
+    r.spine.rotation.y = damp(r.spine.rotation.y, clutching ? 0.42 : 0, 10, k);
+    r.head.rotation.y = warning || stunned ? 0 : Math.sin(s * 3) * 0.32;
     r.face.brows.rotation.z = warning ? 0.14 : 0;
     r.flash[0].opacity = clamp01((e.flash - clock) / 165) * 0.62;
-    if (type.shots && r.armR && r.armL) {
+    if (stunned && r.armR && r.armL) {
+      // Hands go to the wound: the knee for a leg hit, across the chest to the arm for an arm hit.
+      r.armL.rotation.x = damp(r.armL.rotation.x, kneeling ? -0.55 : -1.25, 12, k);
+      r.armL.rotation.z = damp(r.armL.rotation.z, kneeling ? -0.1 : -0.75, 12, k);
+      r.armR.rotation.x = damp(r.armR.rotation.x, kneeling ? -0.35 : -0.08, 12, k);
+    } else if (type.shots && r.armR && r.armL) {
       // An arm wound leaves the gun arm hanging; the other arm does the aiming.
       r.armR.rotation.x = damp(r.armR.rotation.x, e.wounds.arm ? -0.12 : warning ? -1.56 : retreat ? -0.25 : -1, 11, k);
       r.armL.rotation.x = damp(r.armL.rotation.x, warning ? -1.48 : e.wounds.arm ? -1.1 : -0.8, 9, k);
+      r.armL.rotation.z = damp(r.armL.rotation.z, 0, 12, k);
     } else if (r.armL && r.armR) {
       r.armL.rotation.z = -0.45 + Math.sin(s * 7) * 0.4;
       r.armR.rotation.z = e.wounds.arm ? 0.08 : -r.armL.rotation.z;
@@ -936,14 +976,16 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           e.wounds[zone === "leg" ? "leg" : "arm"] = true;
           e.hp = Math.max(1, e.hp - damage);
           wounded++;
-          // The hit staggers them: a leg wound buys time before they act, an arm wound spoils a volley.
-          e.until = Math.max(e.until, clock) + (zone === "leg" ? 420 : 0);
-          if (zone === "arm" && (e.state === "warn" || e.state === "salvo")) {
+          // The wound stuns them (any volley is spoiled); the state machine waits, and the clock they were on
+          // moves on by the same amount so they pick up where they left off.
+          const stun = STUN_MS[zone === "leg" ? "leg" : "arm"];
+          e.stunUntil = clock + stun;
+          e.until = Math.max(e.until, clock) + stun;
+          if (e.state === "warn" || e.state === "salvo") {
             e.state = "track";
             e.rounds = 0;
-            e.until = clock + C.chainInterrupt;
-            e.rig.alert.visible = false;
           }
+          e.rig.alert.visible = false;
         }
         if (zone === "head") headshots++;
       } else e.hp -= (wild && i > 0 ? C.chainDamage : damage) * (guarded ? C.shieldScale : 1);
@@ -1361,6 +1403,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       shots,
       accuracy: shots ? Math.round((landed / shots) * 100) : 0,
       escaped,
+      headshots,
+      wounded,
       wave: index + 1,
       best,
       newBest,

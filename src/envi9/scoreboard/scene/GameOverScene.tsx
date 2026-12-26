@@ -479,6 +479,8 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
     { key: "combo", label: "Best combo", value: results.bestCombo, display: format(results.bestCombo), suit: "♠", red: false },
     { key: "hits", label: "Hits", value: results.hits, display: format(results.hits), suit: "♥", red: true },
     { key: "accuracy", label: "Accuracy", value: results.accuracy, display: `${results.accuracy}%`, suit: "♣", red: false },
+    { key: "headshots", label: "Headshots", value: results.headshots, display: format(results.headshots), suit: "♠", red: false },
+    { key: "wounded", label: "Wounds", value: results.wounded, display: format(results.wounded), suit: "♥", red: true },
     { key: "escaped", label: "Got away", value: results.escaped, display: format(results.escaped), suit: "♦", red: true },
     { key: "best", label: "Your best", value: results.best, display: format(results.best), suit: "♠", red: false },
   ] as const;

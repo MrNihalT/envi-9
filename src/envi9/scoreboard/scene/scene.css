@@ -226,13 +226,18 @@
 .go-hand-wrap { flex:1; min-height:0; display:flex; flex-direction:column; gap:.35rem; }
 .go-hand { flex:1; min-height:0; margin:0; padding:0; list-style:none; display:flex; flex-wrap:wrap; align-items:center; align-content:center; justify-content:center; container-type:size; }
 .go-hand-slot {
-  --cw:min(21.5cqw, 72cqh / 1.4);
+  /* Sized from the number of cards (--n, set by StatHand), so the hand always spans the panel. */
+  --cw:min(calc(108cqw / var(--n, 5)), 72cqh / 1.4);
   position:relative; z-index:var(--i); flex:none; width:var(--cw); height:calc(var(--cw) * 1.4);
   margin-inline:calc(var(--cw) * -.1); transform:translateY(var(--lift)) rotate(var(--rot)); transform-origin:50% 115%;
 }
-/* Tall phone panels: deal the hand as 3 + 2 so the cards can be big enough to read. */
+/* Tall phone panels: deal the hand in two rows (4 + 3 for seven cards) so the cards are big enough to read. */
 @container (max-aspect-ratio: 1) {
-  .go-hand-slot { --cw:min(29cqw, 29cqh); margin:2cqh calc(var(--cw) * -.03); transform:rotate(calc(var(--rot) * .45)); transform-origin:50% 50%; }
+  .go-hand-slot { --cw:min(calc(92cqw / var(--cols, 3)), 30cqh); margin:2cqh calc(var(--cw) * -.03); transform:rotate(calc(var(--rot) * .45)); transform-origin:50% 50%; }
+}
+/* Phone-width panels with seven cards: two rows as well, unless the panel is too short (landscape) for two. */
+@container (max-width: 640px) and (min-height: 200px) {
+  .go-hand[data-many] .go-hand-slot { --cw:min(calc(96cqw / var(--cols, 4)), 32cqh); margin:1.5cqh calc(var(--cw) * -.03); transform:rotate(calc(var(--rot) * .45)); transform-origin:50% 50%; }
 }
 .go-hand-slot:hover, .go-hand-slot:focus-within { z-index:10; }
 .go-hand-slot[data-flipped] { z-index:11; }
@@ -248,7 +253,7 @@
   backface-visibility:hidden; -webkit-backface-visibility:hidden;
 }
 .go-stat-front { background:linear-gradient(160deg,#fff,#f1e9d8); color:var(--ink); padding:18% 8%; }
-.go-stat-front small { font:700 max(8px,calc(var(--cw) * .105))/1.15 var(--mono); letter-spacing:.05em; text-transform:uppercase; text-align:center; color:#4a4252; }
+.go-stat-front small { font:700 max(7px,min(calc(var(--cw) * .105), calc(var(--cw) * 1.02 / var(--lchars, 6))))/1.15 var(--mono); letter-spacing:.05em; text-transform:uppercase; text-align:center; color:#4a4252; }
 .go-stat-front b { font:400 min(calc(var(--cw) * .36), calc(var(--cw) * 1.45 / var(--chars)))/1 var(--display); letter-spacing:.02em; color:var(--deep); }
 .go-stat-corner { position:absolute; top:5%; left:8%; font:400 max(10px,calc(var(--cw) * .16))/1 Arial,sans-serif; }
 .go-stat-corner-end { top:auto; left:auto; bottom:5%; right:8%; transform:rotate(180deg); }

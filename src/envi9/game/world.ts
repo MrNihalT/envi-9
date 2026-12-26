@@ -32,6 +32,8 @@ export type EnemyRig = {
   alert: THREE.Sprite;
   armL?: THREE.Object3D;
   armR?: THREE.Object3D;
+  /** The officer's sidearm group in the right hand (police only); a gun model replaces the built-in one. */
+  gun?: THREE.Group;
   /** Bends at the waist: leads the rise, crouches to duck, whips back when hit. */
   spine: THREE.Group;
   /** Brows, upper lids and mouth for expressions. */
@@ -1444,7 +1446,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     root.add(body);
     blob(root, 0, 0, 1.8, 1.1);
     const flash: THREE.MeshBasicMaterial[] = [];
-    const { spine, head, face, armL, armR } = characters.buildGoon(body, kind);
+    const { spine, head, face, armL, armR, gunMount } = characters.buildGoon(body, kind);
     // Hit flash: an unlit white shell shown for a few frames when struck.
     const flashMaterial = keepM(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
     flash.push(flashMaterial);
@@ -1471,7 +1473,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     body.add(alert);
     bake(body, { cast: quality.shadows, receive: false });
     root.visible = false;
-    return { kind, root, body, head, hitbox, box: box3, alert, armL, armR, spine, face, flash };
+    return { kind, root, body, head, hitbox, box: box3, alert, armL, armR, gun: gunMount, spine, face, flash };
   };
   const enemies: EnemyRig[] = [];
   for (const kind of new Set(WAVES.flatMap((w) => w.roster))) {
@@ -1607,6 +1609,32 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     { key: "launcher", group: launcher, muzzle: launcherMuzzle },
   ];
   const grip = new THREE.Vector3(0, GUN_GRIP.y, GUN_GRIP.z);
+  // Police carry the same models: patrol officers, scouts and riot police a revolver, the heavies a shotgun and the
+  // captain the SMG. In the arm's frame the hand is at y -0.64 and the barrel runs down -y (forward once raised).
+  const officerGun: Partial<Record<EnemyKind, { key: string; scale: number }>> = {
+    patrol: { key: "pistol", scale: 0.8 },
+    scout: { key: "pistol", scale: 0.8 },
+    shield: { key: "pistol", scale: 0.8 },
+    heavy: { key: "shotgun", scale: 0.72 },
+    elite: { key: "burst", scale: 0.85 },
+  };
+  const armOfficers = (key: string, model: THREE.Object3D) => {
+    for (const rig of enemies) {
+      const spec = officerGun[rig.kind];
+      if (!rig.gun || spec?.key !== key) continue;
+      rig.gun.children.forEach((child) => {
+        if ((child as THREE.Mesh).isMesh && !child.userData.keep) child.visible = false;
+      });
+      const copy = model.clone();
+      copy.position.set(0, -0.64, 0.06);
+      copy.rotation.set(-Math.PI / 2, 0, Math.PI);
+      copy.scale.setScalar(spec.scale);
+      copy.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).castShadow = false;
+      });
+      rig.gun.add(copy);
+    }
+  };
   const gunLoader = new GLTFLoader();
   for (const { key, group, muzzle: tip } of guns) {
     void gunLoader.loadAsync(`/models/guns/${key}.glb`).then((gltf) => {
@@ -1638,6 +1666,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
       group.children.forEach((child) => {
         if ((child as THREE.Mesh).isMesh && !child.userData.keep) child.visible = false;
       });
+      // Officers get copies before the Joker's version is placed (the copies share geometry and paint).
+      armOfficers(key, model);
       group.add(model);
       const end = model.getObjectByName(`Muzzle_${key}`);
       if (end) {
