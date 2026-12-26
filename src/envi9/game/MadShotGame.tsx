@@ -12,6 +12,15 @@ import { MostWanted } from "../scoreboard/scene/MostWanted";
 import { useGameSession } from "../scoreboard/useGameSession";
 import { CARDS_ENABLED } from "../scoreboard/features";
 
+/** Attribution for the Sketchfab gun models in public/envi9/models/guns (CC BY requires a visible credit). */
+const GUN_CREDITS = [
+  { title: "Revolver Navy Colt 1851 Silver", author: "Johan Pindeville", source: "https://sketchfab.com/3d-models/revolver-navy-colt-1851-silver-c254bb8ee01a4d9db9e6bbdc652d6c11", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/" },
+  { title: "Shotgun", author: "Jonathan Steylaerts", source: "https://sketchfab.com/3d-models/shotgun-bec49e6f99e347cbb60e6390b2c4202c", license: "CC BY-NC 4.0", licenseUrl: "https://creativecommons.org/licenses/by-nc/4.0/" },
+  { title: "SMG_90", author: "TORI106", source: "https://sketchfab.com/3d-models/smg-90-3b5371ff0db24407ab592997e5038ad3", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/" },
+  { title: "Sniper", author: "DJMaesen", source: "https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/" },
+  { title: "Game Ready PBR Grenade Launcher GL-06", author: "Leo_Newman", source: "https://sketchfab.com/3d-models/game-ready-pbr-grenade-launcher-gl-06-c06031637904402c85179bfce8b73e28", license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/" },
+];
+
 // A returning player's certificate, opened from the title-screen leaderboard; loads only when asked for.
 const CardModal = lazy(() => import("../scoreboard/card/CardModal").then((module) => ({ default: module.CardModal })));
 
@@ -505,6 +514,18 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
             <button className="jg-ghost" aria-pressed={contrast} onClick={() => setContrast((v) => !v)}>
               Bold sight {contrast ? "on" : "off"}
             </button>
+          </div>
+          <div className="jg-credits">
+            <h3>3D gun credits</h3>
+            <ul>
+              {GUN_CREDITS.map((credit) => (
+                <li key={credit.title}>
+                  <a href={credit.source} target="_blank" rel="noreferrer">{credit.title}</a> by {credit.author} ·{" "}
+                  <a href={credit.licenseUrl} target="_blank" rel="noreferrer">{credit.license}</a>
+                </li>
+              ))}
+            </ul>
+            <p>Resized and simplified for the game.</p>
           </div>
         </section>
       )}

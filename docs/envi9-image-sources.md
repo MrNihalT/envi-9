@@ -106,3 +106,14 @@ Page 4 of `/comic` (`src/envi9/comic/asylum/Evidence.tsx`, data in `art.ts`) sho
 | `src/envi9/game/lockdown/busted-art.webp` | Rendered in Blender (scene "ENVI9 Busted" in `design-source/3d/joker/joker-rig.blend`): the supplied Joker model behind the bars of an Arkham cell, with Lockdown's own procedural Batman figure (`figures.ts`, exported from the game) outside | Lockdown "Joker busted" screen | Same as above (the Batman figure is the game's own procedural model) |
 | `public/envi9/models/lockdown/cell.glb`, `public/envi9/models/joker/joker-normal.webp` | The cell set built in Blender in this workspace; the supplied model's normal map | Lockdown capture: the live cell shot (the supplied Joker model behind bars, the game's own Batman figure outside) | Set: original. Normal map: same as the Joker model above |
 
+## Mad Shot gun models
+
+Downloaded from Sketchfab by the organiser; originals in `design-source/3d/guns/`, game copies (turned, scaled, decimated to about 4,000 triangles, one 512 px WebP colour map) in `public/envi9/models/guns/`. The game's settings panel credits each one, as CC BY requires.
+
+| Game file | Model | Author | Licence |
+| --- | --- | --- | --- |
+| `pistol.glb` | [Revolver Navy Colt 1851 Silver](https://sketchfab.com/3d-models/revolver-navy-colt-1851-silver-c254bb8ee01a4d9db9e6bbdc652d6c11) | Johan Pindeville | CC BY 4.0 |
+| `shotgun.glb` | [Shotgun](https://sketchfab.com/3d-models/shotgun-bec49e6f99e347cbb60e6390b2c4202c) | Jonathan Steylaerts | **CC BY-NC 4.0: non-commercial only.** Confirm the festival site counts as non-commercial (it lists paid registrations), or replace it. |
+| `burst.glb` | [SMG_90](https://sketchfab.com/3d-models/smg-90-3b5371ff0db24407ab592997e5038ad3) | TORI106 | CC BY 4.0 |
+| `sniper.glb` | [Sniper](https://sketchfab.com/3d-models/sniper-cdefd833b4b5407ba32c53c9e7f50cae) | DJMaesen | CC BY 4.0 |
+| `launcher.glb` | [Game Ready PBR Grenade Launcher GL-06](https://sketchfab.com/3d-models/game-ready-pbr-grenade-launcher-gl-06-c06031637904402c85179bfce8b73e28) | Leo_Newman | CC BY 4.0 |

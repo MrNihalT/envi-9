@@ -71,7 +71,7 @@ The local build is ready for organizer review. Confirm the programme and payment
 | --- | --- |
 | `/` | Files that must sit at the root: `robots.txt`, `sitemap.xml`, `favicon.ico`, `site.webmanifest`, the Google verification file, and the static SEO pages (`events.html`, `schedule.html`, `events/*.html`) rewritten in `vercel.json` |
 | `/data` | JSON lists read at build time through `virtual:` modules (`sponsors.json`, `contacts.json`, `developers.json`) |
-| `/models` | 3D models loaded at runtime (`/models/joker/joker.glb`: the Mad Shot Joker, a skinned mesh rigged in Blender to the game's joints; the source model and `.blend` are in `design-source/3d/joker`; `/models/joker/joker-normal.webp` and `/models/lockdown/cell.glb`: the Lockdown capture's cell shot, exported from the same `.blend`) |
+| `/models` | 3D models loaded at runtime (`/models/joker/joker.glb`: the Mad Shot Joker, a skinned mesh rigged in Blender to the game's joints; the source model and `.blend` are in `design-source/3d/joker`; `/models/joker/joker-normal.webp` and `/models/lockdown/cell.glb`: the Lockdown capture's cell shot, exported from the same `.blend`; `/models/guns/*.glb`: Mad Shot's five guns, made from the Sketchfab originals in `design-source/3d/guns` (credited in the game's settings)) |
 | `/images/scene` (`/mobile`) | 3D scene textures; phones load the 60% copies in `mobile/` |
 | `/images/story`, `/images/patterns` | Story and cinematic art; tiling SVGs and backgrounds |
 | `/images/characters` (`/web`) | Character art shared by the comic, scoreboard and cards; `web/` holds 640 px leaderboard portraits |

@@ -417,3 +417,12 @@
   .jg-title > .xf-inpanel .xf-label { font-size:1.05rem; }
   .jg-title > .xf-inpanel .xf-go { width:28px; height:28px; }
 }
+
+/* Model credits in the settings panel: small, but readable and keyboard reachable. */
+.jg-credits { margin-top: 18px; padding-top: 12px; border-top: 2px dashed currentColor; font: 500 12px/1.45 "Barlow", system-ui, sans-serif; }
+.jg-credits h3 { margin: 0 0 6px; font: 700 11px/1.2 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+.jg-credits ul { margin: 0; padding-left: 16px; }
+.jg-credits li + li { margin-top: 3px; }
+.jg-credits a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.jg-credits a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.jg-credits p { margin: 6px 0 0; opacity: .8; }

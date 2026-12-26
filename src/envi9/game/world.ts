@@ -39,6 +39,9 @@ export type EnemyRig = {
   flash: THREE.MeshBasicMaterial[];
 };
 
+/** Where the gun models' grips sit in the shoulder joint's frame: in the Joker's right hand. */
+const GUN_GRIP = { y: -0.03, z: -0.88 };
+
 export type JokerRig = {
   root: THREE.Group;
   torso: THREE.Group;
@@ -1404,6 +1407,58 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     [torsoFront, tails, shoulder, leftArm, joints.LegR, joints.LegL].forEach(hide);
     fallbackHead.visible = false;
   }).catch(() => { /* keep the procedural Joker */ });
+
+  // The supplied gun models (Sketchfab, CC BY; see docs/envi9-image-sources.md) replace the procedural guns once they
+  // load. Each was turned muzzle-forward, scaled, decimated and given one 512 px colour map in Blender, with its origin
+  // at the grip and a "Muzzle_<key>" node at the barrel's end, so it sits in the hand and the shots leave its muzzle.
+  const guns: { key: string; group: THREE.Group; muzzle: THREE.Object3D }[] = [
+    { key: "pistol", group: gun, muzzle },
+    { key: "shotgun", group: shotgun, muzzle: shotgunMuzzle },
+    { key: "burst", group: burst, muzzle: burstMuzzle },
+    { key: "sniper", group: sniper, muzzle: sniperMuzzle },
+    { key: "launcher", group: launcher, muzzle: launcherMuzzle },
+  ];
+  const grip = new THREE.Vector3(0, GUN_GRIP.y, GUN_GRIP.z);
+  const gunLoader = new GLTFLoader();
+  for (const { key, group, muzzle: tip } of guns) {
+    void gunLoader.loadAsync(`/models/guns/${key}.glb`).then((gltf) => {
+      const meshes: THREE.Mesh[] = [];
+      gltf.scene.traverse((child) => { if ((child as THREE.Mesh).isMesh) meshes.push(child as THREE.Mesh); });
+      const release = () => meshes.forEach((mesh) => {
+        mesh.geometry.dispose();
+        const material = mesh.material as THREE.MeshStandardMaterial;
+        material.map?.dispose();
+        material.dispose();
+      });
+      if (disposed || !meshes.length) { release(); return; }
+      const model = gltf.scene;
+      model.position.copy(grip);
+      for (const mesh of meshes) {
+        const loaded = mesh.material as THREE.MeshStandardMaterial;
+        const map = loaded.map;
+        if (map) { keepT(map); map.anisotropy = anisotropy; }
+        mesh.material = map ? kit.paint(0xffffff, { map, brushAmount: 0.08, rimStrength: 0.3 }) : kit.paint(loaded.color.getHex());
+        loaded.dispose();
+        keepG(mesh.geometry);
+        mesh.castShadow = quality.shadows;
+        mesh.userData.keep = true;
+        const outline = new THREE.Mesh(mesh.geometry, kit.fineInk);
+        outline.userData.keep = true;
+        outline.raycast = () => {};
+        mesh.add(outline);
+      }
+      group.children.forEach((child) => {
+        if ((child as THREE.Mesh).isMesh && !child.userData.keep) child.visible = false;
+      });
+      group.add(model);
+      const end = model.getObjectByName(`Muzzle_${key}`);
+      if (end) {
+        model.updateMatrixWorld(true);
+        tip.position.copy(end.position).applyMatrix4(model.matrix);
+        if (key === "pistol") flag.position.set(0, tip.position.y + 0.2, tip.position.z - 0.22);
+      }
+    }).catch(() => { /* keep the procedural gun */ });
+  }
 
   const jokerShadow = blob(scene, 0, 0, 1.6, 1.3, 0.03);
   shotgun.visible = false;
