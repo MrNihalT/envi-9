@@ -1,16 +1,17 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
 import { chargesLeft, clamp, equipNext, getScore, gadget, gadgetReady, interact, makeRun, patrolSense, restartRun, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
-import { CAPTURE_DURATION_MS } from "./captureTiming";
+import { CAPTURE_CELL_MS, CAPTURE_DURATION_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
+import { createCell } from "./cell";
 import { createSound } from "./sound";
 
-export function view(run: Run, torch = true, capturing = false) {
+export function view(run: Run, torch = true, capturing = false, captureStage: "hall" | "cell" | null = null) {
   const sense = patrolSense(run);
   const target = targetAt(run);
   const prompt = target?.kind === "G" && (!run.key || run.contract === "blackout" && !run.power) ? "Inspect Cell 09" :
     target?.kind === "F" && !run.key ? "Inspect the locked relay" : target?.name ?? "";
   return {
-    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, capturing,
+    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, capturing, captureStage,
     alarm: Math.round(run.alert * 100), seen: run.visible, power: run.power, key: run.key,
     rescued: run.rescued, cards: run.cards, charges: chargesLeft(run), torch, tricked: run.tricked,
     kit: run.kit, popCharges: run.charges, fogCharges: run.fogCharges, assisted: run.assisted,
@@ -35,6 +36,9 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.32;
   const world = createWorld(renderer);
+  // The cell shot loads its models a few seconds into the run, so they are ready for the first capture.
+  let cell: ReturnType<typeof createCell> | null = null;
+  const warmCell = setTimeout(() => { cell ??= createCell(renderer); }, 4000);
   let captureStart = 0, captureElapsed = 0, captureFrame = -1, capturing = false;
   let run = makeRun(contract), input = idle, torch = true;
   let frame = 0, last = 0, debt = 0, lastDraw = 0, lastHud = 0, slow = 0, dynScale = 1;
@@ -45,9 +49,14 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   const { tone } = sound;
   const redraw = (dt: number) => {
     if (run.phase === "caught" && !capturing) return;
-    world.draw(run, reduced.matches, dt, torch, capturing ? captureElapsed / CAPTURE_DURATION_MS : undefined);
+    if (capturing && cellShot()) {
+      cell!.draw((captureElapsed - CAPTURE_DURATION_MS) / CAPTURE_CELL_MS, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)));
+      return;
+    }
+    world.draw(run, reduced.matches, dt, torch, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
   };
-  const emit = () => onHud(view(run, torch, capturing));
+  const cellShot = () => cell !== null && captureElapsed >= CAPTURE_DURATION_MS;
+  const emit = () => onHud(view(run, torch, capturing, capturing ? (cellShot() ? "cell" : "hall") : null));
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -70,7 +79,8 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     if (!capturing) return;
     const previous = captureElapsed;
     captureElapsed = now - captureStart;
-    if (reduced.matches || captureElapsed >= CAPTURE_DURATION_MS) { finishCapture(); return; }
+    if (reduced.matches || captureElapsed >= (cell ? CAPTURE_TOTAL_MS : CAPTURE_DURATION_MS)) { finishCapture(); return; }
+    if (previous < CAPTURE_DURATION_MS && captureElapsed >= CAPTURE_DURATION_MS) emit();
     if (previous < 480 && captureElapsed >= 480) tone(81, 39, .075, .19, "triangle");
     if (previous < 950 && captureElapsed >= 950) {
       tone(120, 31, .12, .22);
@@ -86,6 +96,7 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     stop();
     sound.silence();
     if (run.phase === "caught" && !reduced.matches) {
+      cell ??= createCell(renderer);
       captureStart = performance.now();
       captureFrame = captureStart;
       captureElapsed = 0;
@@ -219,6 +230,8 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", lost);
       sound.dispose();
+      clearTimeout(warmCell);
+      cell?.dispose();
       world.dispose(); renderer.dispose();
     },
   };

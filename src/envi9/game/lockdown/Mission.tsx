@@ -283,12 +283,12 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
           </div>
         </footer>
       </div>
-      {capturing && <section className="ld-capture" style={{ "--ld-capture-duration": `${CAPTURE_DURATION_MS}ms` } as CSSProperties} aria-label="Batman caught Joker">
+      {capturing && <section className="ld-capture" data-stage={hud.captureStage ?? undefined} style={{ "--ld-capture-duration": `${CAPTURE_DURATION_MS}ms` } as CSSProperties} aria-label="Batman caught Joker">
         <button className="ld-capture-skip" type="button" ref={skipCapture} onClick={() => game.current?.skipCapture()}>Skip to results <span aria-hidden="true">↗</span></button>
       </section>}
       {!active && !capturing && <div className="ld-curtain" data-caught={caught || undefined}>
         <section className="ld-panel" aria-labelledby="ld-result">
-          {caught && <div className="ld-result-art"><img src={bustedArt} width="960" height="540" alt="Batman pins the laughing Joker against a tiled cell wall" /></div>}
+          {caught && <div className="ld-result-art"><img src={bustedArt} width="960" height="540" alt="The Joker grins from behind the bars of an Arkham cell while Batman watches from outside" /></div>}
           <div className="ld-result-copy">
             <p className="ld-eyebrow">{contract === "story" ? "Arkham / Standard" : "Arkham / Blackout"}</p>
             <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
