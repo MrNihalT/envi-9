@@ -1,5 +1,5 @@
 /** What the jester says on the back of each stat card. Bands follow the real value; the variant is stable per value. */
-export type StatKey = "combo" | "hits" | "accuracy" | "headshots" | "wounded" | "escaped" | "best";
+export type StatKey = "combo" | "hits" | "accuracy" | "wounded" | "escaped" | "best";
 type Band = "low" | "mid" | "high";
 
 const REMARKS: Record<StatKey, Record<Band, string[]>> = {
@@ -18,15 +18,10 @@ const REMARKS: Record<StatKey, Record<Band, string[]>> = {
     mid: ["Half charm, half chaos.", "Steady enough for a jester.", "More hits than misses. Barely."],
     high: ["Surgical. Suspiciously so.", "Every shot had an address.", "The bells approve."],
   },
-  headshots: {
-    low: ["Aim higher. The hats are up there.", "Not a single hat knocked off.", "Body shots all night."],
-    mid: ["A few hats went flying.", "Eyes on the headline act.", "Some very surprised faces."],
-    high: ["Every hat in town is ruined.", "Clean, cruel and top-heavy.", "The milliners send their thanks."],
-  },
   wounded: {
     low: ["No limping tonight.", "Clean exits or no exits.", "The nurses got the night off."],
-    mid: ["A few went home hopping.", "Some sore legs on this street.", "Plenty of slings tomorrow."],
-    high: ["Half the street is on crutches.", "The ambulance has a waiting list.", "Winged, hobbled and humbled."],
+    mid: ["A few went home hopping.", "Some sore legs on this street.", "Plenty of crutches tomorrow."],
+    high: ["Half the street is on crutches.", "The ambulance has a waiting list.", "Hobbled and humbled."],
   },
   escaped: {
     low: ["Nobody left the table.", "Not a single runaway.", "The doors stayed shut."],
@@ -48,8 +43,6 @@ function band(key: StatKey, value: number): Band {
       return value <= 5 ? "low" : value <= 25 ? "mid" : "high";
     case "accuracy":
       return value < 35 ? "low" : value < 70 ? "mid" : "high";
-    case "headshots":
-      return value === 0 ? "low" : value <= 5 ? "mid" : "high";
     case "wounded":
       return value === 0 ? "low" : value <= 5 ? "mid" : "high";
     case "escaped":

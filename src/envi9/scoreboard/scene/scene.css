@@ -231,11 +231,11 @@
   position:relative; z-index:var(--i); flex:none; width:var(--cw); height:calc(var(--cw) * 1.4);
   margin-inline:calc(var(--cw) * -.1); transform:translateY(var(--lift)) rotate(var(--rot)); transform-origin:50% 115%;
 }
-/* Tall phone panels: deal the hand in two rows (4 + 3 for seven cards) so the cards are big enough to read. */
+/* Tall phone panels: deal the hand in two rows (3 + 3 for six cards) so the cards are big enough to read. */
 @container (max-aspect-ratio: 1) {
   .go-hand-slot { --cw:min(calc(92cqw / var(--cols, 3)), 30cqh); margin:2cqh calc(var(--cw) * -.03); transform:rotate(calc(var(--rot) * .45)); transform-origin:50% 50%; }
 }
-/* Phone-width panels with seven cards: two rows as well, unless the panel is too short (landscape) for two. */
+/* Phone-width panels with six or more cards: two rows as well, unless the panel is too short (landscape) for two. */
 @container (max-width: 640px) and (min-height: 200px) {
   .go-hand[data-many] .go-hand-slot { --cw:min(calc(96cqw / var(--cols, 4)), 32cqh); margin:1.5cqh calc(var(--cw) * -.03); transform:rotate(calc(var(--rot) * .45)); transform-origin:50% 50%; }
 }

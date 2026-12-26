@@ -27,6 +27,8 @@ export type EnemyRig = {
   /** Turns and tilts on its own, so the head can lag and look around. */
   head: THREE.Group;
   hitbox: THREE.Mesh;
+  /** A second, leg-height hitbox: a first shot there wounds instead of dropping them (engine.ts). */
+  legbox: THREE.Mesh;
   /** Hitbox size for perfect-shot checks. */
   box: { width: number; height: number; centerY: number };
   alert: THREE.Sprite;
@@ -1456,15 +1458,20 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     glow.raycast = () => {};
     glow.userData.keep = true;
     body.add(glow);
-    // Hitbox: the whole body, so the engine can tell head, chest, gut, arm and leg hits apart (see HIT_ZONES).
-    // Cover and cars still stop shots at whatever they hide.
-    const box3 = { width: 0.86, height: 2.52, centerY: 1.28 };
+    // Hitbox: head and upper torso, the target that scores (its centre is the Bullseye).
+    const box3 = { width: 0.82, height: 1.08, centerY: 2.04 };
     // Not drawn (material.visible = false) but still raycast, unlike an invisible mesh.
     const hitbox = new THREE.Mesh(box, hitboxMaterial);
     hitbox.position.set(0, box3.centerY, 0);
     hitbox.scale.set(box3.width, box3.height, 0.7);
     hitbox.userData.keep = true;
     body.add(hitbox);
+    // Legs: hip to ankle. Cover and cars in front still stop shots at whatever they hide.
+    const legbox = new THREE.Mesh(box, hitboxMaterial);
+    legbox.position.set(0, 0.56, 0);
+    legbox.scale.set(0.62, 1.0, 0.5);
+    legbox.userData.keep = true;
+    body.add(legbox);
     const alert = new THREE.Sprite(alertMaterial);
     alert.scale.setScalar(0.55);
     alert.position.set(0, 3.15, 0);
@@ -1473,7 +1480,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     body.add(alert);
     bake(body, { cast: quality.shadows, receive: false });
     root.visible = false;
-    return { kind, root, body, head, hitbox, box: box3, alert, armL, armR, gun: gunMount, spine, face, flash };
+    return { kind, root, body, head, hitbox, legbox, box: box3, alert, armL, armR, gun: gunMount, spine, face, flash };
   };
   const enemies: EnemyRig[] = [];
   for (const kind of new Set(WAVES.flatMap((w) => w.roster))) {

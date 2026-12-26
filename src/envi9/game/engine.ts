@@ -46,8 +46,7 @@ export type Results = {
   shots: number;
   accuracy: number;
   escaped: number;
-  /** Goons dropped with a head shot, and non-fatal wounds dealt (legs and arms). */
-  headshots: number;
+  /** Leg wounds dealt: shots to the legs that left a goon limping instead of dropping them. */
   wounded: number;
   wave: number;
   best: number;
@@ -84,29 +83,15 @@ type Enemy = {
   cycle: number;
   flash: number;
   born: number;
-  /** Non-fatal wounds: a leg hit makes them limp, an arm hit spoils their aim. A second wound puts them down. */
-  wounds: { leg: boolean; arm: boolean };
-  /** A non-fatal wound stuns them until this clock time; officers then fight back. */
+  /** A first shot to the legs doesn't drop them: they go down on one knee, then limp for the rest of their life. */
+  wounds: { leg: boolean };
+  /** The leg wound stuns them until this clock time; officers then fight back. */
   stunUntil: number;
 };
-/**
- * Where a bullet lands on a goon, by height in the body's own frame (feet at 0, head joint at 1.92) and distance from
- * the centre line: head, chest and gut shots are fatal; arms, shoulders and legs only wound.
- */
-type Zone = "head" | "chest" | "gut" | "arm" | "leg";
-const HIT_ZONES: Record<Zone, { fatal: boolean; label: string; points: number }> = {
-  head: { fatal: true, label: "Headshot", points: 2 },
-  chest: { fatal: true, label: "Chest", points: 1.4 },
-  gut: { fatal: true, label: "Gut shot", points: 1.2 },
-  arm: { fatal: false, label: "Winged", points: 0.6 },
-  leg: { fatal: false, label: "Leg hit", points: 0.6 },
-};
-const zoneAt = (y: number, x: number): Zone =>
-  y >= 1.92 ? "head" : Math.abs(x) >= 0.29 && y >= 0.95 ? "arm" : y >= 1.38 ? "chest" : y >= 1.0 ? "gut" : "leg";
 /** Police take this much longer to react: the wait before they decide to shoot and their "!" warning both stretch. */
 const OFFICER_REACTION = 1.4;
-/** How long a non-fatal wound stuns a goon (ms). A leg wound drops them to one knee; an arm wound makes them clutch it. */
-const STUN_MS = { leg: 1500, arm: 1000 } as const;
+/** How long a leg wound keeps a goon down on one knee (ms) before they get up, limping, and fight on. */
+const LEG_STUN_MS = 1500;
 /** Score and popup words for shooting scenery to pieces. */
 const DECOR_WORDS = { banner: ["RIP!", "SHRED!"], shutter: ["CLANG!", "CRASH!"], neon: ["ZZT!", "FIZZ!"] } as const;
 const DECOR_POINTS = 50;
@@ -222,7 +207,6 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     shots = 0,
     landed = 0,
     escaped = 0,
-    headshots = 0,
     wounded = 0,
     smashed = 0;
   let weapon: Weapon = "pistol";
@@ -285,7 +269,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     cycle: 0,
     flash: 0,
     born: 0,
-    wounds: { leg: false, arm: false },
+    wounds: { leg: false },
     stunUntil: 0,
   }));
   const targetable = () => enemies.filter((e) => e.state === "track" || e.state === "warn" || e.state === "salvo");
@@ -486,7 +470,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     e.previous = e.lane;
     e.path.length = 0;
     e.hp = CAST[kind].hp;
-    e.wounds.leg = e.wounds.arm = false;
+    e.wounds.leg = false;
     e.stunUntil = 0;
     e.rig.body.position.y = 0;
     e.rig.spine.rotation.y = 0;
@@ -614,7 +598,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       if (type.shots && e.state !== "flee" && e.state !== "withdraw") {
         e.state = "warn";
         e.until = clock + w.warn * 0.85;
-        e.rounds = e.wounds.arm ? Math.max(1, type.shots - 1) : type.shots;
+        e.rounds = type.shots;
         nextAttack = Math.max(nextAttack, e.until + C.attackGap);
         play("warning");
       }
@@ -659,8 +643,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           if (!type.shots) withdraw();
           else if (clock >= nextAttack) {
             e.state = "warn";
-            e.until = clock + (w.warn + (isFlank(e.lane) ? C.flankWarning : 0)) * OFFICER_REACTION * (e.wounds.arm ? 1.6 : 1);
-            e.rounds = e.wounds.arm ? Math.max(1, type.shots - 1) : type.shots;
+            e.until = clock + (w.warn + (isFlank(e.lane) ? C.flankWarning : 0)) * OFFICER_REACTION;
+            e.rounds = type.shots;
             nextAttack = e.until + C.attackGap;
             play("warning");
           }
@@ -711,33 +695,30 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     r.root.rotation.y = damp(r.root.rotation.y, heading, 13, k);
     r.body.rotation.z = damp(r.body.rotation.z, e.state === "hit" ? 1.5 : 0, 10, k);
     const kneeling = stunned && e.wounds.leg;
-    const clutching = stunned && e.wounds.arm && !e.wounds.leg;
     // Legs: a kneel while the leg wound stuns them, then a short, uneven stride on the bad leg.
     const stride = Math.sin(s * 13);
     walk(r.root, kneeling ? 0.95 : walking ? stride * (e.wounds.leg ? (stride > 0 ? 0.62 : 0.22) : 0.56) : 0);
     // Body height: down on one knee, or a dip each time weight lands on the wounded leg.
-    const dip = kneeling ? -0.44 : e.wounds.leg ? (walking ? -Math.max(0, stride) * 0.17 : -0.05) : clutching ? -0.08 : 0;
+    const dip = kneeling ? -0.44 : e.wounds.leg ? (walking ? -Math.max(0, stride) * 0.17 : -0.05) : 0;
     r.body.position.y = damp(r.body.position.y, dip, kneeling ? 14 : 9, k);
-    r.spine.rotation.x = damp(r.spine.rotation.x, e.flash > clock ? -0.17 : kneeling ? 0.38 : clutching ? 0.2 : 0, 10, k);
-    // A leg wound leans them over the bad leg; an arm wound twists them away from it.
+    r.spine.rotation.x = damp(r.spine.rotation.x, e.flash > clock ? -0.17 : kneeling ? 0.38 : 0, 10, k);
+    // A leg wound leans them over the bad leg.
     r.spine.rotation.z = damp(r.spine.rotation.z, e.wounds.leg ? 0.18 + (walking ? Math.max(0, stride) * 0.16 : 0) : 0, 10, k);
-    r.spine.rotation.y = damp(r.spine.rotation.y, clutching ? 0.42 : 0, 10, k);
     r.head.rotation.y = warning || stunned ? 0 : Math.sin(s * 3) * 0.32;
     r.face.brows.rotation.z = warning ? 0.14 : 0;
     r.flash[0].opacity = clamp01((e.flash - clock) / 165) * 0.62;
-    if (stunned && r.armR && r.armL) {
-      // Hands go to the wound: the knee for a leg hit, across the chest to the arm for an arm hit.
-      r.armL.rotation.x = damp(r.armL.rotation.x, kneeling ? -0.55 : -1.25, 12, k);
-      r.armL.rotation.z = damp(r.armL.rotation.z, kneeling ? -0.1 : -0.75, 12, k);
-      r.armR.rotation.x = damp(r.armR.rotation.x, kneeling ? -0.35 : -0.08, 12, k);
+    if (kneeling && r.armR && r.armL) {
+      // Down on one knee, a hand clamped to the wound.
+      r.armL.rotation.x = damp(r.armL.rotation.x, -0.55, 12, k);
+      r.armL.rotation.z = damp(r.armL.rotation.z, -0.1, 12, k);
+      r.armR.rotation.x = damp(r.armR.rotation.x, -0.35, 12, k);
     } else if (type.shots && r.armR && r.armL) {
-      // An arm wound leaves the gun arm hanging; the other arm does the aiming.
-      r.armR.rotation.x = damp(r.armR.rotation.x, e.wounds.arm ? -0.12 : warning ? -1.56 : retreat ? -0.25 : -1, 11, k);
-      r.armL.rotation.x = damp(r.armL.rotation.x, warning ? -1.48 : e.wounds.arm ? -1.1 : -0.8, 9, k);
+      r.armR.rotation.x = damp(r.armR.rotation.x, warning ? -1.56 : retreat ? -0.25 : -1, 11, k);
+      r.armL.rotation.x = damp(r.armL.rotation.x, warning ? -1.48 : -0.8, 9, k);
       r.armL.rotation.z = damp(r.armL.rotation.z, 0, 12, k);
     } else if (r.armL && r.armR) {
       r.armL.rotation.z = -0.45 + Math.sin(s * 7) * 0.4;
-      r.armR.rotation.z = e.wounds.arm ? 0.08 : -r.armL.rotation.z;
+      r.armR.rotation.z = -r.armL.rotation.z;
     }
   }
   /* ---------------------------------------------------------------- shooting */
@@ -759,9 +740,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const castAt = (x: number, y: number) => {
     rayAt(x, y);
     const scenery = decorLeft();
-    const candidates: THREE.Object3D[] = [...solids(), ...hittable().map((e) => e.rig.hitbox), ...scenery.map((d) => d.proxy)];
+    const targets = hittable();
+    const candidates: THREE.Object3D[] = [...solids(), ...targets.flatMap((e) => [e.rig.hitbox, e.rig.legbox]), ...scenery.map((d) => d.proxy)];
     const hit = raycaster.intersectObjects(candidates, false)[0];
-    const enemy = hit ? enemies.find((e) => e.rig.hitbox === hit.object) : undefined;
+    const enemy = hit ? enemies.find((e) => e.rig.hitbox === hit.object || e.rig.legbox === hit.object) : undefined;
     const decor = hit && !enemy ? scenery.find((d) => d.proxy === hit.object) : undefined;
     return { hit, enemy, decor };
   };
@@ -951,12 +933,11 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     { big = false, aimed = false, wild = false, pierce = false } = {},
   ) {
     targets.forEach(({ enemy: e, point, real }, i) => {
-      // Zones only apply where a bullet really landed (not the Jester's arcs or blast centres).
-      const body = e.rig.body.worldToLocal(point.clone());
-      const zone = real && !(wild && i > 0) ? zoneAt(body.y, body.x) : null;
-      const precise = i === 0 && aimed && zone === "head";
-      // The riot shield covers everything below the head.
-      const guarded = e.rig.kind === "shield" && body.y < 1.92 && e.state !== "warn" && !pierce;
+      const local = e.rig.hitbox.worldToLocal(point.clone());
+      const precise = i === 0 && aimed && Math.abs(local.x) < C.precision && Math.abs(local.y) < C.precision;
+      const guarded = e.rig.kind === "shield" && local.y < 0.1 && e.state !== "warn" && !pierce;
+      // A bullet that really landed on the legs (not a Jester arc or a blast centre).
+      const leg = real && !(wild && i > 0) && e.rig.body.worldToLocal(point.clone()).y < 1.2;
       if (wild && (e.state === "warn" || e.state === "salvo")) {
         e.state = "track";
         e.rounds = 0;
@@ -964,30 +945,19 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         e.rig.alert.visible = false;
         callbacks.onFeedback({ type: "popup", ...toScreen(point), text: "JAMMED!" });
       }
-      let downed = "";
-      if (zone && !guarded) {
-        if (HIT_ZONES[zone].fatal) {
-          e.hp = 0;
-          downed = zone === "head" ? "HEADSHOT!" : "";
-        } else if (e.wounds.leg || e.wounds.arm) {
-          e.hp = 0;
-          downed = "OUT COLD!";
-        } else {
-          e.wounds[zone === "leg" ? "leg" : "arm"] = true;
-          e.hp = Math.max(1, e.hp - damage);
-          wounded++;
-          // The wound stuns them (any volley is spoiled); the state machine waits, and the clock they were on
-          // moves on by the same amount so they pick up where they left off.
-          const stun = STUN_MS[zone === "leg" ? "leg" : "arm"];
-          e.stunUntil = clock + stun;
-          e.until = Math.max(e.until, clock) + stun;
-          if (e.state === "warn" || e.state === "salvo") {
-            e.state = "track";
-            e.rounds = 0;
-          }
-          e.rig.alert.visible = false;
+      const wound = leg && !guarded && !e.wounds.leg;
+      if (wound) {
+        // The first leg shot never drops them: down on one knee (any volley is spoiled), then a limp.
+        e.wounds.leg = true;
+        e.hp = Math.max(1, e.hp - damage);
+        wounded++;
+        e.stunUntil = clock + LEG_STUN_MS;
+        e.until = Math.max(e.until, clock) + LEG_STUN_MS;
+        if (e.state === "warn" || e.state === "salvo") {
+          e.state = "track";
+          e.rounds = 0;
         }
-        if (zone === "head") headshots++;
+        e.rig.alert.visible = false;
       } else e.hp -= (wild && i > 0 ? C.chainDamage : damage) * (guarded ? C.shieldScale : 1);
       hits++;
       combo++;
@@ -997,18 +967,18 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         play("combo");
         quip(reward);
       }
-      const gain = Math.round(C.hitPoints * comboMultiplier(combo) * (zone && !guarded ? HIT_ZONES[zone].points : 1)) + (precise ? C.perfectBonus : 0) + (i ? C.multiBonus : 0);
+      const gain = C.hitPoints * comboMultiplier(combo) + (precise ? C.perfectBonus : 0) + (i ? C.multiBonus : 0);
       score += gain;
       e.flash = clock + 165;
       const screen = toScreen(point);
-      callbacks.onFeedback({ type: "popup", ...screen, text: (zone && !guarded ? HIT_ZONES[zone].label + " " : guarded ? "Blocked " : "") + "+" + gain });
+      callbacks.onFeedback({ type: "popup", ...screen, text: (precise ? "Bullseye " : wound ? "Leg hit " : "") + "+" + gain });
       play(precise ? "perfect" : "hit");
       if (e.hp <= 0) {
         down++;
         e.state = "hit";
         e.until = clock + 360;
         e.rig.alert.visible = false;
-        callbacks.onFeedback({ type: "burst", ...screen, text: downed || pick(BURST_WORDS), big: big || downed === "HEADSHOT!" });
+        callbacks.onFeedback({ type: "burst", ...screen, text: pick(BURST_WORDS), big });
       }
     });
   }
@@ -1358,7 +1328,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   }
   function resetRound() {
     clock = score = combo = bestCombo = hits = shots = landed = escaped = immune = blocked = nextAttack = nextStep = ambient = 0;
-    headshots = wounded = smashed = 0;
+    wounded = smashed = 0;
     lives = C.startingLives;
     arsenal = new Arsenal();
     jokerAnim.final = false;
@@ -1403,7 +1373,6 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       shots,
       accuracy: shots ? Math.round((landed / shots) * 100) : 0,
       escaped,
-      headshots,
       wounded,
       wave: index + 1,
       best,
@@ -1789,16 +1758,15 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         hits,
         targets: targetable().map((e) => {
           const p = toScreen(e.rig.hitbox.getWorldPosition(new THREE.Vector3()));
-          // Screen points of each hit zone, for tests that aim at a head or a leg.
+          // Screen points for tests that aim at the head or the legs.
           e.rig.body.updateWorldMatrix(true, false);
           const at = (bx: number, by: number) => {
             const q = toScreen(e.rig.body.localToWorld(new THREE.Vector3(bx, by, 0.2)));
             return { x: q.x / size.w, y: q.y / size.h };
           };
-          const zones = { head: at(0, 2.15), chest: at(0, 1.62), gut: at(0, 1.18), leg: at(0.12, 0.55), arm: at(0.4, 1.4) };
+          const zones = { head: at(0, 2.1), leg: at(0.12, 0.55) };
           return { kind: e.rig.kind, state: e.state, hp: e.hp, x: p.x / size.w, y: p.y / size.h, until: e.until - clock, wounds: { ...e.wounds }, zones };
         }),
-        headshots,
         wounded,
         smashed,
         decor: street().decor.map((d) => {

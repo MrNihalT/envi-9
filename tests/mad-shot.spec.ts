@@ -395,8 +395,8 @@ test("Explore ENVI 9 Fest: one highlighted link back to the festival on the titl
   await expect(page.getByRole("link", { name: "Explore ENVI 9 Fest" })).toHaveCount(0);
 });
 
-test("Head, chest and gut shots are fatal; arm and leg shots wound, and a second wound puts a goon down", async ({ page }) => {
-  // A fixed landscape frame, so the goons and their limbs are in view on every project.
+test("A first leg shot wounds instead of dropping a goon: down on one knee, then limping; the next hit counts as usual", async ({ page }) => {
+  // A fixed landscape frame, so the goons and their legs are in view on every project.
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/mad-shot?jgq=low");
   await page.getByRole("button", { name: "Start game" }).click();
@@ -404,48 +404,41 @@ test("Head, chest and gut shots are fatal; arm and leg shots wound, and a second
     const g = window.__jokerGame;
     g.setMuted(true);
     g.startRound();
-    const exposed = () => {
-      for (let i = 0; i < 300; i++) {
-        const t = g.debug().targets.find((x) => x.state === "track");
-        if (t) return t;
-        g.debugAdvance(100);
-      }
-      throw Error("No exposed goon");
-    };
-    const fireAt = (point: { x: number; y: number }) => {
+    let first;
+    for (let i = 0; i < 300 && !first; i++) {
+      first = g.debug().targets.find((x) => x.state === "track");
+      if (!first) g.debugAdvance(100);
+    }
+    if (!first) throw Error("No exposed goon");
+    g.aimAt(first.zones.leg.x, first.zones.leg.y);
+    g.fire();
+    g.debugAdvance(60);
+    const wounded = g.debug();
+    const limping = wounded.targets.find((t) => t.kind === first.kind && t.wounds.leg);
+    // Wait out the knee and the revolver's cock time, then hit the legs again: ordinary damage now.
+    g.debugAdvance(1600);
+    const again = g.debug().targets.find((t) => t.kind === first.kind && t.wounds.leg);
+    if (again) {
       if (!g.debug().loaded) {
         g.reload();
         g.debugAdvance(1500);
       }
-      g.aimAt(point.x, point.y);
+      g.aimAt(again.zones.leg.x, again.zones.leg.y);
       g.fire();
       g.debugAdvance(60);
-    };
-    const first = exposed();
-    fireAt(first.zones.leg);
-    // Wait out the revolver's cock time, then hit the same leg again: any second wound puts them down.
-    g.debugAdvance(500);
-    const limping = g.debug().targets.find((t) => t.kind === first.kind && t.wounds.leg);
-    if (limping) fireAt(limping.zones.leg);
-    const afterSecond = g.debug();
-    g.debugAdvance(500);
-    const second = exposed();
-    const headshotsBefore = g.debug().headshots;
-    fireAt(second.zones.head);
-    const afterHead = g.debug();
+    }
+    const after = g.debug();
     return {
-      wounded: afterSecond.wounded,
-      limped: !!limping && limping.hp > 0,
-      secondDown: !afterSecond.targets.some((t) => t.kind === first.kind && t.wounds.leg),
-      headshot: afterHead.headshots - headshotsBefore,
-      headDown: !afterHead.targets.some((t) => t.kind === second.kind && t.zones && t.hp > 0 && t.x === second.x),
+      wounded: wounded.wounded,
+      hp: limping?.hp ?? 0,
+      stillUp: !!again,
+      dropped: !after.targets.some((t) => t.kind === first.kind && t.wounds.leg && t.hp > 0),
     };
   });
-  expect(result.wounded).toBeGreaterThanOrEqual(1);
-  expect(result.limped).toBe(true);
-  expect(result.secondDown).toBe(true);
-  expect(result.headshot).toBe(1);
-  expect(result.headDown).toBe(true);
+  expect(result.wounded).toBe(1);
+  expect(result.hp).toBeGreaterThanOrEqual(1);
+  expect(result.stillUp).toBe(true);
+  expect(result.dropped).toBe(true);
 });
 
 test("Banners, shutters and the neon sign take hits and break, without costing the combo", async ({ page }) => {
