@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { CONTRACTS, type Contract } from "./model";
+import { levelFor, type Contract } from "./model";
+import { limitFor } from "./score";
 import "@fontsource/bangers/latin-400.css";
 import "@fontsource/barlow/latin-600.css";
 import "@fontsource/barlow-condensed/latin-800.css";
@@ -8,8 +9,12 @@ import "./lockdown.css";
 
 const Mission = lazy(() => import("./Mission"));
 
+/** Until the night picker arrives, development builds can open any night. */
+const night = import.meta.env.DEV ? Number(localStorage.getItem("envi9-lockdown-night")) || 1 : 1;
+
 function Briefing({ onPlay }: { onPlay: (contract: Contract) => void }) {
   const [contract, setContract] = useState<Contract>("story");
+  const limit = limitFor(levelFor(night), contract);
   return <main className="ld-brief">
     <header className="ld-heading">
       <a href="/#hall" className="ld-back">← Event wing</a>
@@ -30,7 +35,7 @@ function Briefing({ onPlay }: { onPlay: (contract: Contract) => void }) {
           <button type="button" aria-pressed={contract === "story"} onClick={() => setContract("story")}>Standard</button>
           <button type="button" aria-pressed={contract === "blackout"} onClick={() => setContract("blackout")}>Blackout</button>
         </div>
-        <p className="ld-contract">{Math.floor(CONTRACTS[contract].limit / 60)}:{String(CONTRACTS[contract].limit % 60).padStart(2, "0")} · {contract === "story" ? "Checkpoint after finding the key" : "Darker rooms and a faster patrol"}</p>
+        <p className="ld-contract">{Math.floor(limit / 60)}:{String(limit % 60).padStart(2, "0")} · {contract === "story" ? "Checkpoint after finding the key" : "Darker rooms and a faster patrol"}</p>
         <button className="ld-primary" type="button" onClick={() => onPlay(contract)}>Play game <span aria-hidden="true">↗</span></button>
         <p className="ld-controls-hint"><span>Desktop · WASD + mouse</span><span>Mobile · left stick + drag to look</span></p>
       </div>
@@ -65,8 +70,6 @@ function LockdownPage() {
   </Suspense>;
 }
 
-/** Until the night picker arrives, development builds can open any night. */
-const night = import.meta.env.DEV ? Number(localStorage.getItem("envi9-lockdown-night")) || 1 : 1;
 const root = createRoot(document.getElementById("root")!);
 root.render(<LockdownPage/>);
 import.meta.hot?.dispose(() => root.unmount());

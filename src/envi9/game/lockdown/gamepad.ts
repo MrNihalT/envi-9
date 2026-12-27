@@ -1,9 +1,9 @@
 /** Standard-mapping gamepads. Buttons report once per press; sticks report their current position. */
-export type PadAction = "use" | "gadget" | "swap" | "light" | "map" | "pause" | "crouch";
+export type PadAction = "use" | "gadget" | "swap" | "light" | "map" | "pause" | "crouch" | "harley";
 export type PadFrame = { forward: number; strafe: number; lookX: number; lookY: number; sprint: boolean; lean: number; pressed: PadAction[] };
 
 const BUTTONS: [number, PadAction][] = [
-  [0, "use"], [2, "gadget"], [7, "gadget"], [3, "swap"], [11, "light"], [8, "map"], [9, "pause"], [1, "crouch"],
+  [0, "use"], [2, "gadget"], [7, "gadget"], [3, "swap"], [11, "light"], [8, "map"], [9, "pause"], [1, "crouch"], [12, "harley"],
 ];
 /** Removes the dead zone and rescales, so slow movement stays available. */
 export function stick(x: number, y: number, dead = .16) {

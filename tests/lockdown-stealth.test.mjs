@@ -151,7 +151,7 @@ test("Only noise gives a hidden player away: sprinting behind a corner brings Ba
     Object.assign(run.bat, { x: 16 * CELL, z: 9 * CELL, yaw: -Math.PI / 2, path: [], replansAt: 1e9 });
     run.yaw = Math.PI;
     steps(run, input, .5);
-    return run.investigate;
+    return run.focus;
   };
   assert.ok(heard({ ...go, sprint: true }));
   assert.equal(heard({ ...go, crouch: true }), null);

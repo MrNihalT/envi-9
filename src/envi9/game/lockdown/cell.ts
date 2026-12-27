@@ -192,7 +192,7 @@ export function createCell(renderer: T.WebGLRenderer) {
       // Figures face -z when unrotated.
       const heading = Math.atan2(from.x - to.x, from.z - to.z);
       bat.root.rotation.y = lerp(heading, 1.2, ease(.6, .78, p));
-      bat.pose({ mode: arrived ? "idle" : "walk", time, stride: walk * Math.PI * 2.6, reduced: false });
+      bat.pose({ mode: "calm", time, paces: walk * 2.4, speed: arrived ? 0 : 1.2, reduced: false });
 
       // The camera starts on the Joker through the bars and pulls back to show Batman outside.
       const pull = ease(.05, .85, p);

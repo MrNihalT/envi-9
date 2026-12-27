@@ -66,13 +66,23 @@ export function createSound(prepared: AudioContext | null) {
     register(source, () => { filter.disconnect(); gain.disconnect(); pan?.disconnect(); });
     source.start();
   }
+  /** A short wordless phrase for whoever speaks. The words themselves are on screen. */
+  function voice(who: string, mood: string) {
+    if (who === "Batman") {
+      const base = mood === "chase" ? 96 : 78, last = mood === "curious" ? 1.22 : .84;
+      tone(base, base * .92, .10, .16, "sawtooth"); tone(base * 1.06, base * last, .09, .24, "sawtooth", .17);
+      if (mood === "chase") { tone(160, 320, .07, .22, "square", .05); tone(320, 210, .06, .3, "square", .28); }
+    } else if (who === "Harley") {
+      tone(420, 560, .05, .1, "triangle"); tone(520, 430, .05, .12, "triangle", .11); tone(470, 690, .05, .15, "triangle", .24);
+    } else for (let i = 0; i < 3; i++) tone(740, 690, .055, .16, "square", i * .24);
+  }
   function heartbeat(close: boolean) {
     const volume = close ? .13 : .061;
     tone(75, 40, volume, .14, "sine");
     tone(64, 37, volume * .66, .14, "sine", .18);
   }
   return {
-    setEnabled, tone, bootStep, heartbeat, silence,
+    setEnabled, tone, voice, bootStep, heartbeat, silence,
     dispose() {
       silence();
       if (context && context !== prepared) void context.close().catch(() => undefined);

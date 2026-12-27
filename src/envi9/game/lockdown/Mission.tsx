@@ -24,13 +24,28 @@ function Timer({ store }: HudStore) {
 }
 function Suspicion({ store }: HudStore) {
   const { alarm, seen, distraction, distractionProgress } = useFields(store, "alarm", "seen", "distraction", "distractionProgress");
-  const { reason, heard } = useFields(store, "reason", "heard");
-  return <div className="ld-suspicion" data-alert={seen || undefined}>
-    <span>{seen ? `HE SEES YOU · ${reason}` : heard ? `NOISE · ${reason}` : distraction ? `DISTRACTED · ${distraction}S` : alarm ? "LOSING SIGHT" : "SUSPICION"}</span>
+  const { reason, heard, watcher, mood, alarmed } = useFields(store, "reason", "heard", "watcher", "mood", "alarmed");
+  const calm = mood === "patrol" ? "SUSPICION" : MOODS[mood];
+  return <div className="ld-suspicion" data-alert={seen || undefined} data-mood={mood}>
+    <span>{seen ? `${watcher} · ${reason}` : heard ? `NOISE · ${reason}` : alarmed ? "ALARM · BATMAN IS COMING" : distraction ? `DISTRACTED · ${distraction}S` : calm}</span>
     <div role="meter" aria-label="Batman’s suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={alarm}>
       <i style={{ transform: `scaleX(${distraction && !seen ? distractionProgress : alarm / 100})` }} data-safe={!!distraction && !seen || undefined} />
     </div>
   </div>;
+}
+/** What Batman is doing, in two words. */
+const MOODS = { patrol: "On patrol", curious: "Batman is curious", investigate: "Batman investigates", chase: "Batman is after you", search: "Batman is searching", return: "Batman gives up" } as const;
+/** Lines people say, so nothing depends on hearing them. */
+function Caption({ store }: HudStore) {
+  const { cue, speaker } = useFields(store, "cue", "speaker");
+  return cue ? <p className="ld-caption" role="status"><b>{speaker}</b> {cue}</p> : null;
+}
+function HarleyButton({ store, onClick }: Press) {
+  const { rescued, waiting } = useFields(store, "rescued", "waiting");
+  if (!rescued) return null;
+  return <button className="ld-harley ld-secondary-action" type="button" onClick={onClick} aria-label={waiting ? "Tell Harley to follow" : "Tell Harley to wait"}>
+    <span>{waiting ? "Follow me" : "Wait here"}</span><kbd>G</kbd>
+  </button>;
 }
 function Sense({ store }: HudStore) {
   const { direction } = useFields(store, "direction");
@@ -58,13 +73,13 @@ function Fog({ store }: HudStore) {
   return concealment > 0 && !seen ? <p className="ld-gear-status">Fog deployed</p> : null;
 }
 function Feedback({ store, open }: HudStore & { open: boolean }) {
-  const { prompt, seen, message, gadgetReady, kit, reason } = useFields(store, "prompt", "seen", "message", "gadgetReady", "kit", "reason");
+  const { prompt, seen, message, gadgetReady, kit, reason, watcher } = useFields(store, "prompt", "seen", "message", "gadgetReady", "kit", "reason", "watcher");
   return <>
     {!open && <div className="ld-crosshair" aria-hidden="true" data-ready={!!prompt || undefined} />}
     <div className="ld-feedback">
       {prompt && <p className="ld-target"><kbd>E</kbd>{prompt}</p>}
       {seen ? <p className="ld-message ld-warning" role="status">
-        <b>Noticed: {reason}</b><span>{gadgetReady ? (kit === "fog" ? "Use fog or turn a corner." : "Send a decoy down another hall.") : "Turn a corner to break Batman’s line of sight."}</span>
+        <b>{watcher} sees you: {reason}</b><span>{gadgetReady ? (kit === "fog" ? "Use fog or turn a corner." : "Send a decoy down another hall.") : "Turn a corner to break Batman’s line of sight."}</span>
       </p> : message && <p className="ld-message" role="status">{message}</p>}
     </div>
   </>;
@@ -152,6 +167,7 @@ function Results({ store, error, best, audio, settings, primary, onSettings, onS
               <li className="ld-touch-copy">Tap the gadget name to switch between the flag gun and pocket fog.</li>
               <li>Crouch to move almost silently and hide behind low cover. Lean to look round a corner with only your head showing.</li>
               <li className="ld-key-copy">Q uses your gadget. R switches between the flag gun and pocket fog.</li>
+              <li>Harley follows you. <span className="ld-key-copy">Press G</span><span className="ld-touch-copy">Tap Wait here</span> to leave her somewhere safe, and again to call her. She can’t be caught.</li>
               <li>Use Map for directions. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>
             </ul>}
             <button type="button" className="ld-primary" ref={primary} onClick={error ? onBriefing : hud.phase === "paused" ? onResume : () => onRestart()}>
@@ -291,7 +307,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
   }
   return (
     <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-caught={caught || undefined} data-handed={settings.leftHanded ? "left" : undefined}>
-      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, Shift sprints, C crouches, Z and X lean, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, M opens the map.">
+      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, Shift sprints, C crouches, Z and X lean, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, G tells Harley to wait or follow, M opens the map.">
         <canvas className="ld-canvas" ref={canvas}
           onPointerDown={event => {
             if (!active || event.button !== 0) return;
@@ -332,6 +348,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
         </div>
         {alert > 0 && <Threat store={store} alert={alert} sprinting={sprinting} />}
         <Fog store={store} />
+        <Caption store={store} />
         {openMap && <FloorPlan store={store} game={live} />}
         <Feedback store={store} open={openMap} />
         <footer className="ld-input">
@@ -372,6 +389,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
             </button>
             <CrouchButton store={store} onClick={() => controls.current?.toggleCrouch()} />
             <LightButton store={store} onClick={() => game.current?.flashlight()} />
+            <HarleyButton store={store} onClick={() => game.current?.command()} />
             <GadgetButton store={store} onClick={() => game.current?.fire()} />
             <UseButton store={store} onClick={() => game.current?.use()} />
           </div>

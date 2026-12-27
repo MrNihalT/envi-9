@@ -116,6 +116,24 @@ const ARKHAM: MapDef = {
   keyRooms: { K: "Evidence Vault", R: "Records" },
 };
 
+/** Batman's rounds on the big map. Between them they pass through every room. */
+const ROUNDS: LevelDef["patrols"] = [
+  [[20, 8], [20, 5], [27, 5], [27, 9], [14, 9], [15, 5], [10, 5], [10, 9]],
+  [[14, 9], [14, 12], [10, 13], [4, 12], [4, 18], [16, 18], [16, 12], [20, 13], [21, 9]],
+  [[16, 18], [27, 18], [27, 15], [27, 9], [21, 9], [21, 12], [16, 12]],
+  [[10, 9], [3, 9], [3, 2], [10, 5], [15, 5], [20, 5], [20, 9]],
+  [[16, 18], [10, 18], [10, 23], [3, 22], [3, 18], [14, 18], [20, 18], [20, 23], [26, 22], [26, 18]],
+  [[15, 18], [15, 22], [20, 22], [20, 18], [14, 16], [14, 9], [9, 9], [9, 15], [10, 18]],
+];
+const EAST_BEAT = [[26, 9], [26, 13], [27, 18], [20, 18], [20, 13], [21, 9]] as const;
+const WEST_BEAT = [[4, 9], [10, 9], [9, 14], [10, 18], [4, 18], [4, 14]] as const;
+const CAMERAS: LevelDef["cameras"] = [
+  { at: [15, 18], side: "n", sweep: .85, period: 9 },
+  { at: [22, 8], side: "n", sweep: .8, period: 8 },
+  { at: [24, 1], side: "n", sweep: .5, period: 7 },
+  { at: [29, 11], side: "n", sweep: .55, period: 8.5 },
+];
+
 export const NIGHTS: LevelDef[] = [
   {
     night: 1, title: "Old Ward", idea: "Find the key, free Harley, reach the garage.",
@@ -129,15 +147,31 @@ export const NIGHTS: LevelDef[] = [
     limits: { story: 195, blackout: 165 },
   },
   {
-    night: 2, title: "Visiting Hours", idea: "A bigger wing, and low cover to crouch behind.",
-    map: ARKHAM, tasks: ["K", "G", "X"], keyAt: "R", cards: [[11, 2], [9, 12], [19, 24]],
-    patrols: [
-      [[20, 8], [20, 5], [27, 5], [27, 9], [14, 9], [15, 5], [10, 5], [10, 9]],
-      [[14, 9], [14, 12], [10, 13], [4, 12], [4, 18], [16, 18], [16, 12], [20, 13], [21, 9]],
-      [[16, 18], [27, 18], [27, 15], [27, 9], [21, 9], [21, 12], [16, 12]],
-      [[10, 9], [3, 9], [3, 2], [10, 5], [15, 5], [20, 5], [20, 9]],
-      [[16, 18], [10, 18], [10, 23], [3, 22], [3, 18], [14, 18], [20, 18], [20, 23], [26, 22], [26, 18]],
-    ],
+    night: 2, title: "Visiting Hours", idea: "A much bigger building, and low cover to crouch behind.",
+    map: ARKHAM, tasks: ["K", "G", "X"], keyAt: "R", cards: [[11, 2], [9, 12], [19, 24]], patrols: ROUNDS,
+  },
+  {
+    night: 3, title: "Evidence Night", idea: "The key is in the Evidence Vault. An orderly walks the east side, and vents are quicker than doors.",
+    map: ARKHAM, tasks: ["K", "G", "X"], keyAt: "K", cards: [[5, 5], [19, 24], [28, 24]], patrols: ROUNDS,
+    orderlies: [EAST_BEAT],
+  },
+  {
+    night: 4, title: "Lights Out", idea: "Whole wings stay dark until the relay is back on. Dark hides you, and a flashlight gives you away.",
+    map: ARKHAM, tasks: ["K", "F", "G", "X"], keyAt: "R", cards: [[5, 5], [9, 12], [28, 24]], patrols: ROUNDS,
+    orderlies: [EAST_BEAT],
+    dark: ["West Ward", "Infirmary", "Holding", "Records", "Evidence Vault", "Laundry", "Kitchen", "Storage", "Chapel", "Boiler Room"],
+  },
+  {
+    night: 5, title: "Eyes Everywhere", idea: "Cameras watch the way to the key. The security console switches them all off.",
+    map: ARKHAM, tasks: ["K", "S", "G", "X"], keyAt: "K", cards: [[11, 2], [11, 24], [19, 24]], patrols: ROUNDS,
+    orderlies: [EAST_BEAT, WEST_BEAT], cameras: CAMERAS,
+  },
+  {
+    night: 6, title: "Last Laugh", idea: "Everything at once. When the cell opens, shutters fall and the way out changes.",
+    map: ARKHAM, tasks: ["K", "S", "F", "G", "X"], keyAt: "K", cards: [[5, 5], [11, 24], [28, 24]], patrols: ROUNDS,
+    orderlies: [EAST_BEAT, WEST_BEAT], cameras: CAMERAS,
+    dark: ["Records", "Evidence Vault", "Storage", "Boiler Room", "Chapel"],
+    shutters: [[3, 10], [9, 10], [14, 10], [4, 17], [10, 17], [14, 17], [3, 20], [10, 20]],
   },
 ];
 /** Works out a night's tables once. */

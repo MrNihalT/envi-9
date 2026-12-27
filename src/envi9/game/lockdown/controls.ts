@@ -6,7 +6,7 @@ export type ControlTarget = {
   move(input: Input): void;
   turn(x: number, y: number): void;
   aim(dx: number, dy: number, touch?: boolean): void;
-  use(): void; fire(): void; swap(): void; flashlight(): void;
+  use(): void; fire(): void; swap(): void; flashlight(): void; command(): void;
   pause(): void; resume(): void; skipCapture(): void;
 };
 export type ControlState = "playing" | "paused" | "capture" | "over";
@@ -108,6 +108,7 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (key === "q") game?.fire();
     if (key === "r") game?.swap();
     if (key === "f") game?.flashlight();
+    if (key === "g") game?.command();
     if (key === "c") setCrouch(!crouched);
     if (key === "m") hooks.toggleMap();
   }
@@ -139,6 +140,7 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
       else if (action === "gadget") game?.fire();
       else if (action === "swap") game?.swap();
       else if (action === "crouch") setCrouch(!crouched);
+      else if (action === "harley") game?.command();
       else if (action === "light") game?.flashlight();
       else hooks.toggleMap();
     }

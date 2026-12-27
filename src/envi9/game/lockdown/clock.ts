@@ -2,30 +2,27 @@ import { step, type Input, type Run } from "./model.ts";
 import { wrapAngle, type Point } from "./space.ts";
 
 export const STEP = 1 / 60;
-type Body = Point & { yaw: number };
+type Body = Point & { yaw: number; look: number; paces: number };
 
-/** Two copies of the moving parts of a run: where they were one step ago, and the blend that is drawn. */
-const poses = (run: Run) => ({ player: { ...run.player }, bat: { x: run.bat.x, z: run.bat.z, yaw: run.bat.yaw }, harley: { x: run.harley.x, z: run.harley.z, yaw: run.harley.yaw } });
+const bodies = (run: Run): Body[] => [run.bat, run.harley, ...run.staff];
+const snapshot = (run: Run) => ({
+  player: { x: run.player.x, z: run.player.z }, time: run.time, paces: run.paces, stance: run.stance, lean: run.lean,
+  bodies: bodies(run).map(({ x, z, yaw, look, paces }) => ({ x, z, yaw, look, paces })),
+});
 const between = (a: number, b: number, t: number) => a + (b - a) * t;
 function place(into: Point, a: Point, b: Point, t: number) {
   // Anything that jumped (a new run, a checkpoint) is shown where it is, not sliding across the building.
   const near = Math.hypot(b.x - a.x, b.z - a.z) < 1;
   into.x = near ? between(a.x, b.x, t) : b.x; into.z = near ? between(a.z, b.z, t) : b.z;
 }
-function turn(into: Body, a: Body, b: Body, t: number) { place(into, a, b, t); into.yaw = a.yaw + wrapAngle(b.yaw - a.yaw) * t; }
 
 /**
  * Runs the rules in fixed steps whatever the screen's refresh rate, and gives the renderer a smooth in-between view.
  * The view angle is not part of it: looking around always shows the newest input.
  */
 export function createClock() {
-  let debt = 0, before: ReturnType<typeof poses> | null = null, owner: Run | null = null;
-  let shown: Run | null = null;
-  const start = { time: 0, stride: 0, escort: 0, paces: 0, stance: 0, lean: 0 };
-  function remember(run: Run) {
-    owner = run; before = poses(run);
-    Object.assign(start, { time: run.time, stride: run.batTravel, escort: run.escort, paces: run.paces, stance: run.stance, lean: run.lean });
-  }
+  let debt = 0, before: ReturnType<typeof snapshot> | null = null, owner: Run | null = null;
+  function remember(run: Run) { owner = run; before = snapshot(run); }
   return {
     /** Advances by one drawn frame. `input` is asked once per step, so a recording replays exactly. */
     advance(run: Run, seconds: number, input: () => Input) {
@@ -43,22 +40,18 @@ export function createClock() {
     /** The run as it should be drawn now. Only positions, facing and stride differ from the real one. */
     view(run: Run): Run {
       if (owner !== run || !before || run.phase !== "playing") return run;
-      const t = Math.max(0, Math.min(1, debt / STEP));
-      if (!shown || shown.level !== run.level) shown = { ...run };
-      const { player, bat, harley } = shown;
-      Object.assign(shown, run);
-      shown.player = player === run.player ? { ...player } : player;
-      shown.bat = bat === run.bat ? { ...bat } : Object.assign(bat, run.bat);
-      shown.harley = harley === run.harley ? { ...harley } : Object.assign(harley, run.harley);
-      place(shown.player, before.player, run.player, t);
-      turn(shown.bat, before.bat, run.bat, t);
-      turn(shown.harley, before.harley, run.harley, t);
-      shown.time = between(start.time, run.time, t);
-      shown.batTravel = between(start.stride, run.batTravel, t);
-      shown.paces = between(start.paces, run.paces, t);
-      shown.stance = between(start.stance, run.stance, t);
-      shown.lean = between(start.lean, run.lean, t);
-      shown.escort = between(start.escort, run.escort, t);
+      const t = Math.max(0, Math.min(1, debt / STEP)), old = before;
+      const shown: Run = { ...run, player: { ...run.player }, bat: { ...run.bat }, harley: { ...run.harley }, staff: run.staff.map(guard => ({ ...guard })) };
+      place(shown.player, old.player, run.player, t);
+      const now = bodies(run);
+      bodies(shown).forEach((body, i) => {
+        const a = old.bodies[i], b = now[i];
+        place(body, a, b, t);
+        body.yaw = a.yaw + wrapAngle(b.yaw - a.yaw) * t;
+        body.look = between(a.look, b.look, t);
+        body.paces = between(a.paces, b.paces, t);
+      });
+      for (const key of ["time", "paces", "stance", "lean"] as const) shown[key] = between(old[key], run[key], t);
       return shown;
     },
     reset() { debt = 0; owner = null; },

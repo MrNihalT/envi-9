@@ -194,7 +194,7 @@ test("sprint speeds up existing joystick input and can be turned off again", () 
   const walking = tick(false);
   assert.ok(tick(true) > walking * 1.5);
   assert.ok(Math.abs(tick(false) - walking) < .001);
-  assert.ok(run.batTravel > 0);
+  assert.ok(run.bat.paces > 0);
 });
 
 test("the nearby patrol cue arrives before detection and walls reduce its strength", () => {

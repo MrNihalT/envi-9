@@ -1,5 +1,7 @@
 import * as T from "three";
-import { distance, eyeHeight, gateOpen, heading, nextObjective, wrapAngle, type Run } from "./model";
+import { distance, eyeHeight, gateOpen, heading, nextObjective, passage, tasksOf, wrapAngle, type Mood, type Run } from "./model";
+import { createBeam } from "./beams";
+import { CAMERA, ORDERLY } from "./guards";
 import type { Level } from "./level";
 import { headOf } from "./movement";
 import { sightClear } from "./nav";
@@ -9,8 +11,10 @@ import { createViewModel } from "./viewModel";
 import { createFigure, shareStudio, type Role } from "./figures";
 import { workshop, type Workshop } from "./meshWorkshop";
 import { createRooms, GLOW } from "./rooms";
-import { createCard, createCellGate, createConsole, createExit, createIntercom, createKey, createRelay } from "./ward";
+import { createCamera, createCard, createCellGate, createConsole, createExit, createIntercom, createKey, createRelay } from "./ward";
 
+/** How each of Batman's moods stands. */
+const POSTURE = { patrol: "calm", return: "calm", curious: "search", investigate: "alert", chase: "alert", search: "search" } as const satisfies Record<Mood, string>;
 /** Past this distance a figure is drawn with its simpler model. The gap keeps it from flicking between the two. */
 const FAR = { on: 10.5, off: 9.5 };
 type Figure = ReturnType<typeof createFigure>;
@@ -82,6 +86,12 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
 
   const batman = createActor(shop, plainShop, scene, "batman");
   const harley = createActor(shop, plainShop, scene, "harley");
+  const staff = (level.orderlies ?? []).map(() => ({ actor: createActor(shop, plainShop, scene, "orderly"), beam: createBeam(shop, scene) }));
+  const cameras = level.cameraSpots.map(spot => {
+    const model = createCamera(shop, scene);
+    model.root.position.set(spot.x, 2.75, spot.z); model.root.rotation.y = spot.base;
+    return { model, beam: createBeam(shop, scene), region: regionOf(level, spot) };
+  });
   const eyeLamp = new T.SpotLight(0xbae5ff, 25, 9, .35, .48, 1.7);
   eyeLamp.position.set(.27, 1.12, -.4); eyeLamp.target.position.set(0, .65, -6);
   // The lamp stays in the scene when Batman is hidden: changing the number of lights would rebuild every shader.
@@ -147,22 +157,21 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
     batman.root.position.set(run.player.x - Math.sin(facing) * near, 0, run.player.z - Math.cos(facing) * near);
     batman.root.rotation.y = run.bat.yaw + wrapAngle(facing + Math.PI - run.bat.yaw) * turn;
     batman.pose({
-      mode: time < .4 ? "pursue" : "capture",
-      time: run.time + time * 1.46, stride: run.batTravel * Math.PI / .86 + approach * range * 3.4,
+      mode: time < .4 ? "alert" : "capture",
+      time: run.time + time * 1.46, paces: run.bat.paces + approach * range * 1.1, speed: time < .62 ? 2.4 : 0,
       intensity: reach, reduced: false,
     });
     eyeLamp.intensity = 8;
     torch.intensity *= 1 - fall * .81;
   }
 
-  const NOTHING: ReadonlySet<number> = new Set();
   /** Whether any part of a body can be seen from the camera, not just whether its room is drawn. */
-  function inSight(visible: ReadonlySet<number>, x: number, z: number) {
+  function inSight(visible: ReadonlySet<number>, x: number, z: number, shut: ReadonlySet<number>) {
     if (!visible.has(regionOf(level, { x, z }))) return false;
     const eye = { x: camera.position.x, z: camera.position.z }, d = Math.hypot(x - eye.x, z - eye.z);
     if (d < 2) return true;
     const sx = (z - eye.z) / d * .75, sz = -(x - eye.x) / d * .75;
-    const way = { gate: true, vents: true };
+    const way = { gate: true, vents: true, shut };
     return [[0, 0], [sx, sz], [-sx, -sz]].some(([ox, oz]) => sightClear(level, eye, { x: x + ox, z: z + oz }, way) || sightClear(level, { x: eye.x + ox * .2, z: eye.z + oz * .2 }, { x: x + ox * .5, z: z + oz * .5 }, way));
   }
   const roomLight = (run: Run, room: number) => {
@@ -214,36 +223,52 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
       const unlocked = gateOpen(run);
       gate.draw(unlocked, dt, reduced);
       const distracted = run.untilLured > run.time;
-      const batWalking = run.bat.path.length > 0;
       batman.root.position.set(run.bat.x, 0, run.bat.z);
       batman.root.rotation.y = run.bat.yaw;
-      eyeLamp.intensity = run.visible ? 38 : distracted ? 12 : 24;
+      eyeLamp.intensity = run.mood === "chase" ? 40 : run.visible ? 34 : distracted ? 14 : 24;
       if (capture !== undefined) poseCapture(run, capture);
 
       const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect)) + Math.abs(camera.rotation.x) * .8 + .06;
-      const visible = visibleRegions(level, camera.position, camera.rotation.y, half, NOTHING);
+      const visible = visibleRegions(level, camera.position, camera.rotation.y, half, run.shut);
       rooms.draw(visible, run.time, reduced, room => roomLight(run, room));
       const batRange = distance(run.player, run.bat);
-      batman.show(capture !== undefined || inSight(visible, run.bat.x, run.bat.z), batRange, lightAt(run, run.bat));
+      batman.show(capture !== undefined || inSight(visible, run.bat.x, run.bat.z, run.shut), batRange, lightAt(run, run.bat));
       if (batman.root.visible && capture === undefined) batman.pose({
-        mode: run.visible ? "pursue" : batWalking ? "walk" : distracted ? "search" : "idle",
-        time: run.time, stride: run.batTravel * Math.PI / .86, reduced,
+        mode: POSTURE[run.mood], time: run.time, paces: run.bat.paces, speed: run.bat.speed, look: run.bat.look, reduced,
       });
       harley.root.position.set(run.harley.x, 0, run.harley.z);
       harley.root.rotation.y = run.harley.yaw;
       const escortRange = distance(run.harley, run.player);
-      harley.show(inSight(visible, run.harley.x, run.harley.z), escortRange, lightAt(run, run.harley));
+      harley.show(inSight(visible, run.harley.x, run.harley.z, run.shut), escortRange, lightAt(run, run.harley));
       if (harley.root.visible) harley.pose({
-        mode: run.rescued && escortRange > 1.55 ? "follow" : "idle",
-        time: run.time, stride: run.escort * Math.PI / .68, reduced,
+        mode: "calm", time: run.time, paces: run.harley.paces, speed: run.harley.speed, look: run.harley.look, crouch: Number(run.low), reduced,
       });
-      lampRig.position.copy(batman.root.position); lampRig.rotation.y = batman.root.rotation.y;
+      const way = passage(run);
+      staff.forEach(({ actor, beam }, i) => {
+        const guard = run.staff[i], range = distance(run.player, guard);
+        actor.root.position.set(guard.x, 0, guard.z); actor.root.rotation.y = guard.yaw;
+        const near = visible.has(regionOf(level, guard));
+        actor.show(inSight(visible, guard.x, guard.z, run.shut), range, lightAt(run, guard));
+        if (actor.root.visible) actor.pose({ mode: guard.state === "patrol" ? "calm" : "alert", time: run.time + i * 3, paces: guard.paces, speed: guard.speed, look: guard.look, reduced });
+        beam.mesh.visible = near && range < 26;
+        const yaw = guard.yaw + guard.look, eyes = ORDERLY[run.contract];
+        if (beam.mesh.visible) beam.draw(level, way, { x: guard.x - Math.sin(yaw) * .35 + Math.cos(yaw) * .25, y: 1.2, z: guard.z - Math.cos(yaw) * .35 - Math.sin(yaw) * .25, yaw }, eyes.half * .8, eyes.range, guard.state === "patrol" ? 0xffe2a0 : 0xffa070, .3);
+      });
+      cameras.forEach(({ model, beam, region }, i) => {
+        const camera = run.cams[i], eyes = CAMERA[run.contract];
+        model.root.visible = visible.has(region);
+        const seen = camera.alert > .02;
+        if (model.root.visible) model.draw(camera.yaw - camera.base, run.camerasOff ? "off" : seen ? "seen" : "calm");
+        beam.mesh.visible = model.root.visible && !run.camerasOff;
+        if (beam.mesh.visible) beam.draw(level, way, { x: camera.x, y: 2.72, z: camera.z, yaw: camera.yaw }, eyes.half, eyes.range, seen ? 0xff5a48 : 0x64bfff, .34);
+      });
+      lampRig.position.copy(batman.root.position); lampRig.rotation.y = batman.root.rotation.y + (capture === undefined ? run.bat.look : 0);
       if (!batman.root.visible && !visible.has(regionOf(level, run.bat))) eyeLamp.intensity = 0;
-      const objective = nextObjective(run).kind;
+      const objective = nextObjective(run).kind, tasks = tasksOf(run);
       gate.root.visible = level.stops.some(stop => stop.kind === "G" && visible.has(regionOf(level, stop)));
       for (const { root, beacon, task, item, relay, intercom, region } of items) {
         const collected = run.used.has(task.id);
-        const needed = task.kind !== "F" || run.contract === "blackout";
+        const needed = task.kind !== "F" || tasks.includes("F");
         root.visible = visible.has(region);
         if (!root.visible) continue;
         beacon.visible = !collected && needed;

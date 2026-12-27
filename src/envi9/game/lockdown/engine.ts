@@ -1,5 +1,5 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
-import { chargesLeft, clamp, cornerSide, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, REASONS, restartRun, route, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
+import { chargesLeft, clamp, command, cornerSide, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, REASONS, restartRun, route, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 import { CAPTURE_CELL_MS, CAPTURE_DURATION_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
 import { createCell } from "./cell";
@@ -8,23 +8,31 @@ import { createClock } from "./clock";
 import { createPace } from "./pace";
 import { DEFAULTS, type Settings } from "./settings";
 
+/** Whoever is closest to raising trouble, for the suspicion meter. */
+function keenest(run: Run) {
+  let best = { who: "Batman", alert: run.alert, visible: run.visible };
+  const others = [...run.staff.map(guard => ({ who: "An orderly", ...guard })), ...run.cams.map(camera => ({ who: "A camera", ...camera }))];
+  for (const { who, alert, visible } of others) if (!best.visible && visible || visible === best.visible && alert > best.alert) best = { who, alert, visible };
+  return best;
+}
 /** What the screen shows. Everything here is a plain value, so unchanged parts of the HUD are left alone. */
 export function view(run: Run, torch = true, capturing = false, captureStage: "hall" | "cell" | null = null) {
   const sense = patrolSense(run);
   const target = targetAt(run);
   const prompt = target?.kind === "G" && (!run.key || run.contract === "blackout" && !run.power) ? "Inspect Cell 09" :
     target?.kind === "F" && !run.key ? "Inspect the locked relay" : target?.name ?? "";
-  const { total } = getScore(run);
+  const { total } = getScore(run), watcher = keenest(run);
   return {
     phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: Math.floor(run.time), capturing, captureStage,
-    alarm: Math.round(run.alert * 100), seen: run.visible, power: run.power, key: run.key,
+    alarm: Math.round(watcher.alert * 100), seen: watcher.visible, watcher: watcher.who, mood: run.mood, alarmed: run.alarmUntil > run.time,
+    cue: run.cue.until > run.time ? run.cue.text : "", speaker: run.cue.who, waiting: run.waiting, power: run.power, key: run.key,
     rescued: run.rescued, cards: run.cards, charges: chargesLeft(run), torch, tricked: run.tricked,
     kit: run.kit, popCharges: run.charges, fogCharges: run.fogCharges, assisted: run.assisted,
     distraction: Math.max(0, Math.ceil(run.untilLured - run.time)),
     distractionProgress: Math.round(clamp((run.untilLured - run.time) / run.lureDuration, 0, 1) * 100) / 100,
     concealment: Math.max(0, Math.ceil(run.smokeUntil - run.time)),
     threat: sense.strength, direction: sense.direction, running: run.sprint && run.motion > 1.5, crouched: run.crouched,
-    reason: run.reason && (run.visible || run.heardUntil > run.time) ? REASONS[run.reason] : "", heard: !run.visible && run.reason === "noise" && run.heardUntil > run.time,
+    reason: run.reason && (watcher.visible || run.alert > 0 || run.heardUntil > run.time) ? REASONS[run.reason] : "", heard: !run.visible && run.reason === "noise" && run.heardUntil > run.time,
     peek: cornerSide(run),
     gadgetReady: gadgetReady(run),
     prompt,
@@ -52,7 +60,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
   let captureStart = 0, captureElapsed = 0, captureFrame = -1, capturing = false;
   let frame = 0, last = 0, lastDraw = 0, lastHud = 0, disposed = false, ready = false;
   let lookX = 0, lookY = 0;
-  let lastBoot = 0, lastPace = 0, pulseAt = 0;
+  let lastBoot = 0, lastCue = 0, lastSpotted = 0, lastPace = 0, pulseAt = 0;
   let touchYaw = 0, touchPitch = 0;
   const pace = createPace(), clock = createClock();
   const nextInput = () => ({ ...input, light: torch });
@@ -133,11 +141,16 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
     touchYaw -= yawStep; touchPitch -= pitchStep;
     run.yaw = wrapAngle(run.yaw + lookX * dt + yawStep);
     run.pitch = clamp(run.pitch + lookY * dt + pitchStep, -1.15, 1.15);
-    const wasSeen = run.visible;
     clock.advance(run, dt, nextInput);
     if (run.phase !== "playing") { finishRun(); return; }
-    if (!wasSeen && run.visible) tone(135, 58, .11, .32);
-    const boot = Math.floor(run.batTravel / .86);
+    const { spottings } = run;
+    if (spottings > lastSpotted) tone(135, 58, .11, .32);
+    lastSpotted = spottings;
+    if (run.cue.id !== lastCue) {
+      lastCue = run.cue.id;
+      if (run.cue.until > run.time) sound.voice(run.cue.who, run.mood);
+    }
+    const boot = Math.floor(run.bat.paces);
     if (boot !== lastBoot) {
       lastBoot = boot;
       const { range, open, bearing } = patrolSense(run);
@@ -275,6 +288,11 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
       tone(135, 230, .053, .09, "sine");
       emit();
     },
+    command() {
+      if (command(run)) sound.voice("Harley", run.mood);
+      lastCue = run.cue.id;
+      emit();
+    },
     flashlight() { torch = !torch; redraw(0); emit(); },
     sound: sound.setEnabled,
     pause,
@@ -286,7 +304,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
     restart(fresh = false) {
       stop(); run = restartRun(run, fresh); clock.reset();
       capturing = false;
-      lastBoot = 0; lastPace = 0; pulseAt = 0;
+      lastBoot = 0; lastCue = 0; lastSpotted = 0; lastPace = 0; pulseAt = 0;
       sound.silence();
       redraw(1); emit(); start();
     },

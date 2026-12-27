@@ -139,6 +139,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .ld-map-key li[data-done] { color: var(--ld-muted); }
 .ld-map-key li[data-done] b { color: var(--ld-muted); }
 .ld-gear-status { align-self: flex-start; border-left: 2px solid #b6d7cd; color: #e2efde; background: #172e30f0; margin: 4px 0 0; padding: 3px 8px; font-size: 11px; }
+.ld-caption { align-self: flex-start; margin: 4px 0 0; padding: 4px 9px; background: #101a20f0; color: #f3ead2; border-left: 2px solid #9cc9ff; font-size: 13px; }
+.ld-caption b { color: #9cc9ff; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+.ld-suspicion[data-mood="chase"] { border-color: #ff9e99; background: #371b29f5; }
+.ld-suspicion:is([data-mood="investigate"], [data-mood="search"], [data-mood="curious"]) { border-color: #f0c988; }
 .ld-crosshair { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; background: #fff7d5a9; border: 1px solid #0e191d; border-radius: 50%; transform: translate(-50%, -50%); }
 .ld-crosshair[data-ready] { width: 14px; height: 14px; outline: 2px solid var(--ld-green); background: #ecffd15c; }
 .ld-feedback { position: absolute; left: 50%; bottom: max(76px, 13%); display: grid; justify-items: center; transform: translateX(-50%); max-width: min(92%, 600px); width: max-content; }
@@ -363,13 +367,14 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
   .ld-touch-copy, .ld-stick { display: block; }
   .ld-key-copy, .ld-actions kbd { display: none; }
   .ld-actions .ld-run { display: flex; }
-  .ld-actions { display: grid; grid-template-columns: 67px 76px; grid-template-areas: "swap swap" "duck light" "run run" "use pop"; align-items: center; justify-items: stretch; padding: 0 1px 6px 0; gap: 7px; }
+  .ld-actions { display: grid; grid-template-columns: 67px 76px; grid-template-areas: "swap swap" "wait wait" "duck light" "run run" "use pop"; align-items: center; justify-items: stretch; padding: 0 1px 6px 0; gap: 7px; }
   .ld-actions .ld-swap { grid-area: swap; justify-content: flex-start; min-height: 44px; padding-inline: 8px; border-radius: 7px; }
   .ld-actions .ld-run { grid-area: run; }
   .ld-actions .ld-run[aria-pressed="true"] { color: #14231c; background: var(--ld-green); border-color: #edffc1; }
   .ld-actions .ld-run span { white-space: nowrap; }
   .ld-actions .ld-light { grid-area: light; }
   .ld-actions .ld-duck { grid-area: duck; }
+  .ld-actions .ld-harley { grid-area: wait; white-space: nowrap; }
   .ld-peek { display: block; position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: calc(env(safe-area-inset-bottom) + 178px); min-width: 84px; min-height: 52px; border: 1px solid #d9e396; border-radius: 26px; background: #17262dee; color: #e7f5b5; font-size: 13px; touch-action: none; user-select: none; }
   .ld-game[data-handed="left"] .ld-peek { left: auto; right: max(12px, env(safe-area-inset-right)); }
   .ld-peek span { font-size: 18px; }
@@ -429,7 +434,7 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
   .ld-feedback { bottom: 14px; max-width: 46%; }
   .ld-map, .ld-game[data-threat] .ld-map, .ld-game:has(.ld-gear-status) .ld-map { width: min(35vh, 150px); top: max(60px, calc(env(safe-area-inset-top) + 54px)); }
   .ld-map-key { display: none; }
-  .ld-actions { grid-template-columns: 78px 64px 64px 73px; grid-template-areas: "swap run duck light" "swap . use pop"; }
+  .ld-actions { grid-template-columns: 78px 64px 64px 73px; grid-template-areas: "swap run duck light" "swap wait use pop"; }
   .ld-peek { bottom: calc(env(safe-area-inset-bottom) + 134px); }
   .ld-actions .ld-swap { flex-direction: column; align-items: flex-start; padding-block: 8px; }
   .ld-swap small { white-space: normal; line-height: 1.29; }

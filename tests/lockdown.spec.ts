@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-type Run = { crouched: boolean; stance: number; lean: number; motion: number; phase: string; time: number; yaw: number; pitch: number; sprint: boolean; kit: string; player: { x: number; z: number }; bat: { x: number; z: number; replansAt: number } };
+type Run = { rescued: boolean; waiting: boolean; crouched: boolean; stance: number; lean: number; motion: number; phase: string; time: number; yaw: number; pitch: number; sprint: boolean; kit: string; player: { x: number; z: number }; bat: { x: number; z: number; replansAt: number } };
 type Hook = { __lockdown: { run(): Run; settings(): Record<string, unknown> } };
 const read = <T>(page: Page, pick: (run: Run) => T) => page.evaluate(`(${pick})(window.__lockdown.run())`) as Promise<T>;
 
@@ -120,6 +120,10 @@ test.describe("desktop", () => {
     await page.keyboard.down("x");
     await expect.poll(() => read(page, run => run.lean)).toBeGreaterThan(.1);
     await page.keyboard.up("x");
+    await page.evaluate(() => { (window as unknown as Hook).__lockdown.run().rescued = true; });
+    await page.keyboard.press("g");
+    expect(await read(page, run => run.waiting)).toBe(true);
+    await expect(page.getByText("I’ll wait right here")).toBeVisible();
     await expect.poll(() => read(page, run => run.lean)).toBe(0);
   });
 
@@ -154,7 +158,8 @@ for (const [width, height] of [[844, 390], [390, 844]]) {
     test("controls clear the middle of the screen and each other", async ({ page }) => {
       await play(page);
       // Beside the hall doorway, where the lean button shows too.
-      await page.evaluate(() => { const run = (window as unknown as Hook).__lockdown.run(); Object.assign(run.player, { x: 7 * 2.65 + 1.65, z: 12 * 2.65 }); run.yaw = 0; });
+      await page.evaluate(() => { const run = (window as unknown as Hook).__lockdown.run(); Object.assign(run.player, { x: 7 * 2.65 + 1.65, z: 12 * 2.65 }); run.yaw = 0; run.rescued = true; });
+      await expect(page.locator(".ld-harley")).toBeVisible();
       await expect(page.locator(".ld-peek")).toBeVisible();
       for (const handed of ["", "left"]) {
         const boxes = await page.evaluate(side => {

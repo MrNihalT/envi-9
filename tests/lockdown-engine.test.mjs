@@ -30,7 +30,7 @@ function replay(night, seed, fps, recording) {
   return run;
 }
 /** Everything the rules know, except the level tables they all share. */
-const facts = ({ level, ...run }) => { assert.ok(level); return JSON.stringify({ ...run, used: [...run.used] }); };
+const facts = ({ level, ...run }) => { assert.ok(level); return JSON.stringify({ ...run, used: [...run.used], shut: [...run.shut] }); };
 
 test("One level, seed and recording give the same result at 30, 60 and 144 frames a second", () => {
   for (const { night } of NIGHTS) for (const seed of [3, 77]) {
@@ -91,7 +91,7 @@ test("A level is only data: a new one plays without any engine change", () => {
   const run = makeRun("story", level);
   assert.equal(nextObjective(run).room, "Lobby");
   for (const kind of ["K", "G", "X"]) {
-    run.bat.x = 1e3; run.alert = 0;
+    Object.assign(run.bat, { x: -99, z: -99 }); run.alert = 0;
     const stop = level.stops.find(item => item.kind === kind);
     run.player = { x: stop.x, z: stop.z };
     Object.assign(run.harley, run.rescued ? { x: stop.x, z: stop.z } : {});

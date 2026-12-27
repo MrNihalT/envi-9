@@ -14,12 +14,15 @@ export type PropKind = "desk" | "locker" | "shelf" | "evidence" | "breaker" | "b
 export type PropDef = readonly [kind: PropKind, x: number, z: number, side: Side];
 export type TaskKind = "K" | "F" | "S" | "L" | "G" | "X" | "c";
 export type Contract = "story" | "blackout";
+/** A camera on the wall at `side` of a tile, sweeping by `sweep` radians each way. */
 export type CameraDef = { at: Tile; side: Side; sweep: number; period: number };
 export type LevelDef = {
   night: number; title: string; idea: string;
   map: MapDef;
   /** Main tasks in order. The garage is always last. */
   tasks: readonly ("K" | "F" | "S" | "G" | "X")[];
+  /** Small changes to Batman's habits tonight; 1 leaves him as he is. */
+  batman?: { pace?: number; sight?: number; notice?: number; hearing?: number };
   /** Which symbol on the plan holds the cell key tonight. */
   keyAt: "K" | "R";
   cards: readonly Tile[];
@@ -59,6 +62,7 @@ export type Level = LevelDef & {
   stops: Task[]; start: Point; cell: Point; call: Point;
   regions: Region[]; regionAt: Int16Array; portals: Portal[];
   walls: Uint8Array; solids: Solid[]; near: Solid[][]; props: Prop[]; doors: Door[];
+  cameraSpots: (Point & { base: number; yaw: number; sweep: number; period: number })[];
 };
 
 export const RELAY = "F";
@@ -175,5 +179,10 @@ export function compile(def: LevelDef): Level {
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) near[z * width + x]?.push(solid);
   }
   const doors = def.map.doors.map(([x, z], id): Door => ({ ...at(x, z), id, tile: z * width + x, axis: open(x - 1, z) || open(x + 1, z) ? "z" : "x" }));
-  return { ...def, plan, width, height, stops, start, cell, call: at(call[0], call[1]), regions, regionAt, portals, walls, solids, near, props, doors };
+  // Unrotated, a camera looks north; one on the north wall looks south.
+  const cameraSpots = (def.cameras ?? []).map(({ at: [x, z], side, sweep, period }) => {
+    const [sx, sz] = STEP[side], base = Math.atan2(sx, sz);
+    return { x: (x + sx * .4) * CELL, z: (z + sz * .4) * CELL, base, yaw: base, sweep, period };
+  });
+  return { ...def, cameraSpots, plan, width, height, stops, start, cell, call: at(call[0], call[1]), regions, regionAt, portals, walls, solids, near, props, doors };
 }

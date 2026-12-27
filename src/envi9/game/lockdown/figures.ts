@@ -3,17 +3,24 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Vec, Workshop } from "./meshWorkshop";
 import { paintBrushField, paintFabric, paintSkin, type FabricSpec, type SkinSpec } from "../painterly/brush";
 import { inkMaterial, painterlyMaterial, paintRamp } from "../painterly/material";
+import { stepLength } from "./guards";
 import { sculptBody, sculptHand, sculptHead, type Ring } from "../painterly/sculpt";
 
 export type Role = "batman" | "harley" | "orderly";
-type FigurePose = "idle" | "walk" | "search" | "pursue" | "follow" | "capture";
 type Pose = {
-  mode: FigurePose;
+  mode: "calm" | "alert" | "search" | "capture";
   time: number;
-  stride?: number;
+  /** Steps taken so far, and speed in metres a second. */
+  paces?: number;
+  speed?: number;
+  /** How far the head is turned, and how far down the body is. */
+  look?: number;
+  crouch?: number;
   intensity?: number;
   reduced: boolean;
 };
+/** The longest stretch of floor one planted foot covers. */
+const PLANTED = .66;
 
 const FACE = Math.PI;
 const FRONT: Vec = [0, FACE, 0];
@@ -455,40 +462,97 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role) {
   }
   const skinned = rig.finish();
 
-  // Feet use distance from the simulation, so slower strides and the boot sounds stay in step.
-  function pose({ mode, time, stride = 0, intensity = 1, reduced }: Pose) {
-    const walking = mode === "walk" || mode === "pursue" || mode === "follow";
-    const search = mode === "search";
-    const motion = reduced ? 0 : walking ? 1 : 0;
-    const breath = reduced ? 0 : Math.sin(time * 2.2);
-    const march = mode === "pursue" ? 1.26 : 1;
-    const capture = mode === "capture" ? intensity : 0;
-    // Standing still is never rigid: weight shifts slowly between the legs, the head drifts, shoulders breathe.
-    const idle = !reduced && mode === "idle";
-    const shift = idle ? Math.sin(time * .55) : 0;
-    const drift = idle ? Math.sin(time * .41) : 0;
-    hips.position.set(shift * .014, motion * Math.abs(Math.sin(stride)) * .027 - Math.abs(shift) * .006, 0);
-    body.rotation.set(motion * .084 * march + capture * .11 + breath * .006, motion * Math.sin(stride) * .050 - capture * .14 + drift * .03, breath * .010 - shift * .018);
-    head.rotation.set(
-      search ? -.11 + breath * .085 : idle ? Math.sin(time * .7) * .02 : 0,
-      search ? (reduced ? .24 : Math.sin(time * 2.62) * .39) : -.05 * motion * Math.sin(stride) + drift * .07,
-      breath * .014 + shift * .02,
-    );
+  const HIP = .823, THIGH = .369, SHIN = .335, SOLE = .119;
+  /** What the last frame showed, so that starts, stops and turns can lean and settle instead of snapping. */
+  const flow = { time: 0, moving: 0, pace: 0, push: 0, bank: 0, yaw: 0, crouch: 0, raise: 0, wind: 0 };
+  /** Bends hip and knee so that the ankle reaches a point, and keeps the sole level apart from `pitch`. */
+  function plant(limb: (typeof limbs)[number], z: number, y: number, hip: number, pitch: number) {
+    const drop = hip - y, reach = Math.min(THIGH + SHIN - .003, Math.max(.12, Math.hypot(z, drop)));
+    const bend = Math.PI - Math.acos(T.MathUtils.clamp((THIGH ** 2 + SHIN ** 2 - reach ** 2) / (2 * THIGH * SHIN), -1, 1));
+    const raise = Math.atan2(-z, drop) + Math.acos(T.MathUtils.clamp((THIGH ** 2 + reach ** 2 - SHIN ** 2) / (2 * THIGH * reach), -1, 1));
+    limb.thigh.rotation.x = raise; limb.knee.rotation.x = -bend; limb.ankle.rotation.x = bend - raise + pitch;
+  }
+
+  // Feet use the steps counted by the simulation: a planted foot moves back exactly as fast as the body moves on.
+  function pose({ mode, time, paces = 0, speed = 0, look = 0, crouch = 0, intensity = 1, reduced }: Pose) {
+    const dt = Math.min(.1, Math.max(0, time - flow.time));
+    flow.time = time;
+    const ease = (rate: number) => 1 - Math.exp(-rate * dt);
+    const jump = reduced || dt === 0;
+    const settle = (key: "moving" | "pace" | "push" | "bank" | "crouch" | "raise" | "wind", goal: number, rate: number) => { flow[key] += (goal - flow[key]) * (jump ? 1 : ease(rate)); return flow[key]; };
+    const turned = Math.atan2(Math.sin(root.parent!.rotation.y - flow.yaw), Math.cos(root.parent!.rotation.y - flow.yaw));
+    flow.yaw = root.parent!.rotation.y;
+    const still = reduced ? 0 : 1;
+    const moving = still * settle("moving", speed > .15 ? 1 : 0, 11), pace = settle("pace", speed, 7);
+    const run = T.MathUtils.clamp((pace - 2.4) / 2, 0, 1), low = settle("crouch", crouch, 9);
+    const push = still * settle("push", T.MathUtils.clamp((speed - pace) * .09, -.16, .16), 9);
+    const bank = still * settle("bank", dt ? T.MathUtils.clamp(turned / dt * .035, -.13, .13) * moving : 0, 7);
+    const capture = mode === "capture" ? intensity : 0, idle = still * (1 - moving);
+    const breath = still * Math.sin(time * 2.2), shift = idle * Math.sin(time * .55), drift = idle * Math.sin(time * .41);
+
+    const length = Math.min(stepLength(Math.max(pace, .8)), PLANTED), duty = length / (2 * stepLength(Math.max(pace, .8)));
+    const beat = Math.cos(paces * 2 * Math.PI) * moving;
+    const drop = -.018 * moving - .026 * moving * beat + .035 * run * Math.abs(Math.sin(paces * Math.PI)) * moving - .29 * low - Math.abs(shift) * .008;
+    hips.position.set(shift * .018, drop, 0);
+    hips.rotation.set(0, 0, 0);
+    const swing = Math.cos(paces * Math.PI) * moving;
+    body.position.set(0, 0, 0);
+    // The torso leans from the hips, so its pivot sits at their height rather than on the floor.
+    const tip = -(.03 * moving + .16 * run + push + .42 * low + capture * .11 + breath * .006);
+    const roll = bank + breath * .008 - shift * .02;
+    body.rotation.set(tip, swing * .07 - capture * .14 + drift * .03, roll);
+    body.position.z = -Math.sin(tip) * HIP; body.position.y = (1 - Math.cos(tip)) * HIP; body.position.x = Math.sin(roll) * HIP;
+    head.rotation.set(-tip * .85 + (mode === "search" ? breath * .06 : idle * Math.sin(time * .7) * .02), look - swing * .05 + drift * .07, -roll * .7);
     for (const [i, limb] of limbs.entries()) {
-      const side = i === 0 ? -1 : 1;
-      const swing = Math.cos(stride + i * Math.PI);
-      limb.thigh.rotation.x = swing * .48 * motion * march;
-      // The unweighted leg softens at the knee while standing.
-      limb.knee.rotation.x = Math.max(0, -swing) * .65 * motion + Math.max(0, side * shift) * .09;
+      const side = i === 0 ? -1 : 1, hip = HIP + drop;
+      const phase = ((paces + i) / 2) % 1;
+      let z: number, lift = 0, pitch = 0;
+      if (phase < duty) {
+        const u = phase / duty;
+        z = (u - .5) * length;
+        // The heel comes up as the leg trails behind.
+        const heel = Math.max(0, (u - .68) / .32) ** 2;
+        lift = heel * .055; pitch = -heel * .42 + Math.max(0, .16 - u) * .9;
+      } else {
+        const v = (phase - duty) / (1 - duty), glide = v * v * (3 - 2 * v);
+        z = (.5 - glide) * length;
+        lift = Math.sin(v * Math.PI) * (.07 + .15 * run) + (1 - v) ** 3 * .055; pitch = -.42 * (1 - v) ** 2 + .14 * v * v;
+      }
+      const stand = side * (.02 + low * .1) + (broad ? .015 : 0) * side;
+      plant(limb, z * moving + stand * (1 - moving), SOLE + lift * moving, hip, pitch * moving);
+      limb.thigh.rotation.z = side * (.03 + low * .1) - shift * .02;
+      limb.ankle.rotation.z = -limb.thigh.rotation.z;
       const reach = i === 1 ? capture : capture * .28;
-      limb.upper.rotation.set(-swing * .44 * motion + reach * 1.36 + (idle ? breath * .02 : 0), -side * reach * .18, side * (.09 + reach * .12 + (idle ? breath * .012 : 0)));
-      limb.elbow.rotation.set(-.065 - .22 * motion + reach * .33, 0, 0);
+      const arm = side * swing * (.34 + run * .42);
+      limb.upper.rotation.set(arm + reach * 1.36 + idle * breath * .02 + low * .3 - tip * .5, -side * reach * .18, side * (.09 + reach * .12 + low * .08));
+      limb.elbow.rotation.set(.1 + moving * (.16 + run * 1.05) + low * .45 + reach * .2, 0, 0);
       limb.palm.rotation.set(0, side * -.05, 0);
     }
-    if (cape) {
-      const wind = reduced ? 0 : .06 + motion * (.17 + Math.abs(Math.sin(stride)) * .16) * march;
-      cape.forEach((bone, i) => bone.rotation.set(wind * (.7 + i * .35), 0, reduced ? 0 : wind * .22));
+    if (role === "orderly") {
+      // The torch arm points where he looks, whatever the rest of him does.
+      const [, arm] = limbs;
+      arm.upper.rotation.set(.42 - tip, look * .6, .06); arm.elbow.rotation.set(.86, look * .35, 0); arm.palm.rotation.set(-1.22 - tip * .2, 0, 0);
     }
+    if (role === "batman") {
+      // Alert: one arm comes up in front of him and the shoulders square; easy to read from down the hall.
+      const raise = settle("raise", mode === "alert" ? 1 : mode === "search" ? .45 : 0, 6);
+      limbs[0].upper.rotation.x += raise * .75; limbs[0].elbow.rotation.x += raise * 1.1; limbs[0].upper.rotation.z -= raise * .16;
+      limbs[1].upper.rotation.z += raise * .22;
+    }
+    if (role === "harley" && !reduced) gesture(time, idle * (1 - low));
+    if (cape) {
+      const wind = still * settle("wind", Math.min(1, speed / 5), 3.2), flap = still * Math.sin(time * (5 + wind * 6)) * (.015 + wind * .06);
+      cape.forEach((bone, i) => bone.rotation.set(-(.02 + wind * (.34 + i * .13) + flap * (1 + i * .7) + low * -.1) - tip * (i ? 0 : .6), bank * -.5, bank * (1.1 + i * .7) + flap * .4));
+    }
+  }
+  /** Harley cannot stand still for long: a hand to her hair, a hip check, a little wave. */
+  function gesture(time: number, share: number) {
+    const turn = Math.floor(time / 7.5), t = time / 7.5 - turn, lift = Math.sin(Math.min(1, Math.max(0, (t - .1) / .3)) * Math.PI) * share;
+    if (lift <= 0) return;
+    const [left, right] = limbs;
+    if (turn % 3 === 0) { right.upper.rotation.x += lift * 2.3; right.elbow.rotation.x += lift * 1.7; right.upper.rotation.z += lift * .3; head.rotation.z -= lift * .16; }
+    else if (turn % 3 === 1) { left.upper.rotation.z -= lift * .75; left.elbow.rotation.x += lift * .5; left.elbow.rotation.z = lift * 1.5; hips.position.x += lift * .03; }
+    else { right.upper.rotation.x += lift * 1.9; right.upper.rotation.z += lift * .55; right.elbow.rotation.set(lift * .7, 0, Math.sin(time * 9) * .4 * lift); }
   }
   return { root, pose, lamp, ...skinned };
 }

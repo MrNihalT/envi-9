@@ -180,6 +180,28 @@ export function createConsole(shop: Workshop, parent: T.Object3D) {
   lamp.scale.set(.05, .05, .05); lamp.position.set(.42, 1.64, -.2); root.add(lamp);
   return { draw(done: boolean) { lamp.material = done ? off : on; } };
 }
+/** A camera on a bracket. The head turns; its light is green while it is off, red when it has seen someone. */
+export function createCamera(shop: Workshop, parent: T.Object3D) {
+  const root = shop.joint(parent), dark = shop.surface(0x20272f, .6, .2), pale = shop.surface(0x8b979c, .5, .2), glass = shop.surface(0x101820, .2, .3);
+  const mount = shop.parts(root);
+  mount.add(shop.rounded, dark, [0, .05, .26], [.2, .28, .06]);
+  mount.link(shop.barrel, dark, [0, .05, .25], [0, 0, 0], .03);
+  mount.build();
+  const head = shop.joint(root);
+  head.rotation.order = "YXZ";
+  const body = shop.parts(head);
+  body.add(shop.rounded, pale, [0, 0, -.06], [.17, .15, .36]);
+  body.add(shop.rounded, dark, [0, .085, -.09], [.2, .025, .42]);
+  body.link(shop.barrel, glass, [0, 0, -.23], [0, 0, -.29], .058);
+  body.build();
+  const lights = { calm: shop.flat(0x7cc9ff), seen: shop.flat(0xff5b4a), off: shop.flat(0x3b4a45) };
+  const lamp = new T.Mesh(shop.bead, lights.calm);
+  lamp.scale.set(.022, .022, .022); lamp.position.set(.06, .04, -.245); head.add(lamp);
+  return {
+    root,
+    draw(turn: number, state: keyof typeof lights) { head.rotation.set(-.38, turn, 0); lamp.material = lights[state]; },
+  };
+}
 /** The garage shutter: it glows green once both are allowed through. */
 export function createExit(shop: Workshop, parent: T.Object3D) {
   const root = shop.joint(parent), frame = shop.surface(0x8ce7d3, .5, 0, 1.3), slab = shop.surface(0x354d52, .8, .1), rib = shop.surface(0x27393d, .8, .1);
