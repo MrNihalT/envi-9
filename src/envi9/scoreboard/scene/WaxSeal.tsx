@@ -12,15 +12,15 @@ function ring(radius: (angle: number) => number, points: number) {
 
 /** Wax poured by hand: a lumpy edge that ran a little further at the lower left. */
 const POOL = ring((a) => 45 + Math.sin(a * 3 + 0.6) * 1.5 + Math.sin(a * 5 + 2) * 1.2 + Math.sin(a * 8) * 0.7 + 4.5 * Math.exp(-(((a - 2.25) / 0.24) ** 2)), 96);
-/** Three strands woven into a rope: each is the same wave, a third of a turn apart. */
-const STRANDS = [0, 1, 2].map((k) => ring((a) => 22.6 + 4.6 * Math.cos(a * 9 + (k * TAU) / 3), 180));
 
-/**
- * The calling card's wax seal: SEALED around the rim, a woven rope, and a stitched grin with diamond eyes in the
- * middle. The die is drawn three times (shadow, light, face) a hair apart, which is what makes it look pressed in.
- */
-export function WaxSeal() {
+/** How much of the round window each picture fills. The bat and the grin sit in square art, so they step in from the edge. */
+const FIT: Record<string, number> = { seal1: 0.92, seal2: 1, seal3: 0.8 };
+const WINDOW = 38;
+
+/** The calling card's seal: a picture set in a round window, held by a rim of poured red wax. */
+export function WaxSeal({ src }: { src: string }) {
   const id = useId();
+  const size = WINDOW * 2 * (FIT[src.slice(src.lastIndexOf("/") + 1, -".webp".length)] ?? 1);
   return (
     <svg className="wax" viewBox="0 0 100 100" aria-hidden="true">
       <defs>
@@ -29,27 +29,17 @@ export function WaxSeal() {
           <stop offset=".45" stopColor="#b9152f" />
           <stop offset="1" stopColor="#7c0a1f" />
         </radialGradient>
-        <path id={`${id}rim`} d="M50 18a32 32 0 1 1-.01 0" />
-        <g id={`${id}die`}>
-          <circle className="wax-rim" cx="50" cy="50" r="41.4" />
-          <text className="wax-solid wax-text">
-            <textPath href={`#${id}rim`} textLength="198" lengthAdjust="spacing">
-              SEALED ♦ SEALED ♦ SEALED ♦
-            </textPath>
-          </text>
-          {STRANDS.map((d) => (
-            <path key={d} className="wax-line" d={d} />
-          ))}
-          <path className="wax-solid" d="M43.5 40.5l3 4.3-3 4.3-3-4.3zM56.5 40.5l3 4.3-3 4.3-3-4.3z" />
-          <path className="wax-solid" d="M36.5 49.5q13.5 9.5 27 0-3.5 13.5-13.5 13.5t-13.5-13.5z" />
-        </g>
+        <clipPath id={`${id}window`}>
+          <circle cx="50" cy="50" r={WINDOW} />
+        </clipPath>
       </defs>
       <path d={POOL} fill={`url(#${id}wax)`} stroke="#5f0617" strokeWidth="1" />
-      <use href={`#${id}die`} className="wax-dark" x="-.7" y="-.8" />
-      <use href={`#${id}die`} className="wax-light" x=".7" y=".8" />
-      <use href={`#${id}die`} className="wax-mid" />
-      <path className="wax-grin" d="M43.5 40.5l3 4.3-3 4.3-3-4.3zM56.5 40.5l3 4.3-3 4.3-3-4.3zM36.5 49.5q13.5 9.5 27 0-3.5 13.5-13.5 13.5t-13.5-13.5z" />
-      <path d="M41 56.5v4M46 57.8v4.7M50.5 58v5M55 57.7v4.6M59.5 56.2v3.7" stroke="#e0566a" strokeWidth="1.1" strokeLinecap="round" />
+      <circle cx="50" cy="50" r={WINDOW} fill="#fff" />
+      <g clipPath={`url(#${id}window)`}>
+        <image href={src} x={50 - size / 2} y={50 - size / 2} width={size} height={size} />
+      </g>
+      <circle cx="50.5" cy="50.6" r={WINDOW + 0.6} fill="none" stroke="#ff9aa6" strokeWidth="1.2" />
+      <circle cx="50" cy="50" r={WINDOW + 0.2} fill="none" stroke="#5f0617" strokeWidth="1.4" />
       <path d="M9.5 36Q16 16 35 8.8" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );

@@ -21,6 +21,8 @@ const TEAR = Array.from({ length: 41 }, (_, i) => {
 type Props = {
   /** The rogue on the card: a path from MUGSHOTS. */
   art: string;
+  /** The picture in the wax seal: a path from SEALS. */
+  seal: string;
   name: string;
   college: string;
   signed: boolean;
@@ -40,7 +42,7 @@ type Props = {
  * completed. Every size is relative to the card, so copies scale cleanly.
  */
 export const CallingCard = forwardRef<HTMLDivElement, Props>(function CallingCard(
-  { art, name, college, signed, sealed, stamped, ready, state = "idle", onSlot, still = false },
+  { art, seal, name, college, signed, sealed, stamped, ready, state = "idle", onSlot, still = false },
   ref,
 ) {
   const on = [signed, sealed, stamped, ready];
@@ -112,7 +114,7 @@ export const CallingCard = forwardRef<HTMLDivElement, Props>(function CallingCar
             </span>
           )}
           <span className="cc-seal" data-on={sealed || undefined} aria-hidden={!sealed || undefined}>
-            <WaxSeal />
+            <WaxSeal src={seal} />
             <span className="go-sr">Sealed</span>
           </span>
         </span>

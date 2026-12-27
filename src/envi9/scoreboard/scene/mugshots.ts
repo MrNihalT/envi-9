@@ -62,21 +62,27 @@ export function portraitFocus(src: string) {
   return { x, y, zoom };
 }
 
-const LAST_KEY = "envi9-calling-card-art";
-/** One portrait for a calling card, never the one this device saw last time. */
-export function pickCallingCardArt(random: () => number = Math.random): string {
+/** A random item from the list, never the one this device got last time. */
+function pickFresh(list: readonly string[], key: string, random: () => number): string {
   let last: string | null = null;
   try {
-    last = localStorage.getItem(LAST_KEY);
+    last = localStorage.getItem(key);
   } catch {
-    /* Storage is blocked: any portrait will do. */
+    /* Storage is blocked: any item will do. */
   }
-  const [first, second] = pickMugshots(2, random);
-  const art = first === last ? second : first;
+  const fresh = list.filter((item) => item !== last);
+  const pick = fresh[Math.floor(random() * fresh.length)];
   try {
-    localStorage.setItem(LAST_KEY, art);
+    localStorage.setItem(key, pick);
   } catch {
-    /* The next card may repeat this portrait. */
+    /* The next pick may repeat this one. */
   }
-  return art;
+  return pick;
 }
+
+/** One portrait for a calling card. */
+export const pickCallingCardArt = (random: () => number = Math.random) => pickFresh(MUGSHOTS, "envi9-calling-card-art", random);
+
+/** The pictures pressed into the calling card's wax seal. */
+export const SEALS: readonly string[] = [1, 2, 3].map((n) => `/images/seals/seal${n}.webp`);
+export const pickSeal = (random: () => number = Math.random) => pickFresh(SEALS, "envi9-calling-card-seal", random);
