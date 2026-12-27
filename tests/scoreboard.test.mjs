@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ApiError, createScoreboardClient, REQUEST_TIMEOUT_MS } from "../src/envi9/scoreboard/client.ts";
 import { describeSubmitError } from "../src/envi9/scoreboard/messages.ts";
-import { gameDuration, isValidScore, normalizePhone, validatePlayer } from "../src/envi9/scoreboard/validation.ts";
+import { fieldProblem, gameDuration, isValidScore, validatePlayer } from "../src/envi9/scoreboard/validation.ts";
 
 const json = (status, body, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
@@ -43,23 +43,23 @@ test("submitScore sends JSON with exactly the allowed keys", async () => {
   const { client, calls } = mockClient(() =>
     json(201, { success: true, data: { playerName: "A", college: "C", score: 5, submittedAt: "s", isPersonalBest: true, inTopThree: false, leaderboardRank: null } }),
   );
-  await client.submitScore({ sessionToken: "t", playerName: "A", phone: "9876543210", college: "C", score: 5, gameDurationSeconds: 12, extra: "nope" });
+  await client.submitScore({ sessionToken: "t", playerName: "A", pin: "4826", college: "C", score: 5, gameDurationSeconds: 12, extra: "nope" });
   assert.equal(calls[0].init.headers["Content-Type"], "application/json");
-  assert.deepEqual(Object.keys(JSON.parse(calls[0].init.body)).sort(), ["college", "gameDurationSeconds", "phone", "playerName", "score", "sessionToken"]);
-  await client.submitScore({ sessionToken: "t", playerName: "A", phone: "9876543210", college: "C", score: 5 });
+  assert.deepEqual(Object.keys(JSON.parse(calls[0].init.body)).sort(), ["college", "gameDurationSeconds", "pin", "playerName", "score", "sessionToken"]);
+  await client.submitScore({ sessionToken: "t", playerName: "A", pin: "4826", college: "C", score: 5 });
   assert.equal("gameDurationSeconds" in JSON.parse(calls[1].init.body), false);
 });
 
 test("error envelopes become ApiError with code, details and Retry-After", async () => {
   const { client } = mockClient(() =>
-    json(429, { success: false, error: { code: "RATE_LIMITED", message: "Slow down", details: [{ field: "phone", message: "bad" }, { nope: 1 }] } }, { "Retry-After": "42" }),
+    json(429, { success: false, error: { code: "RATE_LIMITED", message: "Slow down", details: [{ field: "pin", message: "bad" }, { nope: 1 }] } }, { "Retry-After": "42" }),
   );
   await assert.rejects(client.getLeaderboard(), (error) => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 429);
     assert.equal(error.code, "RATE_LIMITED");
     assert.equal(error.message, "Slow down");
-    assert.deepEqual(error.details, [{ field: "phone", message: "bad" }]);
+    assert.deepEqual(error.details, [{ field: "pin", message: "bad" }]);
     assert.equal(error.retryAfter, 42);
     return true;
   });
@@ -90,19 +90,18 @@ test("requests time out after ten seconds and honour caller aborts", async (t) =
   await assert.rejects(cancelled, { code: "ABORTED" });
 });
 
-test("phone numbers follow the server's Indian mobile rule", () => {
-  for (const ok of ["9876543210", "+91 98765 43210", "91-9876543210", "09876543210", "6000000000", "+919876543210"])
-    assert.equal(normalizePhone(ok)?.length, 10, ok);
-  for (const bad of ["5876543210", "987654321", "98765432100", "+1 9876543210", "98765abc10", ""]) assert.equal(normalizePhone(bad), null, bad);
+test("PINs follow the server's rule: 4 digits, none of the obvious ones", () => {
+  for (const ok of ["4826", "0912", "2468", "1212", "1235"]) assert.equal(fieldProblem("pin", ok), null, ok);
+  for (const bad of ["", "482", "48261", "48a6", "٤٨٢٦", "0000", "7777", "1234", "6789", "4321"]) assert.ok(fieldProblem("pin", bad), bad);
 });
 
 test("player validation trims and enforces length limits", () => {
-  const { errors, clean } = validatePlayer({ playerName: "  Asha ", phone: "98765 43210", college: " ABC College " });
+  const { errors, clean } = validatePlayer({ playerName: "  Asha ", pin: " 4826 ", college: " ABC College " });
   assert.deepEqual(errors, {});
-  assert.deepEqual(clean, { playerName: "Asha", phone: "9876543210", college: "ABC College" });
-  const bad = validatePlayer({ playerName: "   ", phone: "123", college: "x".repeat(121) });
-  assert.deepEqual(Object.keys(bad.errors).sort(), ["college", "phone", "playerName"]);
-  assert.ok(validatePlayer({ playerName: "x".repeat(51), phone: "9876543210", college: "C" }).errors.playerName);
+  assert.deepEqual(clean, { playerName: "Asha", pin: "4826", college: "ABC College" });
+  const bad = validatePlayer({ playerName: "   ", pin: "123", college: "x".repeat(121) });
+  assert.deepEqual(Object.keys(bad.errors).sort(), ["college", "pin", "playerName"]);
+  assert.ok(validatePlayer({ playerName: "x".repeat(51), pin: "4826", college: "C" }).errors.playerName);
 });
 
 test("score and duration limits", () => {
@@ -115,8 +114,8 @@ test("score and duration limits", () => {
 
 test("each server error maps to the right player-facing state", () => {
   const e = (code, extra = {}) => new ApiError(extra.status ?? 400, code, "server text", extra.details, extra.retryAfter ?? null);
-  const validation = describeSubmitError(e("VALIDATION_ERROR", { details: [{ field: "phone", message: "Bad phone" }, { field: "score", message: "Bad score" }] }));
-  assert.deepEqual(validation.fieldErrors, { phone: "Bad phone" });
+  const validation = describeSubmitError(e("VALIDATION_ERROR", { details: [{ field: "pin", message: "Bad PIN" }, { field: "score", message: "Bad score" }] }));
+  assert.deepEqual(validation.fieldErrors, { pin: "Bad PIN" });
   assert.match(validation.message, /Bad score/);
   assert.equal(validation.lock, false);
   assert.deepEqual(describeSubmitError(e("GAME_TOO_SHORT")), { message: "That game was too short to count.", fieldErrors: {}, lock: true, retry: false, waitSeconds: 0 });

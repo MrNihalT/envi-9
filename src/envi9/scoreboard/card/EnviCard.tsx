@@ -89,7 +89,7 @@ type Props = {
 
 /**
  * The ENVI 9 Joker certificate card, drawn from the card record and its seed. Click, Enter or Space flips it.
- * Names and colleges are React text: never inserted as markup. The phone number is never part of a card.
+ * Names and colleges are React text: never inserted as markup. The PIN is never part of a card.
  */
 export function EnviCard({ card, fit = "width", frontRef }: Props) {
   const [flipped, setFlipped] = useState(false);

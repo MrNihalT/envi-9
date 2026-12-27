@@ -94,7 +94,7 @@ async function signCard(page: Page) {
   await turnToSign(page);
   await field(page, "Name").fill("  Joker Fan  ");
   await primary(page).click();
-  await field(page, "WhatsApp / mobile").fill("+91 98765-43210");
+  await field(page, "Secret PIN").fill("4826");
   await primary(page).click();
   await field(page, "College").fill("Devagiri College");
   await primary(page).click();
@@ -137,22 +137,22 @@ test("Sign the card: validation, every recoverable error, then a top-three throw
   await expect(field(page, "Name")).toBeFocused();
   await expect(scene(page).locator(".go-msg[data-error]")).toHaveText(/Sign your name first\./);
 
-  // A bad phone gets a specific message and stays on its step.
+  // A bad PIN gets a specific message and stays on its step.
   await field(page, "Name").fill("  Joker Fan  ");
   await primary(page).click();
-  await field(page, "WhatsApp / mobile").fill("98765432");
+  await field(page, "Secret PIN").fill("48");
   await primary(page).click();
-  await expect(scene(page).locator(".go-msg[data-error]")).toHaveText(/Need 10 digits, you have 8\./);
-  await field(page, "WhatsApp / mobile").fill("5123456789");
+  await expect(scene(page).locator(".go-msg[data-error]")).toHaveText(/Need 4 digits, you have 2\./);
+  await field(page, "Secret PIN").fill("1234");
   await primary(page).click();
-  await expect(scene(page).locator(".go-msg[data-error]")).toHaveText(/Indian mobiles start with 6, 7, 8 or 9\./);
+  await expect(scene(page).locator(".go-msg[data-error]")).toHaveText(/Too easy to guess\. Pick another\./);
 
   // Typing game shortcut keys into the form neither mutes nor exits.
-  await field(page, "WhatsApp / mobile").press("m");
-  await field(page, "WhatsApp / mobile").press("Escape");
+  await field(page, "Secret PIN").press("m");
+  await field(page, "Secret PIN").press("Escape");
   await expect(scene(page)).toBeVisible();
 
-  await field(page, "WhatsApp / mobile").fill("+91 98765-43210");
+  await field(page, "Secret PIN").fill("4826");
   await primary(page).click();
   await field(page, "College").fill("Devagiri College");
   await primary(page).click();
@@ -160,12 +160,12 @@ test("Sign the card: validation, every recoverable error, then a top-three throw
   expect(api.submitted).toHaveLength(0);
 
   // Server VALIDATION_ERROR sends the player back to the field with the server's message.
-  api.scores.push(fail(400, "VALIDATION_ERROR", "Invalid", [{ field: "phone", message: "Server says this phone is invalid" }]));
+  api.scores.push(fail(400, "VALIDATION_ERROR", "Invalid", [{ field: "pin", message: "Server says this PIN is invalid" }]));
   await primary(page).click();
-  await expect(scene(page).locator(".go-field[data-invalid]")).toContainText("Server says this phone is invalid");
+  await expect(scene(page).locator(".go-field[data-invalid]")).toContainText("Server says this PIN is invalid");
   const body = api.submitted[0];
-  expect(Object.keys(body).sort()).toEqual(["college", "gameDurationSeconds", "phone", "playerName", "score", "sessionToken"]);
-  expect(body).toMatchObject({ playerName: "Joker Fan", phone: "9876543210", college: "Devagiri College", sessionToken: "v1.test.1" });
+  expect(Object.keys(body).sort()).toEqual(["college", "gameDurationSeconds", "pin", "playerName", "score", "sessionToken"]);
+  expect(body).toMatchObject({ playerName: "Joker Fan", pin: "4826", college: "Devagiri College", sessionToken: "v1.test.1" });
   expect(Number.isInteger(body.gameDurationSeconds) && (body.gameDurationSeconds as number) >= 1).toBe(true);
   expect(Number.isInteger(body.score)).toBe(true);
 
@@ -201,10 +201,10 @@ test("Sign the card: validation, every recoverable error, then a top-three throw
   await expect(scene(page).locator("form")).toHaveCount(0);
   await expect(primary(page)).toHaveText(/Play again/);
   await expect.poll(() => api.boardCalls).toBeGreaterThan(boardCallsBefore);
-  // The submitted number is never echoed on screen.
-  await expect(page.getByText("9876543210")).toHaveCount(0);
+  // The submitted PIN is never echoed on screen.
+  await expect(page.getByText("4826")).toHaveCount(0);
 
-  // Name and college are remembered; the phone number is not.
+  // Name and college are remembered; the PIN is not.
   const saved = await page.evaluate(() => localStorage.getItem("envi9-scoreboard-player"));
   expect(JSON.parse(saved!)).toEqual({ playerName: "Joker Fan", college: "Devagiri College" });
 });

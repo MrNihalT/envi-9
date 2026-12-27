@@ -2,7 +2,7 @@
 import { ApiError, CLIENT_ERROR } from "./client.ts";
 import type { FieldErrors, FieldName } from "./validation";
 
-const FIELDS: readonly FieldName[] = ["playerName", "phone", "college"];
+const FIELDS: readonly FieldName[] = ["playerName", "pin", "college"];
 
 export type SubmitFailure = {
   message: string;

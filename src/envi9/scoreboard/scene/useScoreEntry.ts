@@ -6,8 +6,8 @@ import { describeSubmitError } from "../messages";
 import type { GameSessionState } from "../useGameSession";
 import { fieldProblem, isValidScore, LIMITS, validatePlayer, type FieldErrors, type FieldName, type PlayerFields } from "../validation";
 
-export const FIELDS: readonly FieldName[] = ["playerName", "phone", "college"];
-/** Name and college are remembered on this device. The phone number never is. */
+export const FIELDS: readonly FieldName[] = ["playerName", "pin", "college"];
+/** Name and college are remembered on this device. The PIN never is: the next player on a shared screen would see it. */
 const REMEMBER_KEY = "envi9-scoreboard-player";
 
 function readRemembered(): PlayerFields {
@@ -15,11 +15,11 @@ function readRemembered(): PlayerFields {
     const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) ?? "{}") as Partial<PlayerFields>;
     return {
       playerName: typeof saved.playerName === "string" ? saved.playerName.slice(0, LIMITS.playerName) : "",
-      phone: "",
+      pin: "",
       college: typeof saved.college === "string" ? saved.college.slice(0, LIMITS.college) : "",
     };
   } catch {
-    return { playerName: "", phone: "", college: "" };
+    return { playerName: "", pin: "", college: "" };
   }
 }
 
@@ -35,7 +35,7 @@ export type SubmitOutcome = { outcome: "saved"; result: ScoreResult } | { outcom
 /** Form state for the calling card: values, per-field problems (shown once the player is done with a field) and submission. */
 export function useScoreEntry({ score, session }: { score: number; session: GameSessionState }) {
   const [values, setValues] = useState<PlayerFields>(readRemembered);
-  const [done, setDone] = useState<Record<FieldName, boolean>>({ playerName: false, phone: false, college: false });
+  const [done, setDone] = useState<Record<FieldName, boolean>>({ playerName: false, pin: false, college: false });
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<EntryStatus>({ kind: "idle" });
   const [now, setNow] = useState(() => Date.now());
@@ -43,10 +43,10 @@ export function useScoreEntry({ score, session }: { score: number; session: Game
 
   const problems = {
     playerName: fieldProblem("playerName", values.playerName),
-    phone: fieldProblem("phone", values.phone),
+    pin: fieldProblem("pin", values.pin),
     college: fieldProblem("college", values.college),
   };
-  const valid = { playerName: !problems.playerName, phone: !problems.phone, college: !problems.college };
+  const valid = { playerName: !problems.playerName, pin: !problems.pin, college: !problems.college };
   const shown: FieldErrors = {};
   for (const field of FIELDS) {
     const message = serverErrors[field] ?? (done[field] ? problems[field] : null);
@@ -73,7 +73,7 @@ export function useScoreEntry({ score, session }: { score: number; session: Game
 
   async function submit(): Promise<SubmitOutcome> {
     if (inFlight.current || locked || waiting || status.kind === "saved" || !session.token) return { outcome: "busy" };
-    setDone({ playerName: true, phone: true, college: true });
+    setDone({ playerName: true, pin: true, college: true });
     const { errors, clean } = validatePlayer(values);
     const field = FIELDS.find((name) => errors[name]);
     if (field) return { outcome: "invalid", field };
