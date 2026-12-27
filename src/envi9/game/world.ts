@@ -69,7 +69,7 @@ export type Decor = {
 const DECOR_HITS = { banner: 2, shutter: 4, neon: 3 } as const;
 
 /** Where the gun models' grips sit in the shoulder joint's frame: in the Joker's right hand. */
-const GUN_GRIP = { y: -0.03, z: -0.88 };
+export const GUN_GRIP = { y: -0.03, z: -0.88 };
 
 export type JokerRig = {
   root: THREE.Group;
@@ -1707,6 +1707,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
       joint.quaternion.copy(quaternion);
       if (joint === torso) joint.position.copy(position);
     });
+    for (const hip of [joints.LegR, joints.LegL]) Object.assign(hip.userData, { y: hip.position.y, z: hip.position.z });
 
     const hide = (group: THREE.Object3D) => group.children.forEach((child) => {
       if ((child as THREE.Mesh).isMesh && !child.userData.keep) child.visible = false;

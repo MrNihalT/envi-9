@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { AIM, BURST_WORDS, DECOR, GAME_CONFIG as C, GRENADE, INPUT, order, SHOTGUN, WEAPONS, WOUND, type Weapon } from "./config";
+import { AIM, BURST_WORDS, DECOR, GAME_CONFIG as C, GRENADE, INPUT, order, POSE, SHOTGUN, SHOULDER, WEAPONS, WOUND, type Weapon } from "./config";
 import type { Effects } from "./effects";
 import type { Enemies } from "./enemies";
 import type { Projectiles } from "./projectiles";
@@ -160,7 +160,8 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
    * Lands hits on each target in order: damage, combo, score, popups and knock-downs. `pierce` (the Long Laugh and
    * grenade blasts) ignores a riot shield.
    */
-  function strike(targets: Target[], damage: number, { big = false, aimed = false, wild = false, pierce = false, struck = g.struck } = {}) {
+  type Blow = { big?: boolean; aimed?: boolean; wild?: boolean; pierce?: boolean; struck?: Set<Enemy>; centre?: THREE.Vector3 };
+  function strike(targets: Target[], damage: number, { big = false, aimed = false, wild = false, pierce = false, struck = g.struck, centre }: Blow = {}) {
     targets.forEach(({ enemy: e, point, real }, i) => {
       const local = e.rig.hitbox.worldToLocal(point.clone());
       const guarded = e.rig.kind === "shield" && local.y < 0.1 && e.state !== "warn" && !pierce;
@@ -197,6 +198,11 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
       } else e.hp -= (wild && i > 0 ? C.chainDamage : damage) * (guarded ? C.shieldScale : 1);
       const gain = scoreHit(g, { damage: health - Math.max(0, e.hp), bullseye: precise, extra: i > 0, again });
       e.flash = g.clock + 165;
+      // Which side it caught them on: +1 is their left. A blast pushes from its centre.
+      const push = centre && e.rig.root.worldToLocal(centre.clone());
+      const side = Math.sign(push ? push.x : local.x) || 1;
+      const force = Math.min(1, 0.45 + damage / 10) * POSE.shove;
+      Object.assign(e.shove, { back: push && push.z < 0 ? -force : force, side: -side * force * 0.6 });
       const screen = g.toScreen(point);
       g.callbacks.onFeedback({ type: "popup", ...screen, text: (precise ? "Bullseye " : wound ? "Leg hit " : "") + "+" + gain });
       g.play(precise ? "perfect" : "hit");
@@ -204,18 +210,21 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
         g.down++;
         e.state = "hit";
         e.until = g.clock + 360;
+        const across = push && Math.abs(push.x) > Math.abs(push.z);
+        const kind = push ? (across ? "spin" : push.z < 0 ? "fold" : "thrown") : leg ? "fold" : big ? "thrown" : "spin";
+        Object.assign(e.fall, { kind, side });
         e.rig.alert.visible = false;
         g.callbacks.onFeedback({ type: "burst", ...screen, text: pick(BURST_WORDS), big });
       }
     });
   }
   /** Lobs a grenade from the launcher to the aimed spot on the ground (or the first prop in the way). */
-  function launchGrenade(from: THREE.Vector3) {
+  function launchGrenade(from: THREE.Vector3, barrel: THREE.Vector3) {
     const direct = shotAt(g.aim.x, g.aim.y, g.coarse);
     if (!direct.hit) updateAimPoint();
     const aimed = direct.hit?.point ?? g.aimPoint;
     const mark = g.obstacle(from, aimed)?.point ?? aimed;
-    projectiles.lob(from, tmp.set(mark.x, 0.17, Math.min(mark.z, g.z - 1.5)));
+    projectiles.lob(barrel, tmp.set(mark.x, 0.17, Math.min(mark.z, g.z - 1.5)));
   }
   /** Everyone in range, scenery included. A grenade that catches nobody breaks the streak. */
   function blowGrenade(centre: THREE.Vector3) {
@@ -230,7 +239,7 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
     g.callbacks.onFeedback({ type: "blast", ...at, r: Math.max(24, Math.abs(edge.x - at.x)) });
     g.callbacks.onFeedback({ type: "burst", ...at, text: "KA-BOOM!", big: true });
     g.play("blast");
-    g.kick = 1;
+    g.jolt(0.05, 0.07, 120);
     for (const d of decorLeft()) {
       const at = d.proxy.getWorldPosition(new THREE.Vector3());
       if (Math.hypot(at.x - centre.x, at.z - centre.z) <= GRENADE.radius + 1.2 && at.y < 4.5) hitDecor(d, at, undefined, true);
@@ -241,7 +250,7 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
     }
     g.landed++;
     g.pullsLanded++;
-    strike(targets, WEAPONS.grenade.damage, { big: true, pierce: true, struck: new Set() });
+    strike(targets, WEAPONS.grenade.damage, { big: true, pierce: true, struck: new Set(), centre });
   }
 
   /* ---------------------------------------------------------------- trigger, weapons, reloading */
@@ -254,15 +263,19 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
     const shotgun = g.weapon === "shotgun",
       sniper = g.weapon === "sniper";
     const j = g.world.joker;
-    g.jokerAnim.heavy = shotgun || sniper || g.weapon === "grenade";
+    const { kick, reach } = g.arsenal.spec;
+    g.jokerAnim.gun = g.weapon;
     const muzzle =
       shotgun ? j.shotgunMuzzle : g.weapon === "burst" ? j.burstMuzzle : sniper ? j.sniperMuzzle : g.weapon === "grenade" ? j.launcherMuzzle : j.muzzle;
     g.jokerAnim.shootT = g.clock;
-    const from = effects.fire(muzzle, shotgun || sniper ? 1.25 : 0.62);
+    const barrel = effects.fire(muzzle, shotgun || sniper ? 1.25 : 0.62);
+    // Shots are judged from a fixed point at his shoulder, so no pose can change what they hit.
+    const from = new THREE.Vector3(SHOULDER.x, SHOULDER.y - SHOULDER.duck * g.duck, SHOULDER.z).add(j.root.position);
+    from.addScaledVector(tmp.subVectors(g.aimPoint, from).normalize(), reach);
+    g.jolt(kick.camera, kick.jolt, kick.settle);
     if (g.weapon === "grenade") {
-      launchGrenade(from);
+      launchGrenade(from, barrel);
       g.play("blast", 1);
-      g.kick = 0.8;
       g.shots++;
       return;
     }
@@ -279,13 +292,12 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
     const targets = candidates.filter((t) => !g.obstacle(from, t.point));
     // arsenal.queued already counts this round off: +1 is the rounds left in the volley, this one included.
     g.play(shotgun ? "blast" : g.weapon === "burst" ? "burst" : "shoot", g.arsenal.queued + 1);
-    g.kick = shotgun ? 1 : sniper ? 0.85 : 0.38;
     g.shots++;
     const at = { x: g.aim.x * g.size.w, y: g.aim.y * g.size.h };
     if (shotgun) g.callbacks.onFeedback({ type: "blast", ...at, r: spreadPixels() });
     const ends = targets.map((t) => t.point);
     if (post || !ends.length) ends.push(impact?.point ?? g.aimPoint);
-    effects.drawTracers(from, ends);
+    effects.drawTracers(barrel, ends);
     if (post) {
       damagePost(post, impact.point);
       landed();
@@ -342,6 +354,7 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
       g.pulls++;
       g.struck.clear();
       if (g.hiding) g.exposeUntil = g.clock + C.peekDuration;
+      if (g.duck > 0.1) g.jokerAnim.readyT = g.clock;
       g.arsenal.step(g.clock, fireRound);
     }
   };

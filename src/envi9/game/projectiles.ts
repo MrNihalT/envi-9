@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { GAME_CONFIG as C, GRENADE } from "./config";
+import { GAME_CONFIG as C, GRENADE, OFFICER_MUZZLE, POSE } from "./config";
 import type { Effects } from "./effects";
 import { STEP } from "./loop";
 import { clamp01, isFlank, type Enemy, type Game } from "./state";
@@ -8,6 +8,7 @@ import { clamp01, isFlank, type Enemy, type Game } from "./state";
 export function createProjectiles(g: Game, effects: Effects) {
   const { scene } = g;
   const tmp = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
   const boltMaterial = new THREE.MeshBasicMaterial({ color: 0xffb34d, toneMapped: false });
   const boltShape = new THREE.CylinderGeometry(0.026, 0.048, 0.88, 5).rotateX(Math.PI / 2);
   const bolts = Array.from({ length: 8 }, () => {
@@ -36,8 +37,9 @@ export function createProjectiles(g: Game, effects: Effects) {
   function launch(e: Enemy) {
     const b = bolts.find((b) => !b.mesh.visible);
     if (!b) return;
-    b.start.set(0, -1, 0.1);
-    e.rig.armR!.localToWorld(b.start);
+    // From where his gun is held up, whatever his arms and back are doing just now.
+    b.start.set(OFFICER_MUZZLE.x, OFFICER_MUZZLE.y, OFFICER_MUZZLE.z).multiply(e.rig.root.scale);
+    b.start.applyAxisAngle(UP, e.rig.root.rotation.y).add(e.rig.root.position);
     b.end.copy(g.world.joker.root.position);
     // Aim is committed at discharge. Low follow-up shots can strike the barricade.
     b.end.y = (e.state === "salvo" ? 1.04 : 1.72) - g.duck * 1.14;
@@ -102,6 +104,9 @@ export function createProjectiles(g: Game, effects: Effects) {
         g.combo = 0;
         g.immune = g.clock + C.impactGrace;
         g.jokerAnim.sulkT = g.clock;
+        // The bolt pushes him the way it was going.
+        tmp.subVectors(b.end, b.start).setY(0).normalize();
+        Object.assign(g.jokerAnim.shove, { back: tmp.z * POSE.shove, side: tmp.x * POSE.shove });
         g.play("lifeLost");
         g.callbacks.onFeedback({ type: "lifeLost" });
         if (!g.lives) return true;

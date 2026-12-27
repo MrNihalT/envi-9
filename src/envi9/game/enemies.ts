@@ -1,10 +1,13 @@
 import * as THREE from "three";
-import { CAST, FLOOR, GAME_CONFIG as C, OFFICER, ROLES, type EnemyKind } from "./config";
+import { CAST, FALLS, FLOOR, GAITS, GAME_CONFIG as C, OFFICER, POSE, ROLES, type EnemyKind } from "./config";
+import { stepGait } from "./gait";
 import type { Projectiles } from "./projectiles";
 import { clamp01, damp, isFlank, type Enemy, type Game } from "./state";
 
 /** Who walks on, where they stand, and when they shoot. */
 export function createEnemies(g: Game, projectiles: Projectiles) {
+  // Falling, a body twists about its own length first and then goes over.
+  for (const e of g.enemies) e.rig.body.rotation.order = "ZXY";
   // All arrivals follow the same passable corridor from a side alley.
   function arrive(e: Enemy) {
     const side = e.lane || (e.cycle % 2 ? -1 : 1);
@@ -37,7 +40,8 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
     e.hp = CAST[kind].hp;
     e.wounds.leg = false;
     e.stunUntil = 0;
-    e.rig.body.position.y = 0;
+    e.rig.body.position.set(0, 0, 0);
+    e.shove.back = e.shove.side = 0;
     e.rig.spine.rotation.set(0, 0, 0);
     e.rig.head.rotation.y = 0;
     for (const arm of [e.rig.armL, e.rig.armR]) if (arm) arm.rotation.x = arm.rotation.z = 0;
@@ -176,7 +180,9 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
       s = (g.clock - e.born) * 0.001 * type.speed;
     const p = r.root.position;
     const { hideX, opening, back, front } = postPosition(e.lane, e.cycle);
-    let walking = false;
+    let walking = false,
+      vx = 0,
+      vz = 0;
     let heading = Math.atan2(g.x - p.x, g.z - p.z);
     // Axis-aligned waypoints keep the rig clear of the whole locker, even on long frames.
     const walkTo = (tx: number, tz: number, rate = 5) => {
@@ -185,14 +191,18 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
       const distance = Math.hypot(dx, dz);
       const step = k * rate * (0.6 + 0.4 * type.speed) * (e.wounds.leg ? 0.45 : 1);
       if (distance <= step) {
+        vx = dx / k;
+        vz = dz / k;
         p.x = tx;
         p.z = tz;
         return true;
       }
       walking = true;
       if (e.state !== "withdraw") heading = Math.atan2(dx, dz);
-      p.x += (dx * step) / distance;
-      p.z += (dz * step) / distance;
+      vx = (dx * step) / distance / k;
+      vz = (dz * step) / distance / k;
+      p.x += vx * k;
+      p.z += vz * k;
       return false;
     };
     /** How long this one stands in the open. */
@@ -296,17 +306,46 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
     const height = kind === "elite" ? 1.16 : kind === "sneaky" ? 0.91 : kind === "heavy" ? 1.06 : 1;
     r.root.scale.setScalar(height);
     r.root.rotation.y = damp(r.root.rotation.y, heading, 13, k);
-    r.body.rotation.z = damp(r.body.rotation.z, e.state === "hit" ? 1.5 : 0, 10, k);
+    if (e.state === "hit") {
+      const { tilt, back: over, twist, slide } = FALLS[e.fall.kind];
+      r.body.rotation.set(
+        damp(r.body.rotation.x, over, 12, k),
+        damp(r.body.rotation.y, twist * e.fall.side, 12, k),
+        damp(r.body.rotation.z, tilt * e.fall.side, 12, k),
+      );
+      r.body.position.z = damp(r.body.position.z, -slide, 12, k);
+    }
     const kneeling = stunned && e.wounds.leg;
-    // Legs: a kneel while the leg wound stuns them, then a short, uneven stride on the bad leg.
-    const stride = Math.sin(s * 13);
-    g.walk(r.root, kneeling ? 0.95 : walking ? stride * (e.wounds.leg ? (stride > 0 ? 0.62 : 0.22) : 0.56) : 0);
-    // Body height: down on one knee, or a dip each time weight lands on the wounded leg.
-    const dip = kneeling ? -0.44 : e.wounds.leg ? (walking ? -Math.max(0, stride) * 0.17 : -0.05) : 0;
-    r.body.position.y = damp(r.body.position.y, dip, kneeling ? 14 : 9, k);
-    r.spine.rotation.x = damp(r.spine.rotation.x, e.flash > g.clock ? -0.17 : kneeling ? 0.38 : 0, 10, k);
+    // Legs: a kneel while the leg wound stuns them, otherwise a stride that follows the ground they cover.
+    const still = g.options.reducedMotion;
+    const hips = g.legs(r.root);
+    const limping = e.wounds.leg && walking;
+    let dip = 0;
+    if (kneeling) {
+      hips[0].rotation.set(0.95, 0, 0);
+      hips[1].rotation.set(-0.95, 0, 0);
+      e.gait.weight = hips[0].userData.lift = hips[1].userData.lift = 0;
+    } else {
+      const sin = Math.sin(r.root.rotation.y),
+        cos = Math.cos(r.root.rotation.y);
+      const landed = stepGait(e.gait, hips, e.wounds.leg ? GAITS.limp : GAITS.officer, vx * sin + vz * cos, vx * cos - vz * sin, height, k);
+      if (landed) g.play("patter");
+      // The hips sink as the legs spread, and further each time weight lands on the wounded leg.
+      if (!still) dip = e.gait.dip + (limping ? Math.max(0, e.gait.swing) * 0.15 : 0);
+    }
+    if (e.wounds.leg) dip += 0.05;
+    for (const hip of hips) hip.position.y = hip.userData.y + hip.userData.lift - dip;
+    r.spine.position.y = 1 - dip;
+    // Down on one knee the whole body drops, and what can be hit drops with it.
+    r.body.position.y = damp(r.body.position.y, kneeling ? -0.44 : e.state === "hit" ? 0.16 : 0, kneeling ? 14 : 9, k);
+    // A hit knocks the upper body away from the shot; it springs back. Walking leans them into the way they go.
+    e.shove.back = damp(e.shove.back, 0, POSE.shoveRate, k);
+    e.shove.side = damp(e.shove.side, 0, POSE.shoveRate, k);
+    const ahead = still ? 0 : (vx * Math.sin(r.root.rotation.y) + vz * Math.cos(r.root.rotation.y)) * 0.022;
+    r.spine.rotation.x = damp(r.spine.rotation.x, kneeling ? 0.38 : (still ? 0 : -e.shove.back) + ahead, 16, k);
     // A leg wound leans them over the bad leg.
-    r.spine.rotation.z = damp(r.spine.rotation.z, e.wounds.leg ? 0.18 + (walking ? Math.max(0, stride) * 0.16 : 0) : 0, 10, k);
+    const limp = e.wounds.leg ? 0.18 + (limping && !still ? Math.max(0, e.gait.swing) * 0.16 : 0) : 0;
+    r.spine.rotation.z = damp(r.spine.rotation.z, limp - (still ? 0 : e.shove.side), 14, k);
     r.head.rotation.y = warning || stunned ? 0 : Math.sin(s * 3) * 0.32;
     r.face.brows.rotation.z = warning ? 0.14 : 0;
     r.flash[0].opacity = clamp01((e.flash - g.clock) / 165) * 0.62;

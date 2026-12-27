@@ -10,7 +10,7 @@ import jesterGunUrl from "./jesterGun.mp3?url";
  * repeats of the same cue are rate limited. Until a gunshot has decoded (or if it fails) that shot is synthesized.
  * A laugh asked for before its recording is ready (the round's opening "HAHAHA") waits briefly for it instead.
  */
-export type Cue = "burst" | "siren" | "step" | "radio" | "incoming" | "block" | "city" | "shoot" | "blast" | "reload" | "empty" | "hit" | "perfect" | "miss" | "emerge" | "retreat" | "combo" | "warning" | "lifeLost" | "laugh" | "gameOver" | "button";
+export type Cue = "burst" | "siren" | "step" | "patter" | "radio" | "incoming" | "block" | "city" | "shoot" | "blast" | "reload" | "empty" | "hit" | "perfect" | "miss" | "emerge" | "retreat" | "combo" | "warning" | "lifeLost" | "laugh" | "gameOver" | "button";
 
 export function createGameAudio() {
   let context: AudioContext | null = null;
@@ -161,6 +161,8 @@ export function createGameAudio() {
     switch (cue) {
       case "city": hiss(340, 520, t, 3.1, .042); tone("sine", 67, 66, t, 3, .026); break;
       case "step": hiss(390, 90, t, .12, .29); break;
+      // An officer's boots: a hint of where they are going, well under everything else.
+      case "patter": hiss(300, 110, t, .07, .05); break;
       case "radio": hiss(1400, 1000, t, .42, .13); tone("square", 850, 810, t + .42, .08, .05); break;
       case "siren":
         for (let i=0;i<3;i++) {

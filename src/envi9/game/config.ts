@@ -24,16 +24,61 @@ export const GAME_CONFIG = {
   chainInterrupt: 1350,
   burstGap: 170,
   crouchSpeed: 13,
-  moveSpeed: 5,
-  sprintSpeed: 8,
   peekDuration: 540,
   rewardEvery: 5,
   precision: 0.21,
   shieldScale: 0.5,
   comboSteps: [3, 5, 8],
-  /** How far the Joker turns into a sidestep, in radians per unit of speed. */
-  turnIntoMove: 0.033,
 };
+/**
+ * The Joker's footwork: top speed, how fast he gets there and how fast he brakes (units per second, and per second
+ * squared). One position over takes about 0.93 s walking and 0.58 s sprinting. `turn`: how far his hips face the way
+ * he goes, in radians.
+ */
+export const MOVES = {
+  walk: { speed: 6, start: 60, brake: 24, turn: 0.55 },
+  sprint: { speed: 10, start: 110, brake: 62, turn: 1.15 },
+};
+/**
+ * Strides, driven by distance covered. `reach`: how far a foot lands ahead of the hip; `duty`: the share of a cycle it
+ * spends on the ground (under a half, he leaves the ground between steps).
+ */
+export type GaitStyle = { reach: number; duty: number };
+export const GAITS = {
+  walk: { reach: 0.5, duty: 0.46 },
+  sprint: { reach: 0.66, duty: 0.34 },
+  officer: { reach: 0.46, duty: 0.4 },
+  limp: { reach: 0.3, duty: 0.52 },
+} satisfies Record<string, GaitStyle>;
+/** `still`: slower than this is standing. `settle`: how quickly the legs come together. `lift`, `dip`: foot and hip height. */
+export const GAIT = { still: 0.35, settle: 16, lift: 0.12, dip: 0.4 };
+/** Poses that only show: none of these moves a hitbox, the Joker's position or where a shot leaves from. */
+export const POSE = {
+  /** Lean per unit of speed gained or lost lately, and how long "lately" is (a damping rate). */
+  lean: 0.035,
+  leanRate: 7,
+  /** Sliding into cover: ms, and how far back he starts. */
+  slide: { time: 280, back: 0.42, lean: 0.3 },
+  /** The dip before he stands up to shoot. */
+  ready: { time: 150, dip: 0.09 },
+  peekLean: 0.24,
+  /** How far a hit knocks a body off its line (radians), and how fast it comes back. */
+  shove: 0.34,
+  shoveRate: 6,
+};
+/** The three ways an enemy goes down, chosen by what hit them and from which side. */
+export const FALLS = {
+  /** Spins off towards the side away from the shot. */
+  spin: { tilt: 1.35, back: -0.25, twist: 1.5, slide: 0.25 },
+  /** Thrown flat on their back: shotgun, rifle and grenade. */
+  thrown: { tilt: 0, back: -1.5, twist: 0, slide: 1.1 },
+  /** Folds forward: a last shot to the legs. */
+  fold: { tilt: 0.15, back: 1.4, twist: 0, slide: -0.15 },
+};
+/** Where the Joker's shots start from, relative to him: his shoulder, then `reach` towards the target (WEAPONS). */
+export const SHOULDER = { x: 0.26, y: 1.85, z: 0.02, duck: 0.83 };
+/** The same for an officer with his gun up. */
+export const OFFICER_MUZZLE = { x: 0.37, y: 1.75, z: 1 };
 /** The simulation runs at a fixed rate. `jump`: a larger move than this in one step is a cut, not a movement. */
 export const LOOP = { rate: 60, maxSteps: 6, jump: 1 };
 /**
@@ -58,6 +103,10 @@ export const DECOR = {
  * further (cover still blocks them), and a drag moves the reticle a little faster than the finger.
  */
 export const AIM = { x: [0.03, 0.97], y: [0.1, 0.93], touchReach: 16, dragGain: 1.15 } as const;
+/**
+ * `kick` is how each gun feels: how far it slides back and flips up, how hard it pushes his body, and how long that
+ * takes to settle (`time`, ms); then how far the view tips up and jolts back, and how long that takes (`settle`, ms).
+ */
 export const WEAPONS = {
   pistol: {
     name: "Trick Revolver",
@@ -66,10 +115,12 @@ export const WEAPONS = {
     reload: 850,
     delay: 245,
     damage: 2,
+    reach: 1.27,
+    kick: { slide: 0.09, flip: 0.42, body: 0.04, time: 70, camera: 0.022, jolt: 0.02, settle: 60 },
     reward: 2,
     bonus: [10, 10, 11, 11, 11, 11],
   },
-  shotgun: { name: "Shotgun", capacity: 6, reserve: 18, reload: 1650, delay: 720, damage: 4, reward: 1, bonus: [0, 1, 1, 1, 1, 2] },
+  shotgun: { name: "Shotgun", capacity: 6, reserve: 18, reload: 1650, delay: 720, damage: 4, reach: 1.6, kick: { slide: 0.2, flip: 0.5, body: 0.15, time: 150, camera: 0.075, jolt: 0.09, settle: 105 }, reward: 1, bonus: [0, 1, 1, 1, 1, 2] },
   burst: {
     name: "Jester Burst",
     capacity: 24,
@@ -77,13 +128,15 @@ export const WEAPONS = {
     reload: 1400,
     delay: 410,
     damage: 1,
+    reach: 1.25,
+    kick: { slide: 0.06, flip: 0.14, body: 0.025, time: 45, camera: 0.012, jolt: 0.03, settle: 40 },
     reward: 3,
     bonus: [6, 6, 9, 9, 9, 12],
   },
   /** Hold to scope: time slows while the trigger is held, and the round fires on release (or when the focus meter runs dry). */
-  sniper: { name: "Long Laugh", capacity: 4, reserve: 12, reload: 1900, delay: 650, damage: 10, reward: 1, bonus: [0, 1, 1, 1, 1, 1] },
+  sniper: { name: "Long Laugh", capacity: 4, reserve: 12, reload: 1900, delay: 650, damage: 10, reach: 1.92, kick: { slide: 0.3, flip: 0.24, body: 0.12, time: 240, camera: 0.06, jolt: 0.05, settle: 190 }, reward: 1, bonus: [0, 1, 1, 1, 1, 1] },
   /** Lobs a grenade at the aim point; it lands, then blows after GRENADE.fuse and hits everyone in range. */
-  grenade: { name: "Gag Grenade", capacity: 3, reserve: 6, reload: 2100, delay: 800, damage: 6, reward: 1, bonus: [0, 0, 1, 1, 1, 1] },
+  grenade: { name: "Gag Grenade", capacity: 3, reserve: 6, reload: 2100, delay: 800, damage: 6, reach: 1.23, kick: { slide: 0.13, flip: 0.4, body: 0.1, time: 190, camera: 0.03, jolt: 0.07, settle: 130 }, reward: 1, bonus: [0, 0, 1, 1, 1, 1] },
 };
 /** Slow motion spends a focus meter of `hold` real ms; it refills at `refill` ms per ms of play out of the scope. */
 export const SNIPER = { hold: 3000, timeScale: 0.25, refill: 0.5 };

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { Arsenal } from "./arsenal";
 import type { Cue } from "./audio";
-import { CAST, GAME_CONFIG as C, SNIPER, streetZ, survivalWave, type EnemyKind, type Weapon } from "./config";
+import { CAST, FALLS, GAME_CONFIG as C, SNIPER, streetZ, survivalWave, type EnemyKind, type Weapon } from "./config";
+import { createGait, type Gait } from "./gait";
 import type { EnemyRig, buildWorld } from "./world";
 
 export type Phase = "title" | "playing" | "paused" | "ending" | "over";
@@ -81,6 +82,11 @@ export type Enemy = {
   wounds: { leg: boolean };
   /** The leg wound stuns them until this clock time; officers then fight back. */
   stunUntil: number;
+  gait: Gait;
+  /** How a hit pushes the upper body: `back` away from the Joker, `side` across. It springs back. */
+  shove: { back: number; side: number };
+  /** How they went down. */
+  fall: { kind: keyof typeof FALLS; side: number };
 };
 
 export type Target = { enemy: Enemy; point: THREE.Vector3; real?: boolean };
@@ -174,6 +180,14 @@ export class Game {
 
   lane = 0;
   x = 0;
+  /** Speed along and down the street, in units a second, and the same a moment ago (the difference is his lean). */
+  vx = 0;
+  vz = 0;
+  drift = 0;
+  driftZ = 0;
+  /** How far his hips have turned away from where his chest faces. */
+  twist = 0;
+  readonly gait = createGait();
   z = streetZ(0);
   duck = 0;
   hiding = false;
@@ -185,7 +199,6 @@ export class Game {
   coverHeld = false;
   exposeUntil = 0;
   immune = 0;
-  nextStep = 0;
   ambient = 0;
 
   arsenal = new Arsenal();
@@ -214,9 +227,21 @@ export class Game {
   pullLanded = false;
   /** The next hit of this Jester volley can arc to other enemies. */
   charged = false;
-  /** Camera kick, 0-1. */
-  kick = 0;
-  readonly jokerAnim = { shootT: -1e9, cheerT: -1e9, sulkT: -1e9, heavy: false, final: false };
+  /** How far the view is tipped up and jolted back, and how quickly it settles (ms). Only drawn: aim uses the steady camera. */
+  readonly kick = { tilt: 0, back: 0, settle: 70 };
+  readonly jokerAnim = {
+    shootT: -1e9,
+    cheerT: -1e9,
+    sulkT: -1e9,
+    /** When he last dropped into cover, and last began to stand up for a shot. */
+    coverT: -1e9,
+    readyT: -1e9,
+    /** The gun that fired last. */
+    gun: "pistol" as Weapon,
+    /** How a bolt pushed him, springing back. */
+    shove: { back: 0, side: 0 },
+    final: false,
+  };
 
   private readonly hips: Map<THREE.Object3D, THREE.Object3D[]>;
   private readonly sight = new THREE.Raycaster();
@@ -246,6 +271,9 @@ export class Game {
       born: 0,
       wounds: { leg: false },
       stunUntil: 0,
+      gait: createGait(),
+      shove: { back: 0, side: 0 },
+      fall: { kind: "thrown", side: 1 },
     }));
     this.hips = new Map(
       [this.world.joker.root, ...this.world.enemies.map((rig) => rig.root)].map((root) => [
@@ -253,6 +281,8 @@ export class Game {
         [root.getObjectByName("leftHip")!, root.getObjectByName("rightHip")!],
       ]),
     );
+    // Where each hip sits at rest. The Joker's own model moves his when it loads (world.ts).
+    for (const hips of this.hips.values()) for (const { userData, position } of hips) Object.assign(userData, { y: position.y, z: position.z, lift: 0 });
   }
 
   /** Back to the first second of a new round; the engine then sets up the first street. */
@@ -260,7 +290,7 @@ export class Game {
     this.random = seeded(seed);
     this.steps = this.clock = this.score = this.combo = this.bestCombo = this.hits = this.shots = this.landed = 0;
     this.escaped = this.wounded = this.smashed = this.blocked = this.chains = 0;
-    this.immune = this.lastAttack = this.nextOrder = this.nextStep = this.ambient = this.kick = 0;
+    this.immune = this.lastAttack = this.nextOrder = this.ambient = 0;
     this.lives = C.startingLives;
     this.pulls = this.pullsLanded = 0;
     this.early = null;
@@ -269,7 +299,11 @@ export class Game {
     this.focus = SNIPER.hold;
     this.scoped = this.coverHeld = this.sprint = this.charged = this.volleyLanded = false;
     this.arsenal = new Arsenal();
-    Object.assign(this.jokerAnim, { shootT: -1e9, cheerT: -1e9, sulkT: -1e9, heavy: false, final: false });
+    Object.assign(this.jokerAnim, { shootT: -1e9, cheerT: -1e9, sulkT: -1e9, coverT: -1e9, readyT: -1e9, gun: "pistol", final: false });
+    Object.assign(this.jokerAnim.shove, { back: 0, side: 0 });
+    Object.assign(this.gait, createGait());
+    this.vx = this.vz = this.drift = this.driftZ = this.twist = 0;
+    Object.assign(this.kick, { tilt: 0, back: 0 });
     this.aim.x = 0.5;
     this.aim.y = 0.45;
   }
@@ -323,10 +357,8 @@ export class Game {
   legs(root: THREE.Object3D) {
     return this.hips.get(root)!;
   }
-  walk(root: THREE.Object3D, swing: number) {
-    const [a, b] = this.legs(root);
-    a.rotation.x = swing;
-    b.rotation.x = -swing;
+  jolt(tilt: number, back: number, settle: number) {
+    Object.assign(this.kick, { tilt, back, settle });
   }
   quip(text: string) {
     this.callbacks.onFeedback({ type: "quip", text });

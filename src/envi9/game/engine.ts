@@ -203,17 +203,23 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     g.steps++;
     g.vt += STEP;
     if (g.phase === "playing" || g.phase === "ending") g.clock += STEP;
-    const { stride, arrived } = player.movement(STEP);
+    const { pace, arrived } = player.movement(STEP);
     if (arrived) begin(g.index + 1);
-    player.placeCamera(stride);
-    g.kick *= Math.exp(-STEP / 70);
+    player.placeCamera(pace);
+    const { kick } = g;
+    const settling = Math.exp(-STEP / kick.settle);
+    kick.tilt *= settling;
+    kick.back *= settling;
+    const still = options.reducedMotion;
+    shake.position.set(0, still ? 0 : Math.sin(g.gait.phase * Math.PI * 4) * pace * 0.04, still ? 0 : kick.back);
+    shake.rotation.x = still ? 0 : kick.tilt;
     if (g.phase === "playing") playStep();
     else if (g.phase === "ending" && g.clock - g.endAt > 1700) {
       if (!silent) told.onResults(results(g));
       setPhase("over");
     }
     combat.updateAimPoint();
-    joker.animate(STEP, stride);
+    joker.animate(STEP, pace);
     world.update(g.vt, STEP, options.reducedMotion);
     settle();
     effects.update(STEP);
@@ -227,8 +233,11 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
 
   /* ---------------------------------------------------------------- drawing */
   const j = world.joker;
+  /** Camera shake: added to the view only while a frame is drawn, so it never moves the aim. */
+  const shake = new THREE.Object3D();
   const blender = createBlender([
     camera,
+    shake,
     ...[j.root, j.torso, j.head, j.shoulder, j.leftArm, j.tails, j.gun, j.shotgun, j.burst, j.sniper, j.launcher, ...g.legs(j.root)],
     ...world.enemies.flatMap(({ root, body, spine, head, armL, armR }) =>
       [root, body, spine, head, armL, armR, ...g.legs(root)].filter((o): o is THREE.Object3D => !!o),
@@ -237,6 +246,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   ]);
   const render = (alpha: number) => {
     blender.show(alpha);
+    camera.position.y += shake.position.y;
+    camera.position.z += shake.position.z;
+    camera.rotation.x += shake.rotation.x;
     renderer.render(scene, camera);
     if (blender.restore()) settle();
   };
