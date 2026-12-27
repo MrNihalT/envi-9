@@ -1,0 +1,64 @@
+[
+ {
+  "profile": "novice",
+  "runs": 200,
+  "wave": 6,
+  "middleHalf": "5-6",
+  "most": 8,
+  "seconds": 171,
+  "score": 7550,
+  "accuracy": 51,
+  "ammo": "17/23/96/16/9",
+  "dryBefore10": 0,
+  "fates": {
+   "lost all lives": 200
+  }
+ },
+ {
+  "profile": "average",
+  "runs": 200,
+  "wave": 15,
+  "middleHalf": "13-18",
+  "most": 28,
+  "seconds": 405,
+  "score": 49625,
+  "accuracy": 68,
+  "ammo": "26/21/96/12/9",
+  "dryBefore10": 0,
+  "fates": {
+   "lost all lives": 200
+  }
+ },
+ {
+  "profile": "expert",
+  "runs": 200,
+  "wave": 56,
+  "middleHalf": "52-57",
+  "most": 60,
+  "seconds": 1800,
+  "score": 500600,
+  "accuracy": 84,
+  "ammo": "51/7/96/4/9",
+  "dryBefore10": 0,
+  "fates": {
+   "still playing": 135,
+   "lost all lives": 65
+  }
+ },
+ {
+  "profile": "marksman",
+  "runs": 200,
+  "wave": 38,
+  "middleHalf": "37-39",
+  "most": 40,
+  "seconds": 1800,
+  "score": 203475,
+  "accuracy": 54,
+  "ammo": "3/5/72/5/9",
+  "dryBefore10": 0,
+  "fates": {
+   "still playing": 190,
+   "out of ammunition": 10
+  }
+ }
+]

@@ -59,6 +59,7 @@
 .jg-actions button:hover { transform:translateY(-2px); }
 .jg-actions button:active { transform:translate(3px,3px); box-shadow:1px 1px var(--jg-ink); }
 .joker-game .jg-start:hover { background:var(--jg-gold); }
+.joker-game .jg-start:disabled { background:var(--jg-ink); color:var(--jg-neon); cursor:progress; }
 .joker-game .jg-ghost:hover { background:var(--jg-ink); color:var(--jg-white); }
 
 /* A printed playbill beside the street on wide screens. */
@@ -227,7 +228,7 @@
   position:absolute; left:50%; transform:translateX(-50%) rotate(-2deg); top:calc(var(--jg-top) + 5rem);
   padding:.45rem 1rem; box-shadow:4px 4px var(--jg-ink); color:var(--jg-ink); background:var(--jg-neon);
   font:400 clamp(1.25rem,4vmin,2.4rem)/1.05 var(--jg-display); letter-spacing:.04em;
-  width:max-content; max-width:94%; animation:jg-signal .22s ease-out;
+  width:max-content; max-width:94%; text-align:center; text-wrap:balance; animation:jg-signal .22s ease-out;
 }
 .jg-banner[data-threat=true] { background:var(--jg-red); color:var(--jg-white); }
 @keyframes jg-signal { from { opacity:0; transform:translateX(-50%) scale(.85); } }
@@ -342,8 +343,8 @@
 .jg-scope { position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 46%, transparent 0 34%, #0a0612cc 62%, #0a0612f2 100%); animation:jg-fade .15s ease-out; }
 .jg-scope span { position:absolute; left:50%; top:calc(var(--jg-top) + 5.4rem); transform:translateX(-50%); padding:.3rem .7rem; background:var(--jg-ink); color:#ffd36a; border:2px solid #ffd36a;
   font:700 .78rem/1 var(--jg-mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
-.jg-scope i { position:absolute; left:20%; right:20%; top:calc(var(--jg-top) + 7.3rem); height:6px; background:#ffd36a; border:2px solid var(--jg-ink); transform-origin:left; animation:jg-scope 3s linear forwards; }
-@keyframes jg-scope { to { transform:scaleX(0); } }
+.jg-scope i { position:absolute; left:20%; right:20%; top:calc(var(--jg-top) + 7.3rem); height:10px; background:#0a0612cc; border:2px solid var(--jg-ink); }
+.jg-scope i b { display:block; height:100%; background:#ffd36a; transform-origin:left; }
 @keyframes jg-fade { from { opacity:0; } }
 
 /* ---------------------------------------------------------------- touch controls

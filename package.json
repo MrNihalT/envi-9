@@ -9,6 +9,8 @@
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "test:e2e": "playwright test",
+    "bench:mad-shot": "node scripts/mad-shot-bench.mjs",
+    "bots:mad-shot": "node scripts/mad-shot-bots.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
