@@ -148,3 +148,33 @@ test("leaderboard portraits: three different mugshots per board, every listed fi
   const seen = new Set(Array.from({ length: 200 }, () => pickMugshots(3)).flat());
   assert.equal(seen.size, MUGSHOTS.length); // every portrait gets its turn
 });
+
+test("calling card portraits and seals: from their lists, never the same one twice in a row", async () => {
+  const { MUGSHOTS, SEALS, pickCallingCardArt, pickSeal, portraitFocus } = await import("../src/envi9/scoreboard/scene/mugshots.ts");
+  const store = new Map();
+  const before = globalThis.localStorage;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
+  });
+  try {
+    for (const [list, pick] of [[MUGSHOTS, pickCallingCardArt], [SEALS, pickSeal]]) {
+      let last = null;
+      const seen = new Set();
+      for (let i = 0; i < 400; i++) {
+        const item = pick();
+        assert.ok(list.includes(item));
+        assert.notEqual(item, last);
+        seen.add(item);
+        last = item;
+      }
+      assert.equal(seen.size, list.length);
+    }
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: before });
+  }
+  for (const art of MUGSHOTS) {
+    const { x, y, zoom } = portraitFocus(art);
+    assert.ok(x >= 0 && x <= 100 && y >= 0 && y <= 100 && zoom >= 1, art);
+  }
+});

@@ -11,6 +11,7 @@ import type { GameSessionState } from "../useGameSession";
 import { LIMITS, type FieldName } from "../validation";
 import { Burst } from "./Burst";
 import { CallingCard } from "./CallingCard";
+import { pickCallingCardArt, pickSeal } from "./mugshots";
 import { useFx, useMediaQuery, useSettled, useViewportFit } from "./hooks";
 import { Jester, type Mood } from "./Jester";
 import { haptic, closeSfx, sfx } from "./sfx";
@@ -96,6 +97,9 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
   const cardOpenerRef = useRef<HTMLElement | null>(null);
   const cardCloseRef = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState(0);
+  /** A new rogue on the calling card for every run. */
+  const [cardArt] = useState(() => pickCallingCardArt());
+  const [cardSeal] = useState(() => pickSeal());
   const [boardVersion, setBoardVersion] = useState(0);
   const [pin, setPin] = useState<BoardPin | null>(null);
   const [flying, setFlying] = useState(false);
@@ -535,7 +539,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
   );
 
   const stillCard = (
-    <CallingCard name={values.playerName} college={values.college} signed sealed stamped ready state="sealed" still />
+    <CallingCard art={cardArt} seal={cardSeal} name={values.playerName} college={values.college} signed sealed stamped ready state="sealed" still />
   );
 
   // ----- Panels -----
@@ -580,6 +584,8 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
           <div className="go-card-slot">
             <CallingCard
               ref={cardRef}
+              art={cardArt}
+              seal={cardSeal}
               name={values.playerName}
               college={values.college}
               signed={signed}
