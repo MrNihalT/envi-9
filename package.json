@@ -11,6 +11,7 @@
     "test:e2e": "playwright test",
     "bench:mad-shot": "node scripts/mad-shot-bench.mjs",
     "bots:mad-shot": "node scripts/mad-shot-bots.mjs",
+    "bench:lockdown": "node scripts/lockdown-bench.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

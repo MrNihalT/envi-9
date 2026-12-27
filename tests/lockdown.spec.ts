@@ -72,6 +72,31 @@ test.describe("desktop", () => {
     await expect(page.locator(".ld-message")).toBeVisible();
   });
 
+  test("play draws within budget, and nothing is left to build once it starts", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("envi9-lockdown-night", "2"));
+    await play(page);
+    const result = await page.evaluate(() => {
+      type Spot = { x: number; z: number };
+      const hook = (window as unknown as { __lockdown: { hold(): void; run(): Run & { yaw: number; harley: Spot }; tour(): Spot[][]; measure(): { calls: number; triangles: number; programs: number } } }).__lockdown;
+      hook.hold();
+      const run = hook.run(), first = hook.measure().programs;
+      let calls = 0, triangles = 0, last = 0;
+      for (const point of hook.tour().flat()) for (let turn = 0; turn < 4; turn++) {
+        run.yaw = turn * Math.PI / 2;
+        Object.assign(run.player, point);
+        // Batman and Harley stand right in front of the camera.
+        Object.assign(run.bat, { x: point.x - Math.sin(run.yaw) * 2 + .5, z: point.z - Math.cos(run.yaw) * 2 });
+        Object.assign(run.harley, { x: point.x - Math.sin(run.yaw) * 2 - .5, z: point.z - Math.cos(run.yaw) * 2 });
+        const frame = hook.measure();
+        calls = Math.max(calls, frame.calls); triangles = Math.max(triangles, frame.triangles); last = frame.programs;
+      }
+      return { calls, triangles, added: last - first };
+    });
+    expect(result.calls).toBeLessThanOrEqual(160);
+    expect(result.triangles).toBeLessThanOrEqual(120_000);
+    expect(result.added).toBe(0);
+  });
+
   test("settings are applied, saved and restored", async ({ page }) => {
     await play(page);
     await page.keyboard.press("p");

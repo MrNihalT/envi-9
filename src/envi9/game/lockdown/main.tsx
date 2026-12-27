@@ -61,10 +61,12 @@ function LockdownPage() {
   }
   if (!game) return <Briefing onPlay={play}/>;
   return <Suspense fallback={<main className="ld-load"><div><p role="status">Opening Arkham’s doors…</p><button type="button" onClick={back}>Return to briefing</button></div></main>}>
-    <Mission contract={game.contract} audioContext={game.audio} onBriefing={back} />
+    <Mission contract={game.contract} night={night} audioContext={game.audio} onBriefing={back} />
   </Suspense>;
 }
 
+/** Until the night picker arrives, development builds can open any night. */
+const night = import.meta.env.DEV ? Number(localStorage.getItem("envi9-lockdown-night")) || 1 : 1;
 const root = createRoot(document.getElementById("root")!);
 root.render(<LockdownPage/>);
 import.meta.hot?.dispose(() => root.unmount());

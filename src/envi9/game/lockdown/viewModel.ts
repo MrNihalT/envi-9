@@ -21,13 +21,11 @@ function paintedLabel(shop: Workshop, width: number, height: number, draw: (canv
 }
 
 function makeWrist(shop: Workshop, parent: T.Group) {
-  const cloth = shop.finishTexture("cloth");
-  const pores = shop.finishTexture("skin");
-  const jacket = shop.surface(0x523660, .77, 0, { bumpMap: cloth, bumpScale: .003 });
+  const jacket = shop.surface(0x523660, .77);
   const stitching = shop.surface(0x947499, .84);
   const lining = shop.surface(0x201b2a, .81);
-  const shirt = shop.surface(0xa6a362, .8, 0, { bumpMap: cloth, bumpScale: .001 });
-  const pale = shop.surface(0xd2b8a8, .74, 0, { bumpMap: pores, bumpScale: .001 });
+  const shirt = shop.surface(0xa6a362, .8);
+  const pale = shop.surface(0xd2b8a8, .74);
   const pink = shop.surface(0xba9289, .83);
   const nail = shop.surface(0xa28a82, .49);
   const brass = shop.surface(0x9a773c, .47, .23);
@@ -91,8 +89,7 @@ function makeWrist(shop: Workshop, parent: T.Group) {
 }
 
 function makeFlagGun(shop: Workshop, parent: T.Group) {
-  const grain = shop.finishTexture("steel");
-  const blued = shop.surface(0x342e47, .47, .31, { bumpMap: grain, bumpScale: .002 });
+  const blued = shop.surface(0x342e47, .47, .31);
   const beveled = shop.surface(0x565066, .45, .27);
   const handBlack = shop.surface(0x1f1822, .70);
   const etched = shop.surface(0xa08048, .47, .29);
@@ -218,8 +215,8 @@ function makeFogProp(shop: Workshop, parent: T.Group) {
   return body;
 }
 
-export function createViewModel(renderer: T.WebGLRenderer) {
-  const shop = workshop();
+export function createViewModel(renderer: T.WebGLRenderer, phone = false) {
+  const shop = workshop(phone ? "light" : "fine");
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(49, 1, .025, 4);
   const rig = shop.joint(scene);
@@ -269,6 +266,15 @@ export function createViewModel(renderer: T.WebGLRenderer) {
       renderer.autoClear = false;
       renderer.render(scene, camera);
       renderer.autoClear = true;
+    },
+    warm() {
+      const hidden: T.Object3D[] = [];
+      scene.traverse(node => { if (!node.visible) { node.visible = true; hidden.push(node); } });
+      renderer.compile(scene, camera);
+      renderer.autoClear = false;
+      renderer.render(scene, camera);
+      renderer.autoClear = true;
+      hidden.forEach(node => { node.visible = false; });
     },
     dispose() {
       shop.dispose();

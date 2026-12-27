@@ -115,7 +115,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .ld-next span { color: var(--ld-green); font: 700 9px/1.4 monospace; text-transform: uppercase; letter-spacing: .09em; }
 .ld-next p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; }
 .ld-next .ld-objective-pointer { display: grid; width: 22px; height: 22px; place-items: center; border: 1px solid #aeb88180; border-radius: 50%; }
-.ld-objective-pointer > svg { display: block; }
+.ld-objective-pointer > svg { display: block; transform: rotate(var(--turn, 0rad)); }
+.ld-objective-pointer > b, .ld-objective-pointer[data-reached] > svg { display: none; }
+.ld-objective-pointer[data-reached] > b { display: block; }
 .ld-threat-caption {
   align-self: flex-start;
   margin: 5px 0 0;
@@ -176,6 +178,8 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
 .ld-stick span:nth-child(1) { top: 6px; } .ld-stick span:nth-child(2) { left: 7px; }
 .ld-stick span:nth-last-child(2) { right: 7px; } .ld-stick span:last-child { bottom: 7px; }
 
+.ld-loading { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: #0c1215; }
+.ld-loading p { padding: 14px 18px; border: 1px solid var(--ld-rule); background: #202b2a; }
 .ld-curtain { position: absolute; inset: 0; z-index: 3; display: flex; overflow: auto; padding: 16px; background: #0b121be8; overscroll-behavior: contain; }
 .ld-game[data-caught] .ld-ui { visibility: hidden; }
 .ld-capture {

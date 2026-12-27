@@ -76,7 +76,7 @@ export function createCell(renderer: T.WebGLRenderer) {
   const loader = new GLTFLoader();
   const textures = new T.TextureLoader();
 
-  void loader.loadAsync("/models/lockdown/cell.glb").then((gltf) => {
+  const set = loader.loadAsync("/models/lockdown/cell.glb").then((gltf) => {
     if (disposed) return;
     const tiles = own(tileTexture());
     const groups = new Map<T.Material, T.BufferGeometry[]>();
@@ -112,7 +112,7 @@ export function createCell(renderer: T.WebGLRenderer) {
     }
   }).catch(() => { /* the shot still plays without the set */ });
 
-  void Promise.all([
+  const actor = Promise.all([
     loader.loadAsync("/models/joker/joker.glb"),
     textures.loadAsync("/models/joker/joker-normal.webp"),
   ]).then(([gltf, normalMap]) => {
@@ -155,7 +155,16 @@ export function createCell(renderer: T.WebGLRenderer) {
     bone.updateMatrixWorld(true);
   }
 
-  return {
+  const shot = {
+    /** Settles once everything that can load has loaded. */
+    loaded: Promise.all([set, actor]),
+    /** Draws the shot once behind the loading screen, so its shaders, pictures and models are all on the graphics card. */
+    warm() {
+      const hidden: T.Object3D[] = [];
+      scene.traverse(node => { if (node.frustumCulled) { node.frustumCulled = false; hidden.push(node); } });
+      shot.draw(0, 1.5);
+      hidden.forEach(node => { node.frustumCulled = true; });
+    },
     /** progress runs 0 → 1 across the shot. */
     draw(progress: number, aspect: number) {
       const p = T.MathUtils.clamp(progress, 0, 1);
@@ -203,4 +212,5 @@ export function createCell(renderer: T.WebGLRenderer) {
       scene.clear();
     },
   };
+  return shot;
 }

@@ -1,25 +1,13 @@
-export const CELL = 2.65;
-export const PLAN = [
-  "###############",
-  "#....#.H.#....#",
-  "#.....#.#.....#",
-  "#.#...#G#.#...#",
-  "#..c.....L..K.#",
-  "#.....#.#.....#",
-  "###.###.###.###",
-  "#.....#.#.....#",
-  "#...#.#.#...#.#",
-  "#..F.......c..#",
-  "#.....#.#.....#",
-  "###.###.###.###",
-  "#.....#@......#",
-  "#X..c.........#",
-  "###############",
-];
+import { levelFor } from "./nights.ts";
+import type { Contract, Level, Task } from "./level.ts";
+import { blockedAt, findRoute, settle, sightClear, type Way } from "./nav.ts";
+import { CELL, clamp, distance, forward, heading, wrapAngle, type Point } from "./space.ts";
 
-export type Point = { x: number; z: number };
+export { CELL, clamp, distance, heading, wrapAngle, type Point } from "./space.ts";
+export { levelFor, NIGHTS } from "./nights.ts";
+export type { Contract, Level, Task } from "./level.ts";
+
 type Phase = "playing" | "paused" | "won" | "caught" | "timeout";
-export type Contract = "story" | "blackout";
 export type Gadget = "pop" | "fog";
 export const KIT = {
   pop: { name: "Flag gun", action: "Decoy", cooldown: 1.15 },
@@ -29,67 +17,21 @@ export const CONTRACTS = {
   story: { limit: 195, charges: 3, fog: 2 },
   blackout: { limit: 165, charges: 2, fog: 1 },
 };
-export type Task = Point & { kind: string; name: string; id: number };
 export type Input = { forward: number; strafe: number; sprint: boolean };
-const labels: Record<string, string> = {
-  F: "Restore cell power", K: "Take the Cell 09 key", L: "Send a false call to West Ward",
-  G: "Unlock Cell 09", X: "Escape with Harley", c: "Collect calling card",
-};
-const cell = (x: number, z: number): Point => ({ x: x * CELL, z: z * CELL });
-export const TASKS: Task[] = [];
-PLAN.forEach((row, z) => [...row].forEach((kind, x) => {
-  // Interact from the hallway, just outside the gate's collision tile.
-  if (labels[kind]) TASKS.push({ ...cell(x, z + (kind === "G" ? .56 : 0)), kind, name: labels[kind], id: z * PLAN[0].length + x });
-}));
-const holdingRow = PLAN.findIndex(row => row.includes("H"));
-const rescuePoint = cell(PLAN[holdingRow].indexOf("H"), holdingRow);
-export const falseCall = cell(3, 4);
-const patrol = [cell(11, 8), cell(11, 4), cell(8, 4), cell(7, 8), cell(6, 9), cell(3, 9), cell(3, 4), cell(7, 4), cell(7, 9)];
-export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
-export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const roundCell = (value: number) => Math.floor(value / CELL + .5);
-export const heading = (from: Point, to: Point) => Math.atan2(from.x - to.x, from.z - to.z);
-export const wrapAngle = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
-export function blocked(x: number, z: number, gate: boolean) {
-  const tile = PLAN[roundCell(z)]?.[roundCell(x)];
-  return !tile || tile === "#" || tile === "G" && !gate;
-}
-export function lineClear(a: Point, b: Point, gate: boolean) {
-  const steps = Math.ceil(distance(a, b) / .22);
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    if (blocked(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, gate)) return false;
-  }
-  return true;
-}
 
-/** Grid navigation is only recalculated when the destination changes or a door opens. */
-export function route(from: Point, to: Point, gate: boolean): Point[] {
-  if (lineClear(from, to, gate)) return [to];
-  const width = PLAN[0].length;
-  const start = roundCell(from.z) * width + roundCell(from.x);
-  const end = roundCell(to.z) * width + roundCell(to.x);
-  const previous = new Int16Array(width * PLAN.length).fill(-1);
-  previous[start] = start;
-  const queue = [start];
-  for (let i = 0; i < queue.length && previous[end] < 0; i++) {
-    const n = queue[i], x = n % width, z = Math.floor(n / width);
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const next = (z + dz) * width + x + dx;
-      if (previous[next] !== -1 || blocked((x + dx) * CELL, (z + dz) * CELL, gate)) continue;
-      previous[next] = n;
-      queue.push(next);
-    }
-  }
-  if (previous[end] < 0) return [];
-  const result = [to];
-  for (let n = end; n !== start; n = previous[n]) result.push(cell(n % width, Math.floor(n / width)));
-  result.push(cell(start % width, Math.floor(start / width)));
-  return result.reverse();
-}
+/** Night 1 on its own: the original ward, with the helpers that take no level. */
+const OLD_WARD = levelFor(1);
+export const PLAN = OLD_WARD.plan;
+export const TASKS = OLD_WARD.stops;
+export const falseCall = OLD_WARD.call;
+export const blocked = (x: number, z: number, way: Way, level = OLD_WARD) => blockedAt(level, x, z, way);
+export const lineClear = (a: Point, b: Point, way: Way, level = OLD_WARD) => sightClear(level, a, b, way);
+export const route = (from: Point, to: Point, way: Way, level = OLD_WARD) => findRoute(level, from, to, way);
+/** The Joker's own width, for walls and furniture. */
+export const PLAYER_RADIUS = .3;
 type Walker = Point & { yaw: number; path: Point[]; goal: Point | null; replansAt: number };
 export type Run = {
-  phase: Phase; contract: Contract; time: number; limit: number; player: Point; yaw: number; pitch: number;
+  level: Level; phase: Phase; contract: Contract; time: number; limit: number; player: Point; yaw: number; pitch: number;
   motion: number; sprint: boolean; power: boolean; key: boolean; rescued: boolean;
   alert: number; peak: number; visible: boolean; cards: number; used: Set<number>;
   bat: Walker; harley: Walker; patrolIndex: number; investigate: Point | null; investigateUntil: number;
@@ -99,14 +41,16 @@ export type Run = {
   puff: Point | null; puffUntil: number; smoke: Point | null; smokeUntil: number;
   gadgetTime: number; message: string; messageUntil: number;
 };
-export function makeRun(contract: Contract = "story"): Run {
+export function makeRun(contract: Contract = "story", night = 1): Run {
+  const level = levelFor(night);
+  const [first] = level.patrols[0];
   const settings = CONTRACTS[contract];
   return {
-    phase: "playing", contract, limit: settings.limit, time: 0, player: cell(7, 12),
+    level, phase: "playing", contract, limit: settings.limit, time: 0, player: { ...level.start },
     yaw: 0, pitch: 0, motion: 0, sprint: false, power: false, key: false, rescued: false,
     alert: 0, peak: 0, visible: false, cards: 0, used: new Set(),
-    bat: { ...patrol[0], yaw: 0, path: [], goal: null, replansAt: 0 },
-    harley: { x: rescuePoint.x, z: rescuePoint.z, yaw: Math.PI, path: [], goal: null, replansAt: 0 },
+    bat: { x: first[0] * CELL, z: first[1] * CELL, yaw: 0, path: [], goal: null, replansAt: 0 },
+    harley: { ...level.cell, yaw: Math.PI, path: [], goal: null, replansAt: 0 },
     patrolIndex: 1, investigate: null, investigateUntil: 0, batTravel: 0,
     tricked: false, untilLured: 0, lureDuration: 1, lure: null, assisted: false, escort: 0,
     kit: "pop", lastGadget: "pop", equippedAt: -5, charges: settings.charges, fogCharges: settings.fog,
@@ -115,14 +59,15 @@ export function makeRun(contract: Contract = "story"): Run {
   };
 }
 export function restartRun(previous: Run, fresh: boolean) {
-  const run = makeRun(previous.contract);
+  const run = makeRun(previous.contract, previous.level.night);
   if (fresh || previous.contract !== "story" || !previous.key || previous.phase === "won") return run;
-  run.player = cell(12, 4);
+  const key = previous.level.stops.find(task => task.kind === "K")!;
+  run.player = { x: key.x - 1.2, z: key.z };
   run.yaw = Math.PI / 2;
-  run.bat = { ...falseCall, yaw: Math.PI, path: [], goal: null, replansAt: 0 };
+  run.bat = { ...run.level.call, yaw: Math.PI, path: [], goal: null, replansAt: 0 };
   run.key = true;
   run.assisted = true;
-  run.used.add(TASKS.find(task => task.kind === "K")!.id);
+  run.used.add(key.id);
   tell(run, "Checkpoint · Key kept. Unlock Cell 09 in Holding.");
   return run;
 }
@@ -133,7 +78,6 @@ export function nextObjective(run: Pick<Run, "contract" | "power" | "key" | "res
   if (!run.rescued) return { kind: "G", room: "Holding", task: "Unlock Cell 09 and free Harley" };
   return { kind: "X", room: "Garage", task: "Get Harley to the exit" };
 }
-const forward = (yaw: number): Point => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
 function movePlayer(run: Run, input: Input, dt: number) {
   const f = forward(run.yaw);
   const norm = Math.max(1, Math.hypot(input.forward, input.strafe));
@@ -141,20 +85,14 @@ function movePlayer(run: Run, input: Input, dt: number) {
   const dx = (f.x * input.forward - f.z * input.strafe) * speed;
   const dz = (f.z * input.forward + f.x * input.strafe) * speed;
   const p = run.player;
-  const canMove = (x: number, z: number) => {
-    for (const a of [-.29, .29]) for (const b of [-.29, .29]) {
-      if (blocked(x + a, z + b, gateOpen(run))) return false;
-    }
-    return true;
-  };
   const before = { ...p };
-  if (canMove(p.x + dx, p.z)) p.x += dx;
-  if (canMove(p.x, p.z + dz)) p.z += dz;
+  p.x += dx; p.z += dz;
+  settle(run.level, p, PLAYER_RADIUS, gateOpen(run));
   run.motion = distance(before, p) / dt;
 }
 export function patrolSense(run: Run) {
   const range = distance(run.player, run.bat);
-  const open = range < 14 && lineClear(run.player, run.bat, gateOpen(run));
+  const open = range < 14 && lineClear(run.player, run.bat, gateOpen(run), run.level);
   const bearing = wrapAngle(run.yaw - heading(run.player, run.bat));
   const close = range < (open ? 5.5 : 3.1);
   const near = range < (open ? 10.5 : 6.4);
@@ -165,7 +103,7 @@ export function patrolSense(run: Run) {
 function walk(run: Run, actor: Walker, goal: Point, speed: number, dt: number) {
   if (run.time >= actor.replansAt && (!actor.goal || distance(actor.goal, goal) > .8 || !actor.path.length)) {
     actor.goal = { ...goal };
-    actor.path = route(actor, goal, gateOpen(run));
+    actor.path = route(actor, goal, gateOpen(run), run.level);
     actor.replansAt = run.time + .35;
   }
   while (actor.path.length && distance(actor, actor.path[0]) < .095) actor.path.shift();
@@ -186,14 +124,14 @@ export function targetAt(run: Run) {
   const dir = forward(run.yaw);
   let best: Task | undefined;
   let nearest = 2.25;
-  for (const task of TASKS) {
+  for (const task of run.level.stops) {
     if (task.kind === "F" && run.contract === "story") continue;
     if (run.used.has(task.id)) continue;
     const d = distance(run.player, task);
     const facing = dir.x * (task.x - run.player.x) + dir.z * (task.z - run.player.z);
     const relaxedAim = run.contract === "story" && task.kind !== "c";
     if (d > nearest || (d > (relaxedAim ? 1.8 : 1.1) && facing < d * (relaxedAim ? .13 : .40)) ||
-      !lineClear(run.player, task, gateOpen(run))) continue;
+      !lineClear(run.player, task, gateOpen(run), run.level)) continue;
     nearest = d; best = task;
   }
   return best;
@@ -205,9 +143,9 @@ export function interact(run: Run) {
   if (task.kind === "F" && !run.key) return tell(run, "The relay is locked. Find the Cell 09 key in Records.");
   if (task.kind === "L") {
     if (!run.key) return tell(run, "Find the Cell 09 key in Records before making the call.");
-    if (run.untilLured > run.time && run.lure === falseCall) return tell(run, "Batman is already checking West Ward.");
+    if (run.untilLured > run.time && run.lure === run.level.call) return tell(run, "Batman is already checking West Ward.");
     run.tricked = true;
-    lureGuard(run, falseCall, run.contract === "story" ? 18 : 13);
+    lureGuard(run, run.level.call, run.contract === "story" ? 18 : 13);
     return tell(run, "Batman’s heading west. Use the key at the Cell 09 gate.");
   }
   if (task.kind === "G") {
@@ -217,7 +155,7 @@ export function interact(run: Run) {
   if (task.kind === "X") {
     if (!run.rescued) return tell(run, "Harley is still in the holding cell.");
     const arrivalRadius = run.contract === "story" ? 6 : 4;
-    if (distance(run.player, run.harley) > arrivalRadius || !lineClear(run.harley, task, gateOpen(run))) {
+    if (distance(run.player, run.harley) > arrivalRadius || !lineClear(run.harley, task, gateOpen(run), run.level)) {
       return tell(run, "Stay by the exit. Harley is on her way.");
     }
     run.phase = "won";
@@ -269,13 +207,13 @@ export function gadget(run: Run) {
   const at = { ...run.player };
   for (let d = .35; d < 6; d += .35) {
     const x = run.player.x + dir.x * d, z = run.player.z + dir.z * d;
-    if (blocked(x, z, gateOpen(run))) break;
+    if (blocked(x, z, gateOpen(run), run.level)) break;
     at.x = x; at.z = z;
   }
   run.charges--;
   run.puff = at;
   run.puffUntil = run.time + 3.5;
-  if (run.untilLured <= run.time || run.lure !== falseCall) lureGuard(run, at, run.contract === "story" ? 8 : 5.5);
+  if (run.untilLured <= run.time || run.lure !== run.level.call) lureGuard(run, at, run.contract === "story" ? 8 : 5.5);
   tell(run, "POP! Batman turns toward the noise.");
   return true;
 }
@@ -292,7 +230,7 @@ export function step(run: Run, input: Input, dt: number) {
   const blackout = run.contract === "blackout";
   const vision = blackout ? 12.5 : 9.2;
   const inRange = range < vision && (angle < (blackout ? .70 : .64) || range < 1.45);
-  const sight = inRange && lineClear(run.bat, run.player, gateOpen(run));
+  const sight = inRange && lineClear(run.bat, run.player, gateOpen(run), run.level);
   const screened = fog && (distance(run.player, fog) < 3.8 || distance(run.bat, fog) < 3.2);
   run.visible = sight && !screened && !lure;
   const suspicionRate = run.visible ? (blackout ? .91 : .64) : -.54;
@@ -301,15 +239,18 @@ export function step(run: Run, input: Input, dt: number) {
     run.investigate = { ...run.player };
     run.investigateUntil = run.time + 5;
   } else if (!lure && !screened && run.sprint && run.motion > 1 && range < (blackout ? 8 : 6.5) &&
-    (range < 2.7 || lineClear(run.bat, run.player, gateOpen(run)))) {
+    (range < 2.7 || lineClear(run.bat, run.player, gateOpen(run), run.level))) {
     run.investigate = { ...run.player };
     run.investigateUntil = run.time + 3;
   }
   run.peak = Math.max(run.peak, run.alert);
   if ((run.visible && (range < .65 || run.alert >= 1)) || (lure && range < .52 && sight)) { run.phase = "caught"; return; }
   const tracking = run.investigate && run.time < run.investigateUntil;
-  if (!tracking && !lure && distance(run.bat, patrol[run.patrolIndex]) < .22) run.patrolIndex = (run.patrolIndex + 1) % patrol.length;
-  const goal = lure ?? (tracking ? run.investigate! : patrol[run.patrolIndex]);
+  const loop = run.level.patrols[0];
+  const point = ([x, z]: readonly [number, number]) => ({ x: x * CELL, z: z * CELL });
+  const beat = point(loop[run.patrolIndex]);
+  if (!tracking && !lure && distance(run.bat, beat) < .22) run.patrolIndex = (run.patrolIndex + 1) % loop.length;
+  const goal = lure ?? (tracking ? run.investigate! : point(loop[run.patrolIndex]));
   const speed = lure ? 2.85 : blackout ? 2.45 : 1.94;
   if (distance(run.bat, goal) > .12) run.batTravel += walk(run, run.bat, goal, speed * (run.visible ? 1.33 : 1), dt);
   else if (tracking || lure) run.bat.yaw += .8 * dt;
