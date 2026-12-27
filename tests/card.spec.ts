@@ -195,7 +195,7 @@ test("Game over: View / share card, Download PNG and Share", async ({ page }) =>
   const field = (name: string) => scene.getByRole("textbox", { name, exact: true });
   await field("Name").fill("Joker Fan");
   await page.locator(".go-primary").click();
-  await field("WhatsApp / mobile").fill("9876543210");
+  await field("Secret PIN").fill("4826");
   await page.locator(".go-primary").click();
   await field("College").fill("Devagiri College");
   await page.locator(".go-primary").click();
@@ -406,7 +406,7 @@ test("Leaderboard: a stored card for a different score or player shows no button
   await expect(page.locator(".mw-mine")).toHaveCount(0);
 });
 
-test("Game over: a submitted card is remembered (never the phone) and reopens from the board", async ({ page }) => {
+test("Game over: a submitted card is remembered (never the PIN) and reopens from the board", async ({ page }) => {
   await mockApi(page, [], [{ ...BOARD[0], score: 0 }]);
   await page.goto("/mad-shot?jgq=low");
   await page.getByRole("button", { name: "Start game" }).click();
@@ -428,7 +428,7 @@ test("Game over: a submitted card is remembered (never the phone) and reopens fr
   const field = (name: string) => scene.getByRole("textbox", { name, exact: true });
   await field("Name").fill("Joker Fan");
   await page.locator(".go-primary").click();
-  await field("WhatsApp / mobile").fill("9876543210");
+  await field("Secret PIN").fill("4826");
   await page.locator(".go-primary").click();
   await field("College").fill("Devagiri College");
   await page.locator(".go-primary").click();
@@ -437,7 +437,7 @@ test("Game over: a submitted card is remembered (never the phone) and reopens fr
 
   const stored = await page.evaluate(() => Object.values(localStorage).join("\n"));
   expect(stored).toContain(CARD_ID);
-  expect(stored).not.toMatch(/9876543210|98765/);
+  expect(stored).not.toContain("4826");
 
   const sheet = page.getByRole("dialog", { name: "Leaderboard" });
   const mine = sheet.getByRole("button", { name: "Your card: view or download your certificate" });

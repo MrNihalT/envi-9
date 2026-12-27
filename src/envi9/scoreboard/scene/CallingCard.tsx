@@ -3,7 +3,7 @@ import { Burst } from "./Burst";
 
 const SLOTS = [
   { suit: "♠", corner: "tl", red: false, field: "name", on: "signed", word: "SNAP!" },
-  { suit: "♥", corner: "tr", red: true, field: "mobile", on: "sealed", word: "SEALED!" },
+  { suit: "♥", corner: "tr", red: true, field: "PIN", on: "sealed", word: "SEALED!" },
   { suit: "♣", corner: "bl", red: false, field: "college", on: "stamped", word: "POW!" },
   { suit: "♦", corner: "br", red: true, field: "throw", on: "ready", word: "READY!" },
 ] as const;
@@ -25,7 +25,7 @@ type Props = {
 };
 
 /**
- * The calling card: four suit slots, a live ink signature, a wax seal for the mobile number (never the number
+ * The calling card: four suit slots, a live ink signature, a wax seal for the secret PIN (never the PIN
  * itself) and a rubber stamp for the college. Every size is relative to the card, so copies scale cleanly.
  */
 export const CallingCard = forwardRef<HTMLDivElement, Props>(function CallingCard(

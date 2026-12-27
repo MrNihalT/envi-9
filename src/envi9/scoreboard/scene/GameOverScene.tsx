@@ -27,15 +27,15 @@ const CardModal = lazy(() => import("../card/CardModal").then((module) => ({ def
 /** Phones and short windows sign one field at a time; everything else shows the whole form. */
 const DECK_QUERY = "(max-width: 699px), (max-height: 559px)";
 const IMPACT_MS = 1800;
-const PRIVACY = "Your number is only used by ENVI organizers to contact winners. It is never shown publicly.";
+const PRIVACY = "No phone number needed. To claim a prize, show your college ID and tell us this PIN.";
 /** The two faces of the game-over card. */
 const FACES = [
   { key: "score", suit: "♠", label: "Score", red: false },
   { key: "sign", suit: "♥", label: "Sign", red: true },
 ] as const;
 const STEPS = [
-  { field: "playerName", suit: "♠", label: "Name", red: false, hint: "Your ink signature on the card." },
-  { field: "phone", suit: "♥", label: "WhatsApp / mobile", red: true, hint: "10 digits. Never shown publicly." },
+  { field: "playerName", suit: "♠", label: "Name", red: false, hint: "As on your college ID. It signs the card." },
+  { field: "pin", suit: "♥", label: "Secret PIN", red: true, hint: "Make up 4 digits. Not your bank PIN." },
   { field: "college", suit: "♣", label: "College", red: false, hint: "Stamped onto your card." },
   { field: null, suit: "♦", label: "Throw", red: true, hint: "" },
 ] as const;
@@ -107,7 +107,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
 
   const { values, valid, shown, problems, status } = entry;
   const signed = useSettled(valid.playerName, 550);
-  const sealed = valid.phone;
+  const sealed = valid.pin;
   const stamped = useSettled(valid.college, 550);
   const ready = signed && sealed && stamped;
   const stamps = [signed, sealed, stamped];
@@ -125,7 +125,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
     moodTimer.current = window.setTimeout(() => setFlash(null), ms);
   }, []);
   const mood: Mood =
-    flash ?? (finished ? "grin" : focused === "phone" ? "shy" : focused === "playerName" ? "look-l" : focused === "college" ? "look-d" : "idle");
+    flash ?? (finished ? "grin" : focused === "pin" ? "shy" : focused === "playerName" ? "look-l" : focused === "college" ? "look-d" : "idle");
 
   useEffect(
     () => () => {
@@ -600,6 +600,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                 {savedResult.isPersonalBest && <b className="go-done-best">Personal best · </b>}
                 Filed for <b>{savedResult.playerName}</b> · {savedResult.college}
               </p>
+              {rank && <p className="go-done-who">Remember your PIN. You'll need it, and your college ID, to claim a prize.</p>}
               {cardId && (
                 <button
                   type="button"
@@ -643,7 +644,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                     })}
                   </ol>
                   <p className="go-steps-count" aria-hidden="true">
-                    <b>{step + 1}</b>/4<span> · {STEPS[step].field ? STEPS[step].label.split(" / ")[0] : "Throw"}</span>
+                    <b>{step + 1}</b>/4<span> · {STEPS[step].field ? STEPS[step].label.replace("Secret ", "") : "Throw"}</span>
                   </p>
                 </nav>
               )}
@@ -652,7 +653,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                 {FIELDS.map((field, i) => {
                   const meta = STEPS[i];
                   const id = `${ids}-${field}`;
-                  const phone = field === "phone";
+                  const pin = field === "pin";
                   return (
                     <div
                       key={field}
@@ -669,9 +670,9 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                         {meta.label}
                       </label>
                       <div className="go-input">
-                        {phone && (
+                        {pin && (
                           <span className="go-prefix" aria-hidden="true">
-                            +91
+                            No.
                           </span>
                         )}
                         <input
@@ -680,16 +681,16 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                           }}
                           id={id}
                           name={field}
-                          type={phone ? "tel" : "text"}
-                          inputMode={phone ? "numeric" : "text"}
-                          autoComplete={phone ? "tel-national" : field === "playerName" ? "name" : "organization"}
-                          autoCapitalize={phone ? "off" : "words"}
+                          type="text"
+                          inputMode={pin ? "numeric" : "text"}
+                          autoComplete={pin ? "off" : field === "playerName" ? "name" : "organization"}
+                          autoCapitalize={pin ? "off" : "words"}
                           enterKeyHint={mode === "deck" && i < 2 ? "next" : "go"}
                           spellCheck={false}
-                          maxLength={phone ? 16 : field === "playerName" ? LIMITS.playerName : LIMITS.college}
-                          placeholder={phone ? "98765 43210" : field === "playerName" ? "Your name" : "Your college"}
+                          maxLength={pin ? LIMITS.pin : field === "playerName" ? LIMITS.playerName : LIMITS.college}
+                          placeholder={pin ? "Make up 4 digits" : field === "playerName" ? "Your name" : "Your college"}
                           value={values[field]}
-                          onChange={(event) => entry.setValue(field, event.target.value)}
+                          onChange={(event) => entry.setValue(field, pin ? event.target.value.replace(/\D/g, "") : event.target.value)}
                           onFocus={() => {
                             setFocused(field);
                             if (mode === "deck" && step !== i) setStep(i);
@@ -703,7 +704,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                             }
                           }}
                           aria-invalid={!!shown[field]}
-                          aria-describedby={`${id}-msg${phone ? ` ${ids}-privacy` : ""}`}
+                          aria-describedby={`${id}-msg${pin ? ` ${ids}-privacy` : ""}`}
                           required
                         />
                         <span className="go-input-suit" data-red={meta.red || undefined} aria-hidden="true">
@@ -733,10 +734,10 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                           {STEPS[i].suit}
                         </span>
                         <span className="go-summary-text">
-                          {field === "phone"
+                          {field === "pin"
                             ? sealed
-                              ? "Mobile sealed"
-                              : "Mobile missing"
+                              ? "PIN sealed"
+                              : "PIN missing"
                             : values[field].trim() || (field === "playerName" ? "No name yet" : "No college yet")}
                         </span>
                         <em>{stamps[i] ? "✓" : "!"}</em>

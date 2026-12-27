@@ -54,7 +54,7 @@ Mad Shot is an endless, single-player, third-person cover shooter in the browser
 - **Waves:** clear everyone in a wave for +500, and the Joker runs automatically to the next street. Waves 1–2 are harmless goons. Police arrive in wave 3. Six waves are hand-written; from wave 7 they are generated and get harder.
 - **Combo:** consecutive hits raise a multiplier from ×1 to ×4. Every fifth hit also returns ammunition.
 - **Five weapons**, all available from the start: revolver, shotgun, burst gun with chain lightning, slow-motion sniper rifle, grenade launcher.
-- **After the run:** a "calling card" scene where the player can sign with name, mobile number and college to submit the score to a public top-three leaderboard.
+- **After the run:** a "calling card" scene where the player can sign with name, a made-up secret PIN and college to submit the score to a public top-three leaderboard.
 
 The name shown on the page is **Mad Shot**; the title on the game's own playbill is **Joker's Last Laugh**. The route is `/mad-shot`. It has no link in the festival site's navigation.
 
@@ -531,7 +531,7 @@ Start game ── POST /api/sessions (background) ─▶ creates a one-use token
         ◀──────────── { sessionToken, … } ──────
    … plays; score lives only in the page …
 Run ends: duration frozen
-Player signs the card (name, mobile, college)
+Player signs the card (name, PIN, college)
 Browser validates every field
 Throw ──────── POST /api/scores ───────────────▶ checks token, values, limits; saves
         ◀──── saved record and rank, or error ──
@@ -555,7 +555,7 @@ These mirror the server's rules for quick feedback. The server has the final say
 | Field | Rule |
 | --- | --- |
 | Name | Trimmed, 1–50 characters |
-| Mobile | Indian mobile: 10 digits starting 6, 7, 8 or 9. Spaces, dashes, `+91`, `91` and a leading `0` are accepted and removed |
+| PIN | Exactly 4 digits the player makes up. All one digit (`7777`) and straight runs (`1234`, `4321`) are refused |
 | College | Trimmed, 1–120 characters |
 | Score | Whole number, 0–1,000,000. Otherwise submission locks |
 | Duration | Whole seconds, 1–3,600 |
@@ -566,17 +566,17 @@ Every response uses one envelope:
 
 ```json
 { "success": true, "data": { } }
-{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "…", "details": [{ "field": "phone", "message": "…" }] } }
+{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "…", "details": [{ "field": "pin", "message": "…" }] } }
 ```
 
 | Request | Body | Data returned |
 | --- | --- | --- |
 | `POST /api/sessions` | none | `sessionToken, issuedAt, expiresAt` |
-| `POST /api/scores` | exactly `sessionToken, playerName, phone, college, score` and optional `gameDurationSeconds` | `playerName, college, score, submittedAt, isPersonalBest, inTopThree, leaderboardRank` (1–3 or null), optional `cardId` |
+| `POST /api/scores` | exactly `sessionToken, playerName, pin, college, score` and optional `gameDurationSeconds` | `playerName, college, score, submittedAt, isPersonalBest, inTopThree, leaderboardRank` (1–3 or null), optional `cardId` |
 | `GET /api/leaderboard` | none | `limit, leaderboard: [{ rank, playerName, college, score, submittedAt, submittedAtIst? }]` |
 | `GET /api/cards/:cardId` | none | `cardId, styleSeed?, playerName, college, score, issuedRank, currentRank?, submittedAt?, submittedAtIst?` |
 
-According to the client's type comments, a token is valid for one submission within two hours, and unknown keys in the score body are rejected. Phone numbers are never returned by any endpoint.
+According to the client's type comments, a token is valid for one submission within two hours, and unknown keys in the score body are rejected. The PIN is never returned by any endpoint; the server keeps only a keyed hash of it.
 
 Requests time out after 10 seconds. In production the browser calls the address in `VITE_SCOREBOARD_API_BASE`, or the built-in default in `endpoint.ts`. In development it calls `/api` on the Vite server, which forwards it, because the server accepts only the festival's own origins.
 
@@ -598,18 +598,18 @@ A second submit while one is in flight is ignored. After success the form is rep
 
 ### 14.7 What is not known
 
-The server is a separately deployed Cloudflare Worker, and its source is not in this repository. The client shows which checks exist (session validity, single use, minimum game length, value ranges, rate limits) but not how they work. In particular, these are **unknown**: the minimum game length, whether the score is compared with the duration, the rate-limit numbers, how a returning player is recognised, and how the token is made.
+The server is a separately deployed Cloudflare Worker, and its source is not in this repository. The client shows which checks exist (session validity, single use, minimum game length, value ranges, rate limits) but not how they work. In particular, these are **unknown**: the minimum game length, whether the score is compared with the duration, the rate-limit numbers, and how the token is made.
 
 ### 14.8 A server you can build (a recommendation, not the deployed one)
 
 To recreate the system from this file, any server that meets section 14.5 works with the client. A sound design:
 
 1. **Session:** create a random ID, store `id, issued_at, used_at = null`, and return `v1.<id>.<HMAC-SHA256 of id and issue time>`. The secret stays on the server.
-2. **Submit, in this order:** check body size and content type → reject unknown keys → validate values → verify the HMAC → check age under two hours → rate-limit by IP and phone → require a minimum time since issue → check plausibility → mark the session used with a conditional update (`WHERE used_at IS NULL`) and insert the score in the same transaction.
+2. **Submit, in this order:** check body size and content type → reject unknown keys → validate values → verify the HMAC → check age under two hours → rate-limit by IP and by name plus college → require a minimum time since issue → check plausibility → mark the session used with a conditional update (`WHERE used_at IS NULL`) and insert the score in the same transaction.
 3. **Time:** trust the server's own `now − issued_at`, not the client's duration. Reject a claimed duration longer than that, with a few seconds of tolerance.
 4. **Plausibility:** one hit is worth at most 550 (`4 × 100 + 150`; the +75 bullseye applies only to the first target and the +150 only to later ones, so they never combine). Set a generous points-per-second ceiling from real runs and flag outliers for review.
-5. **Ranking:** one entry per player, identified by normalised phone number, keeping the best score. Order by score, then by earlier time.
-6. **Privacy:** never return phone numbers, restrict who can read them, and delete them after the festival.
+5. **Ranking:** one entry per player, identified by a keyed hash of name, college and PIN, keeping the best score. Order by score, then by earlier time.
+6. **Privacy:** ask for no contact details, never store or return the PIN itself, and let organizers check a PIN only through a protected endpoint. A PIN shows that someone knows what the player typed, not who they are, so organizers also compare the name and college with a college ID.
 7. **CORS:** allow only the site's own origins.
 
 For real verification, record a random seed and the input log, and replay the round on the server. The current engine would need changes for that: some of its behaviour depends on frame timing and `Math.random()`.
@@ -625,7 +625,7 @@ The scene is called "Seal the calling card". It appears 1.7 s after the run ends
 | Suit | Step | On the card |
 | --- | --- | --- |
 | ♠ | Name | A live ink signature |
-| ♥ | Mobile | A wax seal that says "Sealed". The number itself is never drawn |
+| ♥ | Secret PIN | A wax seal that says "Sealed". The PIN itself is never drawn |
 | ♣ | College | A rubber stamp |
 | ♦ | Throw | Ready when the other three are done |
 
@@ -634,9 +634,9 @@ The scene is called "Seal the calling card". It appears 1.7 s after the run ends
 
 **Two layouts.** *Deck* mode, for windows up to 699 px wide or 559 px high, signs one field at a time. *Page* mode shows the whole form. The scene follows the visible viewport, so an open on-screen keyboard shrinks it instead of covering it.
 
-**A jester** peeks over the panel and reacts: covers its eyes during the phone field, winces on errors, laughs at the throw.
+**A jester** peeks over the panel and reacts: covers its eyes during the PIN field, winces on errors, laughs at the throw.
 
-**Privacy note shown on the form:** "Your number is only used by ENVI organizers to contact winners. It is never shown publicly." Name and college are remembered on the device; the number never is.
+**Privacy note shown on the form:** "No phone number needed. To claim a prize, show your college ID and tell us this PIN." Name and college are remembered on the device; the PIN never is. A top-three result repeats the reminder.
 
 ## 16. Leaderboard and certificate cards
 
@@ -858,7 +858,7 @@ The Joker and the other characters belong to their rights holders. Get permissio
 | --- | --- |
 | `envi9-joker-best` | Best score |
 | `envi9-joker-muted` | `1` or `0` |
-| `envi9-scoreboard-player` | Name and college. Never the phone number |
+| `envi9-scoreboard-player` | Name and college. Never the PIN |
 | `envi9-mad-shot-cards` | Up to 12 issued certificates (only with cards enabled) |
 
 Everything still works if storage is blocked.
@@ -887,7 +887,7 @@ Everything still works if storage is blocked.
 - [ ] The best score survives a reload of the page.
 - [ ] `POST /api/scores` contains exactly the allowed keys.
 - [ ] Each server error in section 14.6 gives the listed result, and form values are kept.
-- [ ] The phone number appears nowhere after submission and is not in storage.
+- [ ] The PIN appears nowhere after submission and is not in storage.
 
 Two of the project's automated test files are included in Part 2. `npm test` runs the scoreboard checks (its portrait check needs the images from section 19). `npx playwright install chromium`, then `npm run test:e2e`, plays the game in a browser with the scoreboard switched off.
 
@@ -8940,7 +8940,7 @@ export function createScoreboardClient(base: string, fetchImpl: typeof fetch = (
       const body: ScoreSubmission = {
         sessionToken: payload.sessionToken,
         playerName: payload.playerName,
-        phone: payload.phone,
+        pin: payload.pin,
         college: payload.college,
         score: payload.score,
       };
@@ -8985,7 +8985,7 @@ export const CARDS_ENABLED = import.meta.env.VITE_ENABLE_CARDS === "true";
 import { ApiError, CLIENT_ERROR } from "./client.ts";
 import type { FieldErrors, FieldName } from "./validation";
 
-const FIELDS: readonly FieldName[] = ["playerName", "phone", "college"];
+const FIELDS: readonly FieldName[] = ["playerName", "pin", "college"];
 
 export type SubmitFailure = {
   message: string;
@@ -9091,7 +9091,7 @@ import { Burst } from "./Burst";
 
 const SLOTS = [
   { suit: "♠", corner: "tl", red: false, field: "name", on: "signed", word: "SNAP!" },
-  { suit: "♥", corner: "tr", red: true, field: "mobile", on: "sealed", word: "SEALED!" },
+  { suit: "♥", corner: "tr", red: true, field: "PIN", on: "sealed", word: "SEALED!" },
   { suit: "♣", corner: "bl", red: false, field: "college", on: "stamped", word: "POW!" },
   { suit: "♦", corner: "br", red: true, field: "throw", on: "ready", word: "READY!" },
 ] as const;
@@ -9113,7 +9113,7 @@ type Props = {
 };
 
 /**
- * The calling card: four suit slots, a live ink signature, a wax seal for the mobile number (never the number
+ * The calling card: four suit slots, a live ink signature, a wax seal for the secret PIN (never the PIN
  * itself) and a rubber stamp for the college. Every size is relative to the card, so copies scale cleanly.
  */
 export const CallingCard = forwardRef<HTMLDivElement, Props>(function CallingCard(
@@ -9254,15 +9254,15 @@ const CardModal = lazy(() => import("../card/CardModal").then((module) => ({ def
 /** Phones and short windows sign one field at a time; everything else shows the whole form. */
 const DECK_QUERY = "(max-width: 699px), (max-height: 559px)";
 const IMPACT_MS = 1800;
-const PRIVACY = "Your number is only used by ENVI organizers to contact winners. It is never shown publicly.";
+const PRIVACY = "No phone number needed. To claim a prize, show your college ID and tell us this PIN.";
 /** The two faces of the game-over card. */
 const FACES = [
   { key: "score", suit: "♠", label: "Score", red: false },
   { key: "sign", suit: "♥", label: "Sign", red: true },
 ] as const;
 const STEPS = [
-  { field: "playerName", suit: "♠", label: "Name", red: false, hint: "Your ink signature on the card." },
-  { field: "phone", suit: "♥", label: "WhatsApp / mobile", red: true, hint: "10 digits. Never shown publicly." },
+  { field: "playerName", suit: "♠", label: "Name", red: false, hint: "As on your college ID. It signs the card." },
+  { field: "pin", suit: "♥", label: "Secret PIN", red: true, hint: "Make up 4 digits. Not your bank PIN." },
   { field: "college", suit: "♣", label: "College", red: false, hint: "Stamped onto your card." },
   { field: null, suit: "♦", label: "Throw", red: true, hint: "" },
 ] as const;
@@ -9334,7 +9334,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
 
   const { values, valid, shown, problems, status } = entry;
   const signed = useSettled(valid.playerName, 550);
-  const sealed = valid.phone;
+  const sealed = valid.pin;
   const stamped = useSettled(valid.college, 550);
   const ready = signed && sealed && stamped;
   const stamps = [signed, sealed, stamped];
@@ -9352,7 +9352,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
     moodTimer.current = window.setTimeout(() => setFlash(null), ms);
   }, []);
   const mood: Mood =
-    flash ?? (finished ? "grin" : focused === "phone" ? "shy" : focused === "playerName" ? "look-l" : focused === "college" ? "look-d" : "idle");
+    flash ?? (finished ? "grin" : focused === "pin" ? "shy" : focused === "playerName" ? "look-l" : focused === "college" ? "look-d" : "idle");
 
   useEffect(
     () => () => {
@@ -9827,6 +9827,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                 {savedResult.isPersonalBest && <b className="go-done-best">Personal best · </b>}
                 Filed for <b>{savedResult.playerName}</b> · {savedResult.college}
               </p>
+              {rank && <p className="go-done-who">Remember your PIN. You'll need it, and your college ID, to claim a prize.</p>}
               {cardId && (
                 <button
                   type="button"
@@ -9870,7 +9871,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                     })}
                   </ol>
                   <p className="go-steps-count" aria-hidden="true">
-                    <b>{step + 1}</b>/4<span> · {STEPS[step].field ? STEPS[step].label.split(" / ")[0] : "Throw"}</span>
+                    <b>{step + 1}</b>/4<span> · {STEPS[step].field ? STEPS[step].label.replace("Secret ", "") : "Throw"}</span>
                   </p>
                 </nav>
               )}
@@ -9879,7 +9880,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                 {FIELDS.map((field, i) => {
                   const meta = STEPS[i];
                   const id = `${ids}-${field}`;
-                  const phone = field === "phone";
+                  const pin = field === "pin";
                   return (
                     <div
                       key={field}
@@ -9896,9 +9897,9 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                         {meta.label}
                       </label>
                       <div className="go-input">
-                        {phone && (
+                        {pin && (
                           <span className="go-prefix" aria-hidden="true">
-                            +91
+                            No.
                           </span>
                         )}
                         <input
@@ -9907,16 +9908,16 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                           }}
                           id={id}
                           name={field}
-                          type={phone ? "tel" : "text"}
-                          inputMode={phone ? "numeric" : "text"}
-                          autoComplete={phone ? "tel-national" : field === "playerName" ? "name" : "organization"}
-                          autoCapitalize={phone ? "off" : "words"}
+                          type="text"
+                          inputMode={pin ? "numeric" : "text"}
+                          autoComplete={pin ? "off" : field === "playerName" ? "name" : "organization"}
+                          autoCapitalize={pin ? "off" : "words"}
                           enterKeyHint={mode === "deck" && i < 2 ? "next" : "go"}
                           spellCheck={false}
-                          maxLength={phone ? 16 : field === "playerName" ? LIMITS.playerName : LIMITS.college}
-                          placeholder={phone ? "98765 43210" : field === "playerName" ? "Your name" : "Your college"}
+                          maxLength={pin ? LIMITS.pin : field === "playerName" ? LIMITS.playerName : LIMITS.college}
+                          placeholder={pin ? "Make up 4 digits" : field === "playerName" ? "Your name" : "Your college"}
                           value={values[field]}
-                          onChange={(event) => entry.setValue(field, event.target.value)}
+                          onChange={(event) => entry.setValue(field, pin ? event.target.value.replace(/\D/g, "") : event.target.value)}
                           onFocus={() => {
                             setFocused(field);
                             if (mode === "deck" && step !== i) setStep(i);
@@ -9930,7 +9931,7 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                             }
                           }}
                           aria-invalid={!!shown[field]}
-                          aria-describedby={`${id}-msg${phone ? ` ${ids}-privacy` : ""}`}
+                          aria-describedby={`${id}-msg${pin ? ` ${ids}-privacy` : ""}`}
                           required
                         />
                         <span className="go-input-suit" data-red={meta.red || undefined} aria-hidden="true">
@@ -9960,10 +9961,10 @@ export function GameOverScene({ results, outOf, session, muted, onToggleMute, re
                           {STEPS[i].suit}
                         </span>
                         <span className="go-summary-text">
-                          {field === "phone"
+                          {field === "pin"
                             ? sealed
-                              ? "Mobile sealed"
-                              : "Mobile missing"
+                              ? "PIN sealed"
+                              : "PIN missing"
                             : values[field].trim() || (field === "playerName" ? "No name yet" : "No college yet")}
                         </span>
                         <em>{stamps[i] ? "✓" : "!"}</em>
@@ -12316,8 +12317,8 @@ import { describeSubmitError } from "../messages";
 import type { GameSessionState } from "../useGameSession";
 import { fieldProblem, isValidScore, LIMITS, validatePlayer, type FieldErrors, type FieldName, type PlayerFields } from "../validation";
 
-export const FIELDS: readonly FieldName[] = ["playerName", "phone", "college"];
-/** Name and college are remembered on this device. The phone number never is. */
+export const FIELDS: readonly FieldName[] = ["playerName", "pin", "college"];
+/** Name and college are remembered on this device. The PIN never is: the next player on a shared screen would see it. */
 const REMEMBER_KEY = "envi9-scoreboard-player";
 
 function readRemembered(): PlayerFields {
@@ -12325,11 +12326,11 @@ function readRemembered(): PlayerFields {
     const saved = JSON.parse(localStorage.getItem(REMEMBER_KEY) ?? "{}") as Partial<PlayerFields>;
     return {
       playerName: typeof saved.playerName === "string" ? saved.playerName.slice(0, LIMITS.playerName) : "",
-      phone: "",
+      pin: "",
       college: typeof saved.college === "string" ? saved.college.slice(0, LIMITS.college) : "",
     };
   } catch {
-    return { playerName: "", phone: "", college: "" };
+    return { playerName: "", pin: "", college: "" };
   }
 }
 
@@ -12345,7 +12346,7 @@ export type SubmitOutcome = { outcome: "saved"; result: ScoreResult } | { outcom
 /** Form state for the calling card: values, per-field problems (shown once the player is done with a field) and submission. */
 export function useScoreEntry({ score, session }: { score: number; session: GameSessionState }) {
   const [values, setValues] = useState<PlayerFields>(readRemembered);
-  const [done, setDone] = useState<Record<FieldName, boolean>>({ playerName: false, phone: false, college: false });
+  const [done, setDone] = useState<Record<FieldName, boolean>>({ playerName: false, pin: false, college: false });
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<EntryStatus>({ kind: "idle" });
   const [now, setNow] = useState(() => Date.now());
@@ -12353,10 +12354,10 @@ export function useScoreEntry({ score, session }: { score: number; session: Game
 
   const problems = {
     playerName: fieldProblem("playerName", values.playerName),
-    phone: fieldProblem("phone", values.phone),
+    pin: fieldProblem("pin", values.pin),
     college: fieldProblem("college", values.college),
   };
-  const valid = { playerName: !problems.playerName, phone: !problems.phone, college: !problems.college };
+  const valid = { playerName: !problems.playerName, pin: !problems.pin, college: !problems.college };
   const shown: FieldErrors = {};
   for (const field of FIELDS) {
     const message = serverErrors[field] ?? (done[field] ? problems[field] : null);
@@ -12383,7 +12384,7 @@ export function useScoreEntry({ score, session }: { score: number; session: Game
 
   async function submit(): Promise<SubmitOutcome> {
     if (inFlight.current || locked || waiting || status.kind === "saved" || !session.token) return { outcome: "busy" };
-    setDone({ playerName: true, phone: true, college: true });
+    setDone({ playerName: true, pin: true, college: true });
     const { errors, clean } = validatePlayer(values);
     const field = FIELDS.find((name) => errors[name]);
     if (field) return { outcome: "invalid", field };
@@ -12452,7 +12453,7 @@ export type ApiEnvelope<T> =
   | { success: true; data: T }
   | { success: false; error: { code: string; message: string; details?: FieldIssue[] } };
 
-/** GET /api/leaderboard: the top players, one entry each (their best score). Never includes phone numbers. */
+/** GET /api/leaderboard: the top players, one entry each (their best score). Never includes PINs. */
 export type LeaderboardEntry = {
   rank: number;
   playerName: string;
@@ -12470,7 +12471,8 @@ export type GameSession = { sessionToken: string; issuedAt: string; expiresAt: s
 export type ScoreSubmission = {
   sessionToken: string;
   playerName: string;
-  phone: string;
+  /** Four digits the player made up. The server keeps only a keyed hash of it. */
+  pin: string;
   college: string;
   score: number;
   gameDurationSeconds?: number;
@@ -12490,7 +12492,7 @@ export type ScoreResult = {
 };
 
 /**
- * GET /api/cards/:cardId: the public record behind one certificate card. Never includes a phone number.
+ * GET /api/cards/:cardId: the public record behind one certificate card. Never includes the PIN.
  * Ranks are 1-3 or null (not in the top three).
  */
 export type CardData = {
@@ -12680,39 +12682,29 @@ export function useLeaderboard({ refreshKey = 0, pollMs = 45_000 }: { refreshKey
 ~~~~~~ts
 /** Client-side copies of the server's rules, for instant feedback. The server stays the authority. */
 
-export const LIMITS = { playerName: 50, college: 120, score: 1_000_000, duration: 3600 } as const;
+export const LIMITS = { playerName: 50, college: 120, pin: 4, score: 1_000_000, duration: 3600 } as const;
 
-export type PlayerFields = { playerName: string; phone: string; college: string };
+export type PlayerFields = { playerName: string; pin: string; college: string };
 export type FieldName = keyof PlayerFields;
 export type FieldErrors = Partial<Record<FieldName, string>>;
 
-/** Accepts +91, 91, a leading 0, spaces and dashes; returns the bare 10-digit number, or null. */
-export function normalizePhone(raw: string): string | null {
-  let digits = raw.replace(/[\s-]/g, "");
-  if (digits.startsWith("+91")) digits = digits.slice(3);
-  else if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
-  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
-  return /^[6-9]\d{9}$/.test(digits) ? digits : null;
+/** The first PINs anyone would try: 0000, 1111, 1234, 4321 and similar. */
+function isEasyPin(pin: string): boolean {
+  const steps = new Set([...pin].slice(1).map((digit, i) => Number(digit) - Number(pin[i])));
+  return steps.size === 1 && Math.abs([...steps][0]) <= 1;
 }
 
-/** Why a raw phone entry fails the rule above, phrased for the player; null when it passes. */
-function phoneProblem(raw: string): string | null {
-  if (!raw.trim()) return "Enter your mobile number.";
-  if (normalizePhone(raw)) return null;
-  let digits = raw.replace(/[\s-]/g, "");
-  if (/[^\d+]/.test(digits) || digits.lastIndexOf("+") > 0) return "Digits only, please.";
-  if (digits.startsWith("+91")) digits = digits.slice(3);
-  else if (digits.startsWith("+")) return "Use an Indian (+91) mobile number.";
-  else if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
-  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
-  if (digits.length < 10) return `Need 10 digits, you have ${digits.length}.`;
-  if (digits.length > 10) return `That's ${digits.length} digits. Need exactly 10.`;
-  return "Indian mobiles start with 6, 7, 8 or 9.";
+/** Why a PIN fails the server's rule, phrased for the player; null when it passes. */
+function pinProblem(pin: string): string | null {
+  if (!pin) return "Make up a 4-digit PIN.";
+  if (/[^0-9]/.test(pin)) return "Digits only, please.";
+  if (pin.length !== LIMITS.pin) return `Need ${LIMITS.pin} digits, you have ${pin.length}.`;
+  return isEasyPin(pin) ? "Too easy to guess. Pick another." : null;
 }
 
 /** The specific problem with one field, or null. Same rules as the server; the server stays the authority. */
 export function fieldProblem(field: FieldName, raw: string): string | null {
-  if (field === "phone") return phoneProblem(raw);
+  if (field === "pin") return pinProblem(raw.trim());
   const value = raw.trim();
   if (field === "playerName") {
     if (!value) return "Sign your name first.";
@@ -12725,13 +12717,13 @@ export function fieldProblem(field: FieldName, raw: string): string | null {
 /** Validates and trims the form. `clean` is only complete when `errors` is empty. */
 export function validatePlayer(values: PlayerFields): { errors: FieldErrors; clean: PlayerFields } {
   const errors: FieldErrors = {};
-  for (const field of ["playerName", "phone", "college"] as const) {
+  for (const field of ["playerName", "pin", "college"] as const) {
     const problem = fieldProblem(field, values[field]);
     if (problem) errors[field] = problem;
   }
   return {
     errors,
-    clean: { playerName: values.playerName.trim(), phone: normalizePhone(values.phone) ?? "", college: values.college.trim() },
+    clean: { playerName: values.playerName.trim(), pin: values.pin.trim(), college: values.college.trim() },
   };
 }
 
@@ -14574,7 +14566,7 @@ type Props = {
 
 /**
  * The ENVI 9 Joker certificate card, drawn from the card record and its seed. Click, Enter or Space flips it.
- * Names and colleges are React text: never inserted as markup. The phone number is never part of a card.
+ * Names and colleges are React text: never inserted as markup. The PIN is never part of a card.
  */
 export function EnviCard({ card, fit = "width", frontRef }: Props) {
   const [flipped, setFlipped] = useState(false);
@@ -14898,7 +14890,7 @@ import { isCardId } from "./links.ts";
 /**
  * Certificates issued on this device, so a player can reopen their own card from the leaderboard later.
  * Only what the leaderboard already shows publicly is kept (name, college, score) plus the card ID, which is a public
- * verify link anyway. Never the phone number. Another device, or a cleared browser, simply has no saved cards.
+ * verify link anyway. Never the PIN. Another device, or a cleared browser, simply has no saved cards.
  */
 const KEY = "envi9-mad-shot-cards";
 const LIMIT = 12;
@@ -15114,7 +15106,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ApiError, createScoreboardClient, REQUEST_TIMEOUT_MS } from "../src/envi9/scoreboard/client.ts";
 import { describeSubmitError } from "../src/envi9/scoreboard/messages.ts";
-import { gameDuration, isValidScore, normalizePhone, validatePlayer } from "../src/envi9/scoreboard/validation.ts";
+import { fieldProblem, gameDuration, isValidScore, validatePlayer } from "../src/envi9/scoreboard/validation.ts";
 
 const json = (status, body, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
@@ -15152,23 +15144,23 @@ test("submitScore sends JSON with exactly the allowed keys", async () => {
   const { client, calls } = mockClient(() =>
     json(201, { success: true, data: { playerName: "A", college: "C", score: 5, submittedAt: "s", isPersonalBest: true, inTopThree: false, leaderboardRank: null } }),
   );
-  await client.submitScore({ sessionToken: "t", playerName: "A", phone: "9876543210", college: "C", score: 5, gameDurationSeconds: 12, extra: "nope" });
+  await client.submitScore({ sessionToken: "t", playerName: "A", pin: "4826", college: "C", score: 5, gameDurationSeconds: 12, extra: "nope" });
   assert.equal(calls[0].init.headers["Content-Type"], "application/json");
-  assert.deepEqual(Object.keys(JSON.parse(calls[0].init.body)).sort(), ["college", "gameDurationSeconds", "phone", "playerName", "score", "sessionToken"]);
-  await client.submitScore({ sessionToken: "t", playerName: "A", phone: "9876543210", college: "C", score: 5 });
+  assert.deepEqual(Object.keys(JSON.parse(calls[0].init.body)).sort(), ["college", "gameDurationSeconds", "pin", "playerName", "score", "sessionToken"]);
+  await client.submitScore({ sessionToken: "t", playerName: "A", pin: "4826", college: "C", score: 5 });
   assert.equal("gameDurationSeconds" in JSON.parse(calls[1].init.body), false);
 });
 
 test("error envelopes become ApiError with code, details and Retry-After", async () => {
   const { client } = mockClient(() =>
-    json(429, { success: false, error: { code: "RATE_LIMITED", message: "Slow down", details: [{ field: "phone", message: "bad" }, { nope: 1 }] } }, { "Retry-After": "42" }),
+    json(429, { success: false, error: { code: "RATE_LIMITED", message: "Slow down", details: [{ field: "pin", message: "bad" }, { nope: 1 }] } }, { "Retry-After": "42" }),
   );
   await assert.rejects(client.getLeaderboard(), (error) => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 429);
     assert.equal(error.code, "RATE_LIMITED");
     assert.equal(error.message, "Slow down");
-    assert.deepEqual(error.details, [{ field: "phone", message: "bad" }]);
+    assert.deepEqual(error.details, [{ field: "pin", message: "bad" }]);
     assert.equal(error.retryAfter, 42);
     return true;
   });
@@ -15199,19 +15191,18 @@ test("requests time out after ten seconds and honour caller aborts", async (t) =
   await assert.rejects(cancelled, { code: "ABORTED" });
 });
 
-test("phone numbers follow the server's Indian mobile rule", () => {
-  for (const ok of ["9876543210", "+91 98765 43210", "91-9876543210", "09876543210", "6000000000", "+919876543210"])
-    assert.equal(normalizePhone(ok)?.length, 10, ok);
-  for (const bad of ["5876543210", "987654321", "98765432100", "+1 9876543210", "98765abc10", ""]) assert.equal(normalizePhone(bad), null, bad);
+test("PINs follow the server's rule: 4 digits, none of the obvious ones", () => {
+  for (const ok of ["4826", "0912", "2468", "1212", "1235"]) assert.equal(fieldProblem("pin", ok), null, ok);
+  for (const bad of ["", "482", "48261", "48a6", "٤٨٢٦", "0000", "7777", "1234", "6789", "4321"]) assert.ok(fieldProblem("pin", bad), bad);
 });
 
 test("player validation trims and enforces length limits", () => {
-  const { errors, clean } = validatePlayer({ playerName: "  Asha ", phone: "98765 43210", college: " ABC College " });
+  const { errors, clean } = validatePlayer({ playerName: "  Asha ", pin: " 4826 ", college: " ABC College " });
   assert.deepEqual(errors, {});
-  assert.deepEqual(clean, { playerName: "Asha", phone: "9876543210", college: "ABC College" });
-  const bad = validatePlayer({ playerName: "   ", phone: "123", college: "x".repeat(121) });
-  assert.deepEqual(Object.keys(bad.errors).sort(), ["college", "phone", "playerName"]);
-  assert.ok(validatePlayer({ playerName: "x".repeat(51), phone: "9876543210", college: "C" }).errors.playerName);
+  assert.deepEqual(clean, { playerName: "Asha", pin: "4826", college: "ABC College" });
+  const bad = validatePlayer({ playerName: "   ", pin: "123", college: "x".repeat(121) });
+  assert.deepEqual(Object.keys(bad.errors).sort(), ["college", "pin", "playerName"]);
+  assert.ok(validatePlayer({ playerName: "x".repeat(51), pin: "4826", college: "C" }).errors.playerName);
 });
 
 test("score and duration limits", () => {
@@ -15224,8 +15215,8 @@ test("score and duration limits", () => {
 
 test("each server error maps to the right player-facing state", () => {
   const e = (code, extra = {}) => new ApiError(extra.status ?? 400, code, "server text", extra.details, extra.retryAfter ?? null);
-  const validation = describeSubmitError(e("VALIDATION_ERROR", { details: [{ field: "phone", message: "Bad phone" }, { field: "score", message: "Bad score" }] }));
-  assert.deepEqual(validation.fieldErrors, { phone: "Bad phone" });
+  const validation = describeSubmitError(e("VALIDATION_ERROR", { details: [{ field: "pin", message: "Bad PIN" }, { field: "score", message: "Bad score" }] }));
+  assert.deepEqual(validation.fieldErrors, { pin: "Bad PIN" });
   assert.match(validation.message, /Bad score/);
   assert.equal(validation.lock, false);
   assert.deepEqual(describeSubmitError(e("GAME_TOO_SHORT")), { message: "That game was too short to count.", fieldErrors: {}, lock: true, retry: false, waitSeconds: 0 });

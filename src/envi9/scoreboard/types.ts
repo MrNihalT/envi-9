@@ -6,7 +6,7 @@ export type ApiEnvelope<T> =
   | { success: true; data: T }
   | { success: false; error: { code: string; message: string; details?: FieldIssue[] } };
 
-/** GET /api/leaderboard: the top players, one entry each (their best score). Never includes phone numbers. */
+/** GET /api/leaderboard: the top players, one entry each (their best score). Never includes PINs. */
 export type LeaderboardEntry = {
   rank: number;
   playerName: string;
@@ -24,7 +24,8 @@ export type GameSession = { sessionToken: string; issuedAt: string; expiresAt: s
 export type ScoreSubmission = {
   sessionToken: string;
   playerName: string;
-  phone: string;
+  /** Four digits the player made up. The server keeps only a keyed hash of it. */
+  pin: string;
   college: string;
   score: number;
   gameDurationSeconds?: number;
@@ -44,7 +45,7 @@ export type ScoreResult = {
 };
 
 /**
- * GET /api/cards/:cardId: the public record behind one certificate card. Never includes a phone number.
+ * GET /api/cards/:cardId: the public record behind one certificate card. Never includes the PIN.
  * Ranks are 1-3 or null (not in the top three).
  */
 export type CardData = {

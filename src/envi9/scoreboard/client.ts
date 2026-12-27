@@ -107,7 +107,7 @@ export function createScoreboardClient(base: string, fetchImpl: typeof fetch = (
       const body: ScoreSubmission = {
         sessionToken: payload.sessionToken,
         playerName: payload.playerName,
-        phone: payload.phone,
+        pin: payload.pin,
         college: payload.college,
         score: payload.score,
       };

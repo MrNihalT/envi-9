@@ -4,7 +4,7 @@ import { isCardId } from "./links.ts";
 /**
  * Certificates issued on this device, so a player can reopen their own card from the leaderboard later.
  * Only what the leaderboard already shows publicly is kept (name, college, score) plus the card ID, which is a public
- * verify link anyway. Never the phone number. Another device, or a cleared browser, simply has no saved cards.
+ * verify link anyway. Never the PIN. Another device, or a cleared browser, simply has no saved cards.
  */
 const KEY = "envi9-mad-shot-cards";
 const LIMIT = 12;
