@@ -166,7 +166,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .ld-swap small { display: block; min-width: 0; min-height: 0; padding: 0; margin-top: 3px; color: #bac8b7; background: transparent; white-space: nowrap; }
 .ld-actions button:active:not([aria-disabled="true"]), .ld-tools button:active { transform: scale(.96); }
 kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3px; vertical-align: middle; opacity: .85; }
-.ld-actions .ld-run, .ld-stick { display: none; }
+.ld-actions .ld-run, .ld-stick, .ld-peek { display: none; }
+.ld-suspicion span { text-transform: uppercase; }
 .ld-stick { width: min(43vw, 148px); height: 141px; position: relative; flex: none; touch-action: none; user-select: none; }
 .ld-stick-base { pointer-events: none; position: absolute; top: 48%; left: 46%; display: grid; place-items: center; width: 98px; height: 98px; border: 1px solid #d9e6b686; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, #a8c89931 40%, transparent 41%), #17272ed1; box-shadow: inset 0 0 0 6px #bae5a811, 0 4px 18px #03080991; }
 .ld-stick[data-dragging] .ld-stick-base { top: var(--origin-y, 48%); left: var(--origin-x, 46%); border-color: #d3e9ac; }
@@ -362,12 +363,16 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
   .ld-touch-copy, .ld-stick { display: block; }
   .ld-key-copy, .ld-actions kbd { display: none; }
   .ld-actions .ld-run { display: flex; }
-  .ld-actions { display: grid; grid-template-columns: 67px 76px; grid-template-areas: "swap swap" "run light" "use pop"; align-items: center; justify-items: stretch; padding: 0 1px 6px 0; gap: 7px; }
+  .ld-actions { display: grid; grid-template-columns: 67px 76px; grid-template-areas: "swap swap" "duck light" "run run" "use pop"; align-items: center; justify-items: stretch; padding: 0 1px 6px 0; gap: 7px; }
   .ld-actions .ld-swap { grid-area: swap; justify-content: flex-start; min-height: 44px; padding-inline: 8px; border-radius: 7px; }
   .ld-actions .ld-run { grid-area: run; }
   .ld-actions .ld-run[aria-pressed="true"] { color: #14231c; background: var(--ld-green); border-color: #edffc1; }
   .ld-actions .ld-run span { white-space: nowrap; }
   .ld-actions .ld-light { grid-area: light; }
+  .ld-actions .ld-duck { grid-area: duck; }
+  .ld-peek { display: block; position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: calc(env(safe-area-inset-bottom) + 178px); min-width: 84px; min-height: 52px; border: 1px solid #d9e396; border-radius: 26px; background: #17262dee; color: #e7f5b5; font-size: 13px; touch-action: none; user-select: none; }
+  .ld-game[data-handed="left"] .ld-peek { left: auto; right: max(12px, env(safe-area-inset-right)); }
+  .ld-peek span { font-size: 18px; }
   .ld-actions .ld-pop { grid-area: pop; place-self: center; width: 74px; height: 74px; padding: 5px 8px; border-radius: 50%; background: radial-gradient(circle at 37% 29%, #74528f, #492e63 70%); border: 2px solid #dfb7f3; box-shadow: inset 0 0 0 4px #bf85e72f, 0 5px 12px #0a0a10ad; }
   .ld-actions .ld-pop small { position: absolute; top: 1px; right: 0; border: 1px solid #e5befaa6; }
   .ld-actions button.ld-pop, .ld-actions button.ld-use { position: relative; display: grid; place-items: center; align-content: center; gap: 3px; }
@@ -424,7 +429,8 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
   .ld-feedback { bottom: 14px; max-width: 46%; }
   .ld-map, .ld-game[data-threat] .ld-map, .ld-game:has(.ld-gear-status) .ld-map { width: min(35vh, 150px); top: max(60px, calc(env(safe-area-inset-top) + 54px)); }
   .ld-map-key { display: none; }
-  .ld-actions { grid-template-columns: 82px 67px 73px; grid-template-areas: "swap run light" "swap use pop"; }
+  .ld-actions { grid-template-columns: 78px 64px 64px 73px; grid-template-areas: "swap run duck light" "swap . use pop"; }
+  .ld-peek { bottom: calc(env(safe-area-inset-bottom) + 134px); }
   .ld-actions .ld-swap { flex-direction: column; align-items: flex-start; padding-block: 8px; }
   .ld-swap small { white-space: normal; line-height: 1.29; }
 }

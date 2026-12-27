@@ -3,9 +3,9 @@ import { workshop, type Workshop, type Vec } from "./meshWorkshop";
 import type { Gadget } from "./model";
 
 type Frame = {
-  time: number;
   motion: number;
-  sprint: boolean;
+  paces: number;
+  stance: number;
   sinceFire: number;
   sinceSwap: number;
   kit: Gadget;
@@ -235,10 +235,10 @@ export function createViewModel(renderer: T.WebGLRenderer, phone = false) {
       camera.updateProjectionMatrix();
     },
     draw(frame: Frame) {
-      const { kit, lastGadget, reduced, bobbing, motion, sprint, time, sinceFire, sinceSwap } = frame;
+      const { kit, lastGadget, reduced, bobbing, motion, paces, stance, sinceFire, sinceSwap } = frame;
       const portrait = camera.aspect < .85;
       const scale = T.MathUtils.clamp(camera.aspect / .74, .54, .92);
-      const cycle = time * (sprint ? 13 : 8.6);
+      const cycle = paces * Math.PI;
       const sway = reduced || !bobbing ? 0 : Math.min(.016, motion * .0042);
       const nudge = reduced ? 0 : Math.max(0, 1 - sinceFire / .34);
       const swap = reduced || sinceSwap >= .32 ? 0 : (1 - sinceSwap / .32) ** 2;
@@ -246,7 +246,7 @@ export function createViewModel(renderer: T.WebGLRenderer, phone = false) {
       rig.scale.setScalar(scale);
       rig.position.set(
         (portrait ? camera.aspect * .047 : .208) + Math.sin(cycle) * sway * .66,
-        (portrait ? -.134 : -.225) + Math.abs(Math.cos(cycle)) * sway + nudge * .019 - swap * .12,
+        (portrait ? -.134 : -.225) + Math.abs(Math.cos(cycle)) * sway + nudge * .019 - stance * .018 - swap * .12,
         -.70 + nudge * .032,
       );
       rig.rotation.set(-.046 + nudge * .12 - swap * .38, -.31 + Math.sin(cycle) * sway * 2, -.108 + nudge * .09);

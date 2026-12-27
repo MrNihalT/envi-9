@@ -91,7 +91,7 @@ function taken(level: Level) {
 export const BODY = .34;
 
 /** Distance in tiles from every tile to one target tile, or -1 where it cannot be reached. */
-export function flood(level: Level, to: Point, way: Way, limit = Infinity) {
+export function flood(level: Level, to: Point, way: Way, limit = Infinity, sound = false) {
   const { width, height } = level;
   const steps = new Int16Array(width * height).fill(-1);
   const full = taken(level);
@@ -103,7 +103,7 @@ export function flood(level: Level, to: Point, way: Way, limit = Infinity) {
     if (steps[n] >= limit) break;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const next = n + dx + dz * width;
-      if (x + dx < 0 || x + dx >= width || steps[next] !== -1 || tileBlocked(level, x + dx, z + dz, way) || full[next]) continue;
+      if (x + dx < 0 || x + dx >= width || steps[next] !== -1 || tileBlocked(level, x + dx, z + dz, way) || !sound && full[next]) continue;
       steps[next] = steps[n] + 1;
       queue.push(next);
     }

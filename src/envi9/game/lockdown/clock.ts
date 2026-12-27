@@ -21,10 +21,10 @@ function turn(into: Body, a: Body, b: Body, t: number) { place(into, a, b, t); i
 export function createClock() {
   let debt = 0, before: ReturnType<typeof poses> | null = null, owner: Run | null = null;
   let shown: Run | null = null;
-  const start = { time: 0, stride: 0, escort: 0 };
+  const start = { time: 0, stride: 0, escort: 0, paces: 0, stance: 0, lean: 0 };
   function remember(run: Run) {
     owner = run; before = poses(run);
-    Object.assign(start, { time: run.time, stride: run.batTravel, escort: run.escort });
+    Object.assign(start, { time: run.time, stride: run.batTravel, escort: run.escort, paces: run.paces, stance: run.stance, lean: run.lean });
   }
   return {
     /** Advances by one drawn frame. `input` is asked once per step, so a recording replays exactly. */
@@ -55,6 +55,9 @@ export function createClock() {
       turn(shown.harley, before.harley, run.harley, t);
       shown.time = between(start.time, run.time, t);
       shown.batTravel = between(start.stride, run.batTravel, t);
+      shown.paces = between(start.paces, run.paces, t);
+      shown.stance = between(start.stance, run.stance, t);
+      shown.lean = between(start.lean, run.lean, t);
       shown.escort = between(start.escort, run.escort, t);
       return shown;
     },

@@ -1,11 +1,15 @@
 import { levelFor } from "./nights.ts";
 import type { Contract, Level, Task, TaskKind } from "./level.ts";
-import { blockedAt, findRoute, settle, sightClear, type Way } from "./nav.ts";
-import { CELL, clamp, distance, forward, heading, nextRandom, wrapAngle, type Point } from "./space.ts";
+import { headOf, movePlayer, peekSide, type Input, type Mover } from "./movement.ts";
+import { blockedAt, findRoute, settle, sightClear, type Passage, type Way } from "./nav.ts";
+import { look, NOISE, soundRange, type Reason, type Sight } from "./senses.ts";
+import { CELL, clamp, distance, forward, heading, nextRandom, tileOf, wrapAngle, type Point } from "./space.ts";
 
 export { CELL, clamp, distance, heading, wrapAngle, type Point } from "./space.ts";
 export { levelFor, NIGHTS } from "./nights.ts";
 export type { Contract, Level, Task } from "./level.ts";
+export { eyeHeight, PLAYER_RADIUS, SPEED, type Input } from "./movement.ts";
+export { REASONS, type Reason } from "./senses.ts";
 
 type Phase = "playing" | "paused" | "won" | "caught" | "timeout";
 export type Gadget = "pop" | "fog";
@@ -17,7 +21,14 @@ export const CONTRACTS = {
   story: { limit: 195, charges: 3, fog: 2 },
   blackout: { limit: 165, charges: 2, fog: 1 },
 };
-export type Input = { forward: number; strafe: number; sprint: boolean };
+/** Batman's eyes. A distraction halves his attention; it never closes them. */
+const SIGHT: Record<Contract, Sight> = {
+  story: { range: 9.2, half: .66, rate: .66 },
+  blackout: { range: 12.5, half: .72, rate: .9 },
+};
+const DISTRACTED = { range: .85, rate: .5 };
+/** The intercom works twice a run, and the second call holds him for less time. */
+export const CALLS = { most: 2, seconds: { story: 18, blackout: 13 }, repeat: .55 } as const;
 
 /** Night 1 on its own: the original ward, with the helpers that take no level. */
 const OLD_WARD = levelFor(1);
@@ -27,13 +38,14 @@ export const falseCall = OLD_WARD.call;
 export const blocked = (x: number, z: number, way: Way, level = OLD_WARD) => blockedAt(level, x, z, way);
 export const lineClear = (a: Point, b: Point, way: Way, level = OLD_WARD) => sightClear(level, a, b, way);
 export const route = (from: Point, to: Point, way: Way, level = OLD_WARD) => findRoute(level, from, to, way);
-/** The Joker's own width, for walls and furniture. */
-export const PLAYER_RADIUS = .3;
 type Walker = Point & { yaw: number; path: Point[]; goal: Point | null; replansAt: number };
-export type Run = {
-  level: Level; phase: Phase; contract: Contract; time: number; limit: number; player: Point; yaw: number; pitch: number;
-  motion: number; sprint: boolean; power: boolean; key: boolean; rescued: boolean;
-  alert: number; peak: number; visible: boolean; cards: number; used: Set<number>;
+export type Run = Mover & {
+  phase: Phase; contract: Contract; time: number; limit: number; pitch: number;
+  /** The flashlight, as the guards see it. */
+  light: boolean; power: boolean; key: boolean; rescued: boolean;
+  alert: number; peak: number; visible: boolean;
+  /** What gave the Joker away last. */
+  reason: Reason | null; heardUntil: number; calls: number; cards: number; used: Set<number>;
   bat: Walker; harley: Walker;
   /** The one source of chance in a run. The same seed and input always play out the same way. */
   random: { seed: number };
@@ -51,8 +63,8 @@ export function makeRun(contract: Contract = "story", night: number | Level = 1,
   const settings = CONTRACTS[contract];
   return {
     level, phase: "playing", contract, limit: settings.limit, time: 0, player: { ...level.start },
-    yaw: 0, pitch: 0, motion: 0, sprint: false, power: false, key: false, rescued: false,
-    alert: 0, peak: 0, visible: false, cards: 0, used: new Set(),
+    yaw: 0, pitch: 0, velocity: { x: 0, z: 0 }, motion: 0, sprint: false, crouched: false, stance: 0, lean: 0, paces: 0, light: false, power: false, key: false, rescued: false,
+    alert: 0, peak: 0, visible: false, reason: null, heardUntil: 0, calls: 0, cards: 0, used: new Set(),
     bat: { x: first[0] * CELL, z: first[1] * CELL, yaw: 0, path: [], goal: null, replansAt: 0 },
     harley: { ...level.cell, yaw: Math.PI, path: [], goal: null, replansAt: 0 },
     random, patrol, patrolIndex: 1, investigate: null, investigateUntil: 0, batTravel: 0,
@@ -93,17 +105,29 @@ export function nextObjective(run: Pick<Run, "level" | "contract" | "power" | "k
   const kind = tasksOf(run).find(task => !done[task]) ?? "X";
   return { kind, room: roomOf(run, kind), task: OBJECTIVES[kind] };
 }
-function movePlayer(run: Run, input: Input, dt: number) {
-  const f = forward(run.yaw);
-  const norm = Math.max(1, Math.hypot(input.forward, input.strafe));
-  const speed = (run.sprint ? 4.55 : 2.85) * dt / norm;
-  const dx = (f.x * input.forward - f.z * input.strafe) * speed;
-  const dz = (f.z * input.forward + f.x * input.strafe) * speed;
-  const p = run.player;
-  const before = { ...p };
-  p.x += dx; p.z += dz;
-  settle(run.level, p, PLAYER_RADIUS, gateOpen(run));
-  run.motion = distance(before, p) / dt;
+/** What is open to someone on foot. */
+export const passage = (run: Pick<Run, "rescued">): Passage => ({ gate: gateOpen(run) });
+/** Which side a lean would help on right now, for the touch buttons. */
+export const cornerSide = (run: Run) => peekSide(run, passage(run));
+/** How well lit a spot is, from 0 to 1. Dark wings and Blackout make the Joker harder to notice. */
+export function litAt(run: Pick<Run, "level" | "power" | "contract">, p: Point) {
+  const region = run.level.regions[run.level.regionAt[tileOf(p.z) * run.level.width + tileOf(p.x)]];
+  return (region?.dark && !run.power ? .3 : 1) * (run.contract === "blackout" ? .8 : 1);
+}
+/** Bodies never overlap. Harley always gives way, so she can never pin the Joker in a doorway. */
+function separate(run: Run) {
+  const yieldTo = (other: Point, gap: number) => {
+    const { harley } = run;
+    const dx = harley.x - other.x, dz = harley.z - other.z, d = Math.hypot(dx, dz);
+    if (d >= gap) return;
+    const push = gap - d, nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0;
+    // A little sideways too, so she steps round instead of walking backwards.
+    harley.x += nx * push - nz * push * .6; harley.z += nz * push + nx * push * .6;
+    settle(run.level, harley, .28, passage(run));
+  };
+  if (!run.rescued) return;
+  yieldTo(run.player, .62);
+  yieldTo(run.bat, .7);
 }
 export function patrolSense(run: Run) {
   const range = distance(run.player, run.bat);
@@ -159,8 +183,11 @@ export function interact(run: Run) {
   if (task.kind === "L") {
     if (!run.key) return tell(run, `Find the Cell 09 key in ${roomOf(run, "K")} before making the call.`);
     if (run.untilLured > run.time && run.lure === run.level.call) return tell(run, "Batman is already checking the false call.");
+    if (run.calls >= CALLS.most) return tell(run, "The line is dead. Batman won’t fall for a third call.");
+    const again = run.calls++ > 0;
     run.tricked = true;
-    lureGuard(run, run.level.call, run.contract === "story" ? 18 : 13);
+    lureGuard(run, run.level.call, CALLS.seconds[run.contract] * (again ? CALLS.repeat : 1));
+    if (again) return tell(run, "He’s suspicious. This call won’t hold him for long.");
     return tell(run, "Batman’s heading west. Use the key at the Cell 09 gate.");
   }
   if (task.kind === "G") {
@@ -203,8 +230,6 @@ function lureGuard(run: Run, at: Point, seconds: number) {
   run.lureDuration = seconds;
   run.bat.replansAt = run.time;
   run.investigate = null;
-  run.alert = 0;
-  run.visible = false;
 }
 export function gadget(run: Run) {
   if (run.phase !== "playing" || !gadgetReady(run)) return false;
@@ -228,38 +253,51 @@ export function gadget(run: Run) {
   run.charges--;
   run.puff = at;
   run.puffUntil = run.time + 3.5;
-  if (run.untilLured <= run.time || run.lure !== run.level.call) lureGuard(run, at, run.contract === "story" ? 8 : 5.5);
-  tell(run, "POP! Batman turns toward the noise.");
+  const heard = soundRange(run.level, at, run.bat, passage(run), NOISE.decoy) <= NOISE.decoy;
+  if (heard && (run.untilLured <= run.time || run.lure !== run.level.call)) lureGuard(run, at, run.contract === "story" ? 8 : 5.5);
+  tell(run, heard ? "POP! Batman turns toward the noise." : "POP! Batman is too far away to hear it.");
   return true;
+}
+/** Batman's hearing: a loud noise is worth a visit, a faint one only a glance. */
+function listen(run: Run) {
+  if (run.motion < .4) return;
+  const gait = run.crouched ? "crouch" : run.sprint ? "sprint" : "walk";
+  const carry = NOISE[gait] * (run.contract === "blackout" ? 1.2 : 1) * Math.min(1, run.motion / (gait === "crouch" ? 1.5 : 2.85));
+  const range = soundRange(run.level, run.player, run.bat, passage(run), carry);
+  if (range > carry) return;
+  run.heardUntil = run.time + 1.2;
+  if (gait === "sprint") run.reason = "noise";
+  if (gait === "crouch" || range > carry * .8) return;
+  run.investigate = { ...run.player };
+  run.investigateUntil = run.time + 3.5;
 }
 export function step(run: Run, input: Input, dt: number) {
   if (run.phase !== "playing") return;
   run.time += dt;
   if (run.time >= run.limit) { run.phase = "timeout"; return; }
-  run.sprint = input.sprint;
-  movePlayer(run, input, dt);
+  const way = passage(run);
+  run.light = !!input.light;
+  movePlayer(run, input, way, dt);
   const range = distance(run.player, run.bat);
+  if (run.untilLured > run.time && run.visible && run.alert >= .5) run.untilLured = run.time;
   const lure = run.untilLured > run.time ? run.lure : null;
   const fog = run.smokeUntil > run.time ? run.smoke : null;
-  const angle = Math.abs(wrapAngle(heading(run.bat, run.player) - run.bat.yaw));
   const blackout = run.contract === "blackout";
-  const vision = blackout ? 12.5 : 9.2;
-  const inRange = range < vision && (angle < (blackout ? .70 : .64) || range < 1.45);
-  const sight = inRange && lineClear(run.bat, run.player, gateOpen(run), run.level);
+  const eyes = SIGHT[run.contract];
   const screened = fog && (distance(run.player, fog) < 3.8 || distance(run.bat, fog) < 3.2);
-  run.visible = sight && !screened && !lure;
-  const suspicionRate = run.visible ? (blackout ? .91 : .64) : -.54;
-  run.alert = clamp(run.alert + suspicionRate * dt, 0, 1);
+  const seen = look(run.level, run.bat, lure ? { ...eyes, range: eyes.range * DISTRACTED.range, rate: eyes.rate * DISTRACTED.rate } : eyes, {
+    ...run.player, head: headOf(run), speed: run.motion, crouched: run.stance > .5, light: run.light, lit: litAt(run, run.player),
+  }, way);
+  run.visible = seen.seen && !screened;
+  if (run.visible) run.reason = seen.reason;
+  else if (run.alert === 0 && run.heardUntil < run.time) run.reason = null;
+  run.alert = clamp(run.alert + (run.visible ? seen.rate : -.54) * dt, 0, 1);
   if (run.visible && run.alert > .22) {
     run.investigate = { ...run.player };
     run.investigateUntil = run.time + 5;
-  } else if (!lure && !screened && run.sprint && run.motion > 1 && range < (blackout ? 8 : 6.5) &&
-    (range < 2.7 || lineClear(run.bat, run.player, gateOpen(run), run.level))) {
-    run.investigate = { ...run.player };
-    run.investigateUntil = run.time + 3;
-  }
+  } else if (!lure && !screened) listen(run);
   run.peak = Math.max(run.peak, run.alert);
-  if ((run.visible && (range < .65 || run.alert >= 1)) || (lure && range < .52 && sight)) { run.phase = "caught"; return; }
+  if (run.visible && (range < .65 || run.alert >= 1)) { run.phase = "caught"; return; }
   const tracking = run.investigate && run.time < run.investigateUntil;
   let loop = run.level.patrols[run.patrol];
   const point = ([x, z]: readonly [number, number]) => ({ x: x * CELL, z: z * CELL });
@@ -274,10 +312,12 @@ export function step(run: Run, input: Input, dt: number) {
   const goal = lure ?? (tracking ? run.investigate! : point(loop[run.patrolIndex]));
   const speed = lure ? 2.85 : blackout ? 2.45 : 1.94;
   if (distance(run.bat, goal) > .12) run.batTravel += walk(run, run.bat, goal, speed * (run.visible ? 1.33 : 1), dt);
+  else if (run.visible) run.bat.yaw += clamp(wrapAngle(heading(run.bat, run.player) - run.bat.yaw), -2 * dt, 2 * dt);
   else if (tracking || lure) run.bat.yaw += .8 * dt;
   if (run.rescued && distance(run.harley, run.player) > 1.55) {
     run.escort += walk(run, run.harley, run.player, blackout ? 3.5 : 4.15, dt);
   }
+  separate(run);
 }
 export function getScore(run: Run) {
   const time = Math.max(0, Math.floor((run.limit - run.time) * 8));

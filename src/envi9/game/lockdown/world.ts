@@ -1,6 +1,7 @@
 import * as T from "three";
-import { distance, gateOpen, heading, nextObjective, wrapAngle, type Run } from "./model";
+import { distance, eyeHeight, gateOpen, heading, nextObjective, wrapAngle, type Run } from "./model";
 import type { Level } from "./level";
+import { headOf } from "./movement";
 import { sightClear } from "./nav";
 import { CELL } from "./space";
 import { regionOf, visibleRegions } from "./views";
@@ -202,9 +203,11 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
       culled.forEach(node => { node.frustumCulled = true; });
     },
     draw(run: Run, reduced: boolean, bobbing: boolean, dt: number, eye: boolean, capture?: number) {
-      const bob = reduced || !bobbing ? 0 : Math.sin(run.time * (run.sprint ? 13 : 9)) * Math.min(.035, run.motion * .011);
-      camera.position.set(run.player.x, 1.68 + bob, run.player.z);
-      camera.rotation.set(run.pitch, run.yaw, 0);
+      // The head dips once per step, on the same count of paces that moves the hands and sounds the footsteps.
+      const bob = reduced || !bobbing ? 0 : (Math.abs(Math.cos(run.paces * Math.PI)) - .64) * Math.min(.05, run.motion * .014);
+      const head = headOf(run);
+      camera.position.set(head.x, eyeHeight(run) + bob, head.z);
+      camera.rotation.set(run.pitch, run.yaw, reduced ? 0 : -run.lean * .16);
       torch.intensity = eye ? 45 : 0;
       hemi.intensity = 1.3;
       const pulse = run.time - run.gadgetTime;
@@ -271,7 +274,7 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
       dustEye.value.set(camera.position.x, reduced ? 0 : Math.sin(run.time * .34) * .22, camera.position.z);
       renderer.render(scene, camera);
       if (capture === undefined || capture < .33) viewModel.draw({
-        time: run.time, motion: run.motion, sprint: run.sprint, sinceFire: pulse,
+        motion: run.motion, paces: run.paces, stance: run.stance, sinceFire: pulse,
         sinceSwap: run.time - run.equippedAt, kit: run.kit, lastGadget: run.lastGadget, reduced, bobbing,
       });
     },

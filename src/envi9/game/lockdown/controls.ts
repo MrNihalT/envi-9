@@ -17,8 +17,9 @@ type Hooks = {
   toggleMap(): void;
   onLock(locked: boolean): void;
   onSprint(on: boolean): void;
+  onCrouch(on: boolean): void;
 };
-const HELD = new Set(["w", "a", "s", "d", "shift", "arrowleft", "arrowright", "arrowup", "arrowdown"]);
+const HELD = new Set(["w", "a", "s", "d", "shift", "z", "x", "arrowleft", "arrowright", "arrowup", "arrowdown"]);
 const KEY_TURN = 1.85, KEY_TILT = 1.18, PAD_TURN = 3.3, PAD_TILT = 2.1;
 /** Past this much forward stick the Joker sprints; it stays on until the stick eases back a little. */
 export const STICK_SPRINT = { on: .97, off: .8 };
@@ -30,9 +31,9 @@ export const STICK_SPRINT = { on: .97, off: .8 };
 export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
   const keys = new Set<string>();
   const thumb = { x: 0, y: 0, run: false };
-  const pad = { forward: 0, strafe: 0, lookX: 0, lookY: 0, sprint: false };
+  const pad = { forward: 0, strafe: 0, lookX: 0, lookY: 0, sprint: false, lean: 0 };
   const readPad = createPadReader();
-  let toggled = false, locked = false, unlockedAt = -1e4, frame = 0;
+  let toggled = false, crouched = false, side = 0, locked = false, unlockedAt = -1e4, frame = 0;
 
   function apply() {
     const game = hooks.game();
@@ -40,10 +41,13 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
     const axis = (value: number) => Math.max(-1, Math.min(1, value));
     const held = (key: string) => Number(keys.has(key));
     const invert = hooks.settings().invert ? -1 : 1;
+    const sprint = toggled || thumb.run || pad.sprint || keys.has("shift");
+    // Starting to sprint stands him up again, so the two never fight.
+    if (sprint && crouched) { crouched = false; hooks.onCrouch(false); }
     game.move({
       forward: axis(thumb.y + pad.forward + held("w") - held("s")),
       strafe: axis(thumb.x + pad.strafe + held("d") - held("a")),
-      sprint: toggled || thumb.run || pad.sprint || keys.has("shift"),
+      sprint, crouch: crouched, lean: axis(side + pad.lean + held("x") - held("z")),
     });
     game.turn((held("arrowleft") - held("arrowright")) * KEY_TURN - pad.lookX * PAD_TURN,
       ((held("arrowup") - held("arrowdown")) * KEY_TILT - pad.lookY * PAD_TILT) * invert);
@@ -51,16 +55,24 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
   function release() {
     keys.clear();
     thumb.x = thumb.y = 0; thumb.run = false;
-    pad.forward = pad.strafe = pad.lookX = pad.lookY = 0; pad.sprint = false;
+    pad.forward = pad.strafe = pad.lookX = pad.lookY = 0; pad.sprint = false; pad.lean = 0; side = 0;
     if (toggled) { toggled = false; hooks.onSprint(false); }
     const game = hooks.game();
-    game?.move({ forward: 0, strafe: 0, sprint: false });
+    game?.move({ forward: 0, strafe: 0, sprint: false, crouch: crouched });
     game?.turn(0, 0);
   }
   function setSprint(on: boolean) {
     if (toggled === on) return;
     toggled = on;
+    if (on) setCrouch(false);
     hooks.onSprint(on);
+    apply();
+  }
+  function setCrouch(on: boolean) {
+    if (crouched === on) return;
+    crouched = on;
+    hooks.onCrouch(on);
+    if (on) { keys.delete("shift"); if (toggled) { toggled = false; hooks.onSprint(false); } }
     apply();
   }
   function pauseKey() {
@@ -96,6 +108,7 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (key === "q") game?.fire();
     if (key === "r") game?.swap();
     if (key === "f") game?.flashlight();
+    if (key === "c") setCrouch(!crouched);
     if (key === "m") hooks.toggleMap();
   }
   function keyUp(event: KeyboardEvent) {
@@ -116,7 +129,7 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
     const found = [...navigator.getGamepads()].find(item => item?.connected && item.mapping === "standard");
     if (!found) return;
     const next = readPad(found);
-    Object.assign(pad, { forward: next.forward, strafe: next.strafe, lookX: next.lookX, lookY: next.lookY, sprint: next.sprint });
+    Object.assign(pad, { forward: next.forward, strafe: next.strafe, lookX: next.lookX, lookY: next.lookY, sprint: next.sprint, lean: next.lean });
     for (const action of next.pressed) {
       const game = hooks.game();
       if (action === "pause") pauseKey();
@@ -125,6 +138,7 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
       else if (action === "use") game?.use();
       else if (action === "gadget") game?.fire();
       else if (action === "swap") game?.swap();
+      else if (action === "crouch") setCrouch(!crouched);
       else if (action === "light") game?.flashlight();
       else hooks.toggleMap();
     }
@@ -140,9 +154,12 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
   document.addEventListener("mousemove", mouse);
   if (navigator.getGamepads?.().some(Boolean)) padFound();
   return {
-    capture, release, setSprint,
+    capture, release, setSprint, setCrouch,
     isLocked: () => locked,
     toggleSprint() { setSprint(!toggled); },
+    toggleCrouch() { setCrouch(!crouched); },
+    /** Held by the on-screen lean button: -1 left, 1 right, 0 let go. */
+    lean(next: number) { side = next; apply(); },
     /** Stick position in -1..1, with up as positive y. */
     thumb(x: number, y: number) {
       thumb.x = x; thumb.y = y;

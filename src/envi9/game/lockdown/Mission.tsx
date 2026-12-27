@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type RefObject } from "react";
-import { ArrowLeftRight, ArrowRight, ClipboardList, CloudFog, Crosshair, Flashlight, Footprints, Hand, LogOut, Map as MapIcon, Pause, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeftRight, ArrowDownToLine, ArrowRight, ClipboardList, CloudFog, Crosshair, Flashlight, Footprints, Hand, LogOut, Map as MapIcon, Pause, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { launch, view, type Game, type Hud } from "./engine";
 import { KIT, makeRun, type Contract } from "./model";
 import { createStore, useFields, type Store } from "./store";
@@ -24,10 +24,11 @@ function Timer({ store }: HudStore) {
 }
 function Suspicion({ store }: HudStore) {
   const { alarm, seen, distraction, distractionProgress } = useFields(store, "alarm", "seen", "distraction", "distractionProgress");
+  const { reason, heard } = useFields(store, "reason", "heard");
   return <div className="ld-suspicion" data-alert={seen || undefined}>
-    <span>{distraction ? `DISTRACTED · ${distraction}S` : seen ? "BATMAN SEES YOU" : alarm ? "LOSING SIGHT" : "SUSPICION"}</span>
+    <span>{seen ? `HE SEES YOU · ${reason}` : heard ? `NOISE · ${reason}` : distraction ? `DISTRACTED · ${distraction}S` : alarm ? "LOSING SIGHT" : "SUSPICION"}</span>
     <div role="meter" aria-label="Batman’s suspicion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={alarm}>
-      <i style={{ transform: `scaleX(${distraction ? distractionProgress : alarm / 100})` }} data-safe={!!distraction || undefined} />
+      <i style={{ transform: `scaleX(${distraction && !seen ? distractionProgress : alarm / 100})` }} data-safe={!!distraction && !seen || undefined} />
     </div>
   </div>;
 }
@@ -57,13 +58,13 @@ function Fog({ store }: HudStore) {
   return concealment > 0 && !seen ? <p className="ld-gear-status">Fog deployed</p> : null;
 }
 function Feedback({ store, open }: HudStore & { open: boolean }) {
-  const { prompt, seen, message, gadgetReady, kit } = useFields(store, "prompt", "seen", "message", "gadgetReady", "kit");
+  const { prompt, seen, message, gadgetReady, kit, reason } = useFields(store, "prompt", "seen", "message", "gadgetReady", "kit", "reason");
   return <>
     {!open && <div className="ld-crosshair" aria-hidden="true" data-ready={!!prompt || undefined} />}
     <div className="ld-feedback">
       {prompt && <p className="ld-target"><kbd>E</kbd>{prompt}</p>}
       {seen ? <p className="ld-message ld-warning" role="status">
-        <b>Get behind cover</b><span>{gadgetReady ? (kit === "fog" ? "Use fog or turn a corner." : "Send a decoy down another hall.") : "Turn a corner to break Batman’s line of sight."}</span>
+        <b>Noticed: {reason}</b><span>{gadgetReady ? (kit === "fog" ? "Use fog or turn a corner." : "Send a decoy down another hall.") : "Turn a corner to break Batman’s line of sight."}</span>
       </p> : message && <p className="ld-message" role="status">{message}</p>}
     </div>
   </>;
@@ -81,6 +82,25 @@ function SwapButton({ store, onClick }: Press) {
   return <button className="ld-swap" type="button" onClick={onClick} aria-label={kit === "pop" ? "Equip pocket fog" : "Equip flag gun"}>
     <ArrowLeftRight aria-hidden="true" size={17} />
     <span><b>{KIT[kit].name}</b><small>{popCharges} decoys · {fogCharges} fog</small></span><kbd>R</kbd>
+  </button>;
+}
+function CrouchButton({ store, onClick }: Press) {
+  const { crouched } = useFields(store, "crouched");
+  return <button className="ld-duck ld-secondary-action" type="button" onClick={onClick} aria-pressed={crouched} aria-label="Crouch">
+    <ArrowDownToLine aria-hidden="true" size={17}/><span>{crouched ? "Low" : "Crouch"}</span><kbd>C</kbd>
+  </button>;
+}
+/** Appears beside a wall edge on touch screens; held to lean around it. */
+function PeekButton({ store, onLean }: HudStore & { onLean: (side: number) => void }) {
+  const { peek } = useFields(store, "peek");
+  const [held, setHeld] = useState(0);
+  const side = held || peek;
+  if (!side) return null;
+  const release = () => { setHeld(0); onLean(0); };
+  return <button className="ld-peek" type="button" aria-label={`Hold to lean ${side < 0 ? "left" : "right"}`} data-side={side < 0 ? "left" : "right"}
+    onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setHeld(side); onLean(side); }}
+    onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+    <span aria-hidden="true">{side < 0 ? "↖" : "↗"}</span> Lean
   </button>;
 }
 function LightButton({ store, onClick }: Press) {
@@ -130,6 +150,7 @@ function Results({ store, error, best, audio, settings, primary, onSettings, onS
               <li className="ld-key-copy">WASD moves. Click the scene to look with the mouse; dragging and the arrow keys work too.</li>
               <li>Use the key at the front of Cell 09. The intercom outside Records can buy you time by sending Batman west.</li>
               <li className="ld-touch-copy">Tap the gadget name to switch between the flag gun and pocket fog.</li>
+              <li>Crouch to move almost silently and hide behind low cover. Lean to look round a corner with only your head showing.</li>
               <li className="ld-key-copy">Q uses your gadget. R switches between the flag gun and pocket fog.</li>
               <li>Use Map for directions. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>
             </ul>}
@@ -192,7 +213,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
     } catch { setError(true); }
     const input = createControls(element, {
       game: () => game.current, state: () => state.current, settings: () => preferences.current,
-      toggleMap: () => setOpenMap(value => !value), onLock: setLocked, onSprint: setSprinting,
+      toggleMap: () => setOpenMap(value => !value), onLock: setLocked, onSprint: setSprinting, onCrouch: () => undefined,
     });
     controls.current = input;
     return () => {
@@ -265,11 +286,12 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
     written.current = false;
     setOpenMap(false);
     controls.current?.setSprint(false);
+    controls.current?.setCrouch(false);
     game.current?.restart(fresh);
   }
   return (
     <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-caught={caught || undefined} data-handed={settings.leftHanded ? "left" : undefined}>
-      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, Shift sprints, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, M opens the map.">
+      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, Shift sprints, C crouches, Z and X lean, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, M opens the map.">
         <canvas className="ld-canvas" ref={canvas}
           onPointerDown={event => {
             if (!active || event.button !== 0) return;
@@ -329,9 +351,10 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
             }}
             onPointerMove={steer} onPointerUp={stopSteer} onPointerCancel={stopSteer} onLostPointerCapture={stopSteer} />
 
+          <PeekButton store={store} onLean={side => controls.current?.lean(side)} />
           <div className="ld-desktop">
             <span><b>{locked ? "Mouse captured · Esc pauses" : "Click the scene to look with the mouse"}</b></span>
-            <span>WASD move · Shift sprint · Arrows or drag also look</span>
+            <span>WASD move · Shift sprint · C crouch · Z X lean</span>
           </div>
           <div className="ld-actions" aria-label="Game actions">
             <SwapButton store={store} onClick={() => game.current?.swap()} />
@@ -347,6 +370,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
               }}>
               <Footprints aria-hidden="true" size={17}/><span>{sprinting ? "Sprint on" : "Sprint"}</span>
             </button>
+            <CrouchButton store={store} onClick={() => controls.current?.toggleCrouch()} />
             <LightButton store={store} onClick={() => game.current?.flashlight()} />
             <GadgetButton store={store} onClick={() => game.current?.fire()} />
             <UseButton store={store} onClick={() => game.current?.use()} />

@@ -1,5 +1,5 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
-import { chargesLeft, clamp, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, restartRun, route, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
+import { chargesLeft, clamp, cornerSide, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, REASONS, restartRun, route, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 import { CAPTURE_CELL_MS, CAPTURE_DURATION_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
 import { createCell } from "./cell";
@@ -23,7 +23,9 @@ export function view(run: Run, torch = true, capturing = false, captureStage: "h
     distraction: Math.max(0, Math.ceil(run.untilLured - run.time)),
     distractionProgress: Math.round(clamp((run.untilLured - run.time) / run.lureDuration, 0, 1) * 100) / 100,
     concealment: Math.max(0, Math.ceil(run.smokeUntil - run.time)),
-    threat: sense.strength, direction: sense.direction, running: run.sprint && run.motion > 1.5,
+    threat: sense.strength, direction: sense.direction, running: run.sprint && run.motion > 1.5, crouched: run.crouched,
+    reason: run.reason && (run.visible || run.heardUntil > run.time) ? REASONS[run.reason] : "", heard: !run.visible && run.reason === "noise" && run.heardUntil > run.time,
+    peek: cornerSide(run),
     gadgetReady: gadgetReady(run),
     prompt,
     message: run.messageUntil > run.time ? run.message : "",
@@ -49,11 +51,11 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
   let cell: ReturnType<typeof createCell> | null = null;
   let captureStart = 0, captureElapsed = 0, captureFrame = -1, capturing = false;
   let frame = 0, last = 0, lastDraw = 0, lastHud = 0, disposed = false, ready = false;
-  let lookX = 0, lookY = 0, nextStep = 0;
-  let lastBoot = 0, pulseAt = 0;
+  let lookX = 0, lookY = 0;
+  let lastBoot = 0, lastPace = 0, pulseAt = 0;
   let touchYaw = 0, touchPitch = 0;
   const pace = createPace(), clock = createClock();
-  const nextInput = () => input;
+  const nextInput = () => ({ ...input, light: torch });
   const sound = createSound(audio);
   const { tone } = sound;
   const redraw = (dt: number) => {
@@ -141,9 +143,10 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
       const { range, open, bearing } = patrolSense(run);
       sound.bootStep(range, open, bearing, boot);
     }
-    if (run.motion > .4 && run.time >= nextStep) {
-      tone(76, 30, run.sprint ? .069 : .036, .09);
-      nextStep = run.time + (run.sprint ? .29 : .43);
+    const paces = Math.floor(run.paces);
+    if (paces !== lastPace) {
+      lastPace = paces;
+      if (run.motion > .4) tone(run.crouched ? 60 : 76, 30, run.crouched ? .008 : run.sprint ? .069 : .036, .09);
     }
     // Thirty frames a second is the floor for slow devices; everything else draws as often as its screen refreshes.
     if (now - lastDraw >= (settings.quality === "low" || settings.quality === "auto" && phone && pace.lowest ? 30 : 0)) {
@@ -281,9 +284,9 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
       run.phase = "playing"; emit(); start();
     },
     restart(fresh = false) {
-      stop(); run = restartRun(run, fresh); nextStep = 0;
+      stop(); run = restartRun(run, fresh); clock.reset();
       capturing = false;
-      lastBoot = 0; pulseAt = 0;
+      lastBoot = 0; lastPace = 0; pulseAt = 0;
       sound.silence();
       redraw(1); emit(); start();
     },

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-type Run = { phase: string; time: number; yaw: number; pitch: number; sprint: boolean; kit: string; player: { x: number; z: number }; bat: { x: number; z: number; replansAt: number } };
+type Run = { crouched: boolean; stance: number; lean: number; motion: number; phase: string; time: number; yaw: number; pitch: number; sprint: boolean; kit: string; player: { x: number; z: number }; bat: { x: number; z: number; replansAt: number } };
 type Hook = { __lockdown: { run(): Run; settings(): Record<string, unknown> } };
 const read = <T>(page: Page, pick: (run: Run) => T) => page.evaluate(`(${pick})(window.__lockdown.run())`) as Promise<T>;
 
@@ -110,6 +110,19 @@ test.describe("desktop", () => {
     expect(await page.evaluate(() => (window as unknown as Hook).__lockdown.settings())).toMatchObject({ invert: true, leftHanded: true, fov: 75, quality: "low" });
   });
 
+  test("C crouches, sprinting stands up again, and X leans", async ({ page }) => {
+    await play(page);
+    await page.keyboard.press("c");
+    await expect.poll(() => read(page, run => run.stance)).toBe(1);
+    await page.keyboard.down("Shift");
+    await expect.poll(() => read(page, run => run.crouched)).toBe(false);
+    await page.keyboard.up("Shift");
+    await page.keyboard.down("x");
+    await expect.poll(() => read(page, run => run.lean)).toBeGreaterThan(.1);
+    await page.keyboard.up("x");
+    await expect.poll(() => read(page, run => run.lean)).toBe(0);
+  });
+
   test("a standard gamepad moves, looks, swaps and pauses", async ({ page }) => {
     await page.addInitScript(() => {
       const pad = { connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
@@ -140,6 +153,9 @@ for (const [width, height] of [[844, 390], [390, 844]]) {
 
     test("controls clear the middle of the screen and each other", async ({ page }) => {
       await play(page);
+      // Beside the hall doorway, where the lean button shows too.
+      await page.evaluate(() => { const run = (window as unknown as Hook).__lockdown.run(); Object.assign(run.player, { x: 7 * 2.65 + 1.65, z: 12 * 2.65 }); run.yaw = 0; });
+      await expect(page.locator(".ld-peek")).toBeVisible();
       for (const handed of ["", "left"]) {
         const boxes = await page.evaluate(side => {
           document.querySelector(".ld-game")!.setAttribute("data-handed", side);
