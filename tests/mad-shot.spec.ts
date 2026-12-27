@@ -88,6 +88,8 @@ test("Breaking a police post interrupts fire, reroutes runners and leaves office
 });
 
 test("Mad Shot alleys, cover destruction, Wild Chain and survival beyond the street pool", async ({ page }) => {
+  // The game-over scene swallows the first click while its 1.8 s "RUN OVER" impact plays: wait for the buttons to be live.
+  const pastImpact = () => expect(page.locator(".go")).toHaveAttribute("data-stage", "play");
   await page.goto("/mad-shot?jgq=low");
   await page.getByRole("button", { name: "Start game" }).click();
   await page.keyboard.press("Escape");
@@ -209,6 +211,7 @@ test("Mad Shot alleys, cover destruction, Wild Chain and survival beyond the str
     lost: 0,
   });
   expect(report.from).not.toEqual(report.to);
+  await pastImpact();
   await page.getByRole("button", { name: "Play again" }).click();
   const result = await page.evaluate(() => {
     const g = window.__jokerGame;
@@ -259,6 +262,7 @@ test("Mad Shot alleys, cover destruction, Wild Chain and survival beyond the str
   expect(result).toMatchObject({ travelled: true, chained: true, phase: "playing" });
   expect(result.best).toBe(result.score);
   await expect(page.getByRole("heading", { name: "Run over" })).toBeVisible();
+  await pastImpact();
   await page.getByRole("button", { name: "Exit to ENVI" }).click();
   await expect(page).toHaveURL("/");
 });
@@ -314,7 +318,7 @@ test("Long Laugh scopes in slow motion and fires on release or after 3 s; Gag Gr
   // A touch on the street scopes too, and lifting the finger fires.
   const touched = await page.evaluate(async () => {
     const g = window.__jokerGame;
-    g.debugAdvance(900);
+    g.debugAdvance(6000); // the slow-motion focus spent above refills in 6 s of play
     const canvas = document.querySelector("canvas")!;
     const before = g.debug().loaded;
     const at = { pointerId: 41, pointerType: "touch", isPrimary: true, clientX: 200, clientY: 300, bubbles: true, cancelable: true };

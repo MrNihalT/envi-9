@@ -46,6 +46,7 @@ const initialHud: Hud = {
   banner: "",
   running: false,
   scope: false,
+  focus: 1,
 };
 
 /** One line under the weapon's name: how this gun behaves. */
@@ -248,6 +249,8 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
     // Typing in the score form must not trigger game shortcuts (M mutes, Escape exits).
     const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
     if (typing && event.key !== "Tab") return;
+    // Browser shortcuts such as Ctrl+P are not the game's.
+    if ((event.ctrlKey || event.altKey || event.metaKey) && event.key !== "Tab") return;
     if (event.key === "Escape") {
       event.preventDefault();
       if (menu !== "main") {
@@ -319,14 +322,16 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
         ref={canvasRef}
         className="jg-canvas"
         tabIndex={0}
-        aria-label="Gotham backstreet. Aim with the mouse, touch or arrow keys; shoot with a click, a tap or F (hold for the Long Laugh's scope). Space toggles cover."
+        aria-label="Gotham backstreet. Aim with the mouse, touch or arrow keys; shoot with a click, a tap or F (hold for the Long Laugh's scope). Space toggles cover; hold C to stay down."
       />
       <div className="jg-grain" aria-hidden="true" />
       {hurt > 0 && <div key={hurt} className="jg-hurt" aria-hidden="true" />}
       {phase === "playing" && hud.scope && (
         <div className="jg-scope" aria-hidden="true">
           <span>Slow-mo · let go to fire</span>
-          <i />
+          <i>
+            <b style={{ transform: `scaleX(${hud.focus})` }} />
+          </i>
         </div>
       )}
 
@@ -550,7 +555,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
               )}
             </li>
             <li>
-              Clear the street. Police arrive in wave 3. When you see <b>!</b>, {coarse ? "tap Cover" : "press Space"} to duck. Cover breaks
+              Clear the street. Police arrive in wave 3. When you see <b>!</b>, {coarse ? "tap Cover" : "press Space or hold C"} to duck. Cover breaks
               under fire.
             </li>
             <li>

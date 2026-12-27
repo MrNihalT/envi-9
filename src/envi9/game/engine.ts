@@ -36,8 +36,10 @@ export type Hud = {
   warning: string;
   banner: string;
   running: boolean;
-  /** The Long Laugh is scoped: time runs slow until the trigger is released (or SNIPER.hold passes). */
+  /** The Long Laugh is scoped: time runs slow until the trigger is released (or the focus meter runs dry). */
   scope: boolean;
+  /** Slow-motion focus left, 0-1 in steps of 1/60. */
+  focus: number;
 };
 export type Results = {
   score: number;
@@ -247,8 +249,17 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     blocked = 0;
   /** performance.now() when the Long Laugh was scoped (real time, so slow motion can't stretch the 3 s limit); 0 = not scoped. */
   let scopeAt = 0;
-  /** The touch arrow being held (-1 / 1), so a release only ends its own peek. */
-  let arrowHeld = 0;
+  /** Slow-motion focus (real ms) banked when the scope last closed; scoping spends it, playing refills it. */
+  let focus: number = SNIPER.hold;
+  const focusLeft = () => (scopeAt ? Math.max(0, focus - (performance.now() - scopeAt)) : focus);
+  const closeScope = () => {
+    focus = focusLeft();
+    scopeAt = 0;
+  };
+  /** Peek directions held down (keys or touch arrows), latest last, so letting go of one falls back to the other. */
+  let peekHeld: number[] = [];
+  /** C is held: letting go stands the Joker up again. */
+  let coverHeld = false;
   const size = { w: 1, h: 1 };
   let encounter = survivalWave(0);
   const wave = () => encounter;
@@ -590,19 +601,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       e.rounds = 0;
       if (type.shots) play("radio");
     };
-    // A fresh wound stuns them: no walking and no shooting until it wears off.
+    // A fresh wound stuns them: no walking and no shooting until it wears off. Then they carry on along the same
+    // route, limping, and officers take their usual turn in the attack queue.
     const stunned = e.stunUntil > clock && e.state !== "hit";
-    if (!stunned && e.stunUntil && e.state !== "hit") {
-      e.stunUntil = 0;
-      // Officers fight back as soon as they recover, with a short warning so the player can still react.
-      if (type.shots && e.state !== "flee" && e.state !== "withdraw") {
-        e.state = "warn";
-        e.until = clock + w.warn * 0.85;
-        e.rounds = type.shots;
-        nextAttack = Math.max(nextAttack, e.until + C.attackGap);
-        play("warning");
-      }
-    }
     if (!stunned) switch (e.state) {
       case "enter":
         if (walkTo(hideX, back, 6.8)) {
@@ -867,6 +868,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   arc.visible = false;
   arc.frustumCulled = false;
   scene.add(arc);
+  /** The current trigger pull has hit something that protects a combo (an enemy, a police post or scenery). */
+  let volleyLanded = false;
   let charged = false,
     arcUntil = 0,
     chains = 0;
@@ -957,6 +960,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           e.state = "track";
           e.rounds = 0;
         }
+        // An officer already in position is ready to fight as soon as he is up and the attack queue lets him.
+        if (e.state === "track" && CAST[e.rig.kind].shots) e.until = e.stunUntil;
         e.rig.alert.visible = false;
       } else e.hp -= (wild && i > 0 ? C.chainDamage : damage) * (guarded ? C.shieldScale : 1);
       hits++;
@@ -1080,6 +1085,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     drawTracers(from, ends);
     if (post) {
       damagePost(post, impact.point);
+      volleyLanded = true;
       if (!targets.length) {
         landed++;
         return;
@@ -1089,6 +1095,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     if (!targets.length && direct.decor && direct.hit && !obstacle(from, direct.hit.point)) {
       const normal = direct.hit.face ? direct.hit.face.normal.clone().transformDirection(direct.hit.object.matrixWorld) : undefined;
       hitDecor(direct.decor, direct.hit.point, normal);
+      volleyLanded = true;
       return;
     }
     if (!targets.length) {
@@ -1097,12 +1104,14 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         const point = toScreen(civilian.rig.root.position);
         if (Math.abs(point.x - at.x) < size.w * 0.14) civilian.cycle = 1;
       }
-      combo = 0;
+      // A volley is one shot: only its last round can break the streak, and only if none of them landed.
+      if (!arsenal.queued && !volleyLanded) combo = 0;
       callbacks.onFeedback({ type: "miss", ...at });
       play("miss");
       return;
     }
     landed++;
+    volleyLanded = true;
     const wild = weapon === "burst" && charged;
     if (wild) {
       charged = false;
@@ -1119,6 +1128,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     }
     if (arsenal.trigger(clock, duck > 0.1 ? 215 : 0)) {
       charged = weapon === "burst";
+      volleyLanded = false;
       if (hiding) exposeUntil = clock + C.peekDuration;
       arsenal.step(clock, fireRound);
     }
@@ -1130,11 +1140,15 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     scopeAt = performance.now();
     play("step");
   };
-  /** Trigger up: a scoped Long Laugh fires (the 3 s limit releases it too). */
+  /** Trigger up: a scoped Long Laugh fires (an empty focus meter releases it too). */
   const releaseTrigger = () => {
     if (!scopeAt) return;
-    scopeAt = 0;
+    closeScope();
     shoot();
+  };
+  const heldGun = () => {
+    const j = world.joker;
+    return { pistol: j.gun, shotgun: j.shotgun, burst: j.burst, sniper: j.sniper, grenade: j.launcher }[weapon];
   };
   function setWeapon(next: Weapon) {
     if (!active() || arsenal.queued || arsenal.reloadAt) return;
@@ -1144,7 +1158,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     world.joker.burst.visible = next === "burst";
     world.joker.sniper.visible = next === "sniper";
     world.joker.launcher.visible = next === "grenade";
-    scopeAt = 0;
+    closeScope();
     play("button");
   }
   const toggleWeapon = () => setWeapon(order[(order.indexOf(weapon) + 1) % order.length]);
@@ -1205,7 +1219,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     j.shoulder.rotation.x = damp(j.shoulder.rotation.x, show ? TITLE_ARM.pitch : resting ? restPitch : pitch, resting ? 5 : 22, k);
     // Recoil is layered on top of the aim so it never fights the damping.
     const heavy = jokerAnim.heavy ? 1.7 : 1;
-    for (const held of [j.gun, j.shotgun, j.burst]) {
+    for (const held of [j.gun, j.shotgun, j.burst, j.sniper, j.launcher]) {
       held.position.z = 0.09 * r * heavy;
       held.rotation.x = 0.38 * r * heavy;
     }
@@ -1295,6 +1309,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       banner,
       running: runAt >= 0,
       scope: scopeAt > 0,
+      focus: Math.ceil((focusLeft() / SNIPER.hold) * 60) / 60,
     };
   }
   function emitHud() {
@@ -1314,6 +1329,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     runAt = -1;
     down = spawned = lane = x = peek = duck = exposeUntil = 0;
     hiding = false;
+    peekHeld = [];
     z = streetZ(index);
     world.joker.root.position.set(x, 0, z);
     world.joker.root.rotation.y = 0;
@@ -1330,6 +1346,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     clock = score = combo = bestCombo = hits = shots = landed = escaped = immune = blocked = nextAttack = nextStep = ambient = 0;
     wounded = smashed = 0;
     lives = C.startingLives;
+    scopeAt = 0;
+    focus = SNIPER.hold;
+    coverHeld = false;
     arsenal = new Arsenal();
     jokerAnim.final = false;
     jokerAnim.shootT = jokerAnim.sulkT = jokerAnim.cheerT = -1e9;
@@ -1426,7 +1445,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           clearShots();
           score += C.clearBonus;
 
-          runAt = clock;
+          runAt = jokerAnim.cheerT = clock;
           runX = x;
           hiding = false;
           peek = 0;
@@ -1440,7 +1459,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           finish();
         }
       }
-      if (!active()) scopeAt = 0;
+      if (!active()) closeScope();
+      else if (!scopeAt) focus = Math.min(SNIPER.hold, focus + dt * SNIPER.refill);
       emitHud();
     } else if (phase === "ending" && clock - endAt > 1700) publishResults();
     updateAimPoint();
@@ -1464,7 +1484,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     const t0 = performance.now();
     const dt = Math.min(100, last ? time - last : 16);
     last = time;
-    if (scopeAt && performance.now() - scopeAt >= SNIPER.hold) releaseTrigger();
+    if (scopeAt && !focusLeft()) releaseTrigger();
     simulate(scopeAt ? dt * SNIPER.timeScale : dt);
     // Keep the reticle's "on target" cue honest: it lights only when a shot from here would hit.
     if (phase === "playing") {
@@ -1565,16 +1585,36 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     touch.id = -1;
   };
 
+  /** Peeks towards the latest direction still held, or back into cover when none is. */
+  const syncPeek = () => {
+    peek = hiding && runAt < 0 ? (peekHeld[peekHeld.length - 1] ?? 0) : 0;
+  };
+  const letGo = (direction: number) => {
+    peekHeld = peekHeld.filter((held) => held !== direction);
+    syncPeek();
+  };
+  const direction = (key: string) => (key === "a" ? -1 : key === "d" ? 1 : 0);
   const release = (event: KeyboardEvent) => {
-    if (["a", "d"].includes(event.key.toLowerCase())) peek = 0;
-    if (event.key === "Control") cover(false);
-    if (["f", "enter"].includes(event.key.toLowerCase())) releaseTrigger();
+    const key = event.key.toLowerCase();
+    if (direction(key)) letGo(direction(key));
+    if (key === "c" && coverHeld) {
+      coverHeld = false;
+      if (active()) cover(false);
+      else hiding = false;
+    }
+    if (key === "f" || key === "enter") releaseTrigger();
   };
   window.addEventListener("keyup", release);
+  const GAME_KEY = /^(arrow(left|right|up|down)|enter|[ acdefqrsw1-5])$/;
   const onKey = (event: KeyboardEvent) => {
-    if (!active() || (event.target instanceof HTMLElement && event.target.closest("button") && [" ", "Enter"].includes(event.key))) return;
+    // Ctrl, Alt and Meta combinations are the browser's (close tab, reload, switch tab).
+    if (phase !== "playing" || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.target instanceof HTMLElement && event.target.closest("button") && [" ", "Enter"].includes(event.key)) return;
     const key = event.key.toLowerCase();
-    if (event.repeat && !key.startsWith("arrow")) return;
+    if (!GAME_KEY.test(key)) return;
+    // Kept from the browser during the run between streets too, when they do nothing.
+    event.preventDefault();
+    if (!active() || (event.repeat && !key.startsWith("arrow"))) return;
     const step = event.shiftKey ? 0.01 : 0.035;
     if (key === "arrowleft") setAim(aim.x - step, aim.y);
     else if (key === "arrowright") setAim(aim.x + step, aim.y);
@@ -1582,14 +1622,16 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     else if (key === "arrowdown") setAim(aim.x, aim.y + step);
     else if (key === "f" || key === "enter") pressTrigger();
     else if (key === " " || key === "e") cover();
-    else if (key === "control") cover(true);
-    else if (key === "q") toggleWeapon();
+    else if (key === "c") {
+      coverHeld = true;
+      cover(true);
+    } else if (key === "q") toggleWeapon();
     else if (key === "r") reload();
-    else if (key === "a" || key === "d") move(key === "a" ? -1 : 1, event.shiftKey);
-    else if (key === "w" || key === "s") move(key === "w" ? 1 : -1, true);
-    else if (/^[1-9]$/.test(key) && Number(key) <= order.length) setWeapon(order[Number(key) - 1]);
-    else return;
-    event.preventDefault();
+    else if (direction(key)) {
+      if (!event.shiftKey) peekHeld.push(direction(key));
+      move(direction(key), event.shiftKey);
+    } else if (key === "w" || key === "s") move(key === "w" ? 1 : -1, true);
+    else setWeapon(order[Number(key) - 1]);
   };
   const onContextMenu = (event: Event) => event.preventDefault();
   canvas.addEventListener("pointermove", onPointerMove);
@@ -1632,7 +1674,9 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       setPhase("paused");
       audio.suspend();
       touch.id = -1;
-      peek = arrowHeld = scopeAt = 0;
+      closeScope();
+      peekHeld = [];
+      peek = 0;
       renderer.render(scene, camera);
     },
     resume() {
@@ -1655,15 +1699,14 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
      */
     arrowDown(direction: number) {
       if (!active()) return;
-      arrowHeld = direction;
+      peekHeld.push(direction);
       if (hiding) peek = direction;
       else move(direction);
     },
     arrowUp(direction: number, quick: boolean) {
-      if (arrowHeld !== direction) return;
-      arrowHeld = 0;
+      if (!peekHeld.includes(direction)) return;
       if (active() && hiding && quick) move(direction, true);
-      peek = 0;
+      letGo(direction);
     },
     setWeapon,
     toggleWeapon,
@@ -1671,6 +1714,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     cover,
     move,
     releasePeek() {
+      peekHeld = [];
       peek = 0;
     },
     /** Unmuting mid-round also wakes audio that a pause left suspended while muted. */
@@ -1738,6 +1782,15 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
           };
         }),
         chains,
+        /** How far the gun in hand has slid back, and how high the free arm is raised (negative is up). */
+        recoil: heldGun().position.z,
+        leftArm: world.joker.leftArm.rotation.z,
+        /** Every enemy on the street that a shot could reach, exposed or on the move. */
+        marks: hittable().map((e) => {
+          e.rig.body.updateWorldMatrix(true, false);
+          const q = toScreen(e.rig.body.localToWorld(new THREE.Vector3(0.12, 0.55, 0.2)));
+          return { kind: e.rig.kind, state: e.state, wounded: e.wounds.leg, leg: { x: q.x / size.w, y: q.y / size.h } };
+        }),
         actors: enemies
           .filter((e) => e.state !== "hidden")
           .map((e) => ({
