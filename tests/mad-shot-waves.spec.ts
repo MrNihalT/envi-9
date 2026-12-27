@@ -137,3 +137,62 @@ test("The warning names both attackers", async ({ page }) => {
   for (const text of warnings)
     expect(text).toMatch(/^(Left flank|Left|Centre|Right|Right flank) \+ (Left|Centre|Right|Right flank) · (Move!|Take cover!|Cover under fire!)$/);
 });
+
+test("A covered Joker is only ever hit from a flank, and the best score survives a reload", async ({ page }) => {
+  await page.goto("/mad-shot?jgq=low");
+  await page.getByRole("button", { name: "Start game" }).click();
+  const result = await page.evaluate(() => {
+    const G = window.__jokerGame;
+    G.setMuted(true);
+    const hits = { rear: 0, flank: 0, blocked: 0 };
+    for (let seed = 1; seed <= 6; seed++) {
+      let lives = 3,
+        behind = 0;
+      G.debugPlay(
+        seed,
+        (g, push) => {
+          // Civilians first: only officers shoot back.
+          if (g.index < 2) {
+            const t = g.targetable()[0];
+            if (!t || g.steps % 30) return;
+            const at = g.toScreen(t.rig.head.getWorldPosition(g.aimPoint.clone()));
+            push("aim", at.x / g.size.w, at.y / g.size.h);
+            push("press");
+            push("release");
+            return;
+          }
+          // Down for longer than a bolt's flight, so it was fired at a covered Joker.
+          if (g.lives < lives && behind > 45) hits[g.fate.endsWith("flank") ? "flank" : "rear"]++;
+          lives = g.lives;
+          behind = g.covered ? behind + 1 : 0;
+          hits.blocked = Math.max(hits.blocked, g.blocked);
+          if (!g.hiding && g.active) {
+            if (g.shelter.hp) push("cover", true);
+            else if (Math.abs(g.x - g.lane * 4.6) < 0.1) push("move", g.lane < 1 ? 1 : -1, true);
+          }
+        },
+        60 * 90,
+      );
+    }
+    // A real round this time, so its score is saved.
+    G.startRound(3);
+    for (let i = 0; i < 400 && G.debug().phase !== "over"; i++) {
+      const t = G.debug().targets[0];
+      // Wave 3 brings officers; from there he just stands and waits.
+      if (t && G.debug().level < 3) {
+        G.aimAt(t.x, t.y);
+        G.fire();
+      }
+      G.debugAdvance(300);
+    }
+    return { hits, score: G.debug().score, phase: G.debug().phase };
+  });
+  expect(result.hits.rear).toBe(0);
+  expect(result.hits.flank).toBeGreaterThan(0);
+  expect(result.hits.blocked).toBeGreaterThan(2);
+  expect(result.phase).toBe("over");
+  expect(result.score).toBeGreaterThan(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Start game" })).toBeVisible({ timeout: 40_000 });
+  expect(await page.evaluate(() => Number(localStorage.getItem("envi9-joker-best")))).toBe(result.score);
+});
