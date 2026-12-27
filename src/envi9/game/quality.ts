@@ -31,7 +31,7 @@ const TIERS: Record<Tier, Quality> = {
 
 /**
  * Picks a starting tier from the device. Phones and tablets start at medium (low on weak hardware);
- * desktops start at high. The engine still steps the pixel ratio down if frames run slow.
+ * desktops start at high. The engine still steps the pixel ratio down and back up with the frame rate.
  */
 export function detectQuality(): Quality {
   const forced = import.meta.env.DEV ? new URLSearchParams(location.search).get("jgq") : null;
@@ -41,4 +41,42 @@ export function detectQuality(): Quality {
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
   if (!coarse) return cores <= 2 || memory <= 2 ? TIERS.medium : TIERS.high;
   return cores <= 4 || memory <= 3 ? TIERS.low : TIERS.medium;
+}
+
+/** Frame-time limits (ms) for the resolution governor. The gap between them is what keeps it from oscillating. */
+export const RESOLUTION = { slow: 22, quick: 17.6, frames: 90, step: 0.2, settle: 2500, patience: 6000, maxPatience: 96000 };
+
+/**
+ * Trades resolution for frame rate, both ways. It steps down as soon as frames average over `slow`, and back up only
+ * after they have stayed under `quick` for a while. A step up that has to be taken back doubles the wait before the
+ * next try, so a device at its limit settles instead of flickering between two sizes.
+ */
+export function createResolutionGovernor(ratio: number, min: number, max: number) {
+  const R = RESOLUTION;
+  const frames = new Float32Array(R.frames);
+  let count = 0, total = 0, changedAt = 0, raisedAt = -Infinity, patience = R.patience;
+  const change = (time: number, next: number) => {
+    ratio = Math.min(max, Math.max(min, Math.round(next * 100) / 100));
+    changedAt = time;
+    count = total = 0;
+    return ratio;
+  };
+  /** Feed one frame; returns the new pixel ratio when it should change, otherwise 0. */
+  return (time: number, dt: number) => {
+    const i = count % R.frames;
+    total += dt - (count >= R.frames ? frames[i] : 0);
+    frames[i] = dt;
+    count++;
+    if (count < R.frames || time - changedAt < R.settle) return 0;
+    const average = total / R.frames;
+    if (average > R.slow && ratio > min) {
+      if (time - raisedAt < 15000) patience = Math.min(R.maxPatience, patience * 2);
+      return change(time, ratio - R.step);
+    }
+    if (average < R.quick && ratio < max && time - changedAt >= patience) {
+      raisedAt = time;
+      return change(time, ratio + R.step);
+    }
+    return 0;
+  };
 }

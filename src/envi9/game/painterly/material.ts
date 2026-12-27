@@ -112,5 +112,7 @@ transformed += normalize( normal ) * inkWidth * ( 1.0 + inkWobble * inkNoise );`
   material.customProgramCacheKey = () => "envi9-ink-1";
   material.userData.noShadow = true;
   material.userData.ink = true;
+  material.userData.width = width;
+  material.userData.wobble = wobble;
   return material;
 }

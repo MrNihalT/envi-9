@@ -6,6 +6,7 @@ import type { Quality } from "./quality";
 import * as paint from "./textures";
 import { createCharacterShop, type FaceRig } from "./characters";
 import { createPaintKit } from "./painterly/kit";
+import { createFuser, type Piece } from "./fuse";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 /**
@@ -13,7 +14,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
  * based materials that reflect a small baked neon environment; characters keep toon shading so they read as
  * comic figures. Everything gets an ink outline (an inverted hull of constant thickness).
  *
- * Static parts are merged by material after construction, so the street costs a few dozen draw calls.
+ * Static parts are merged after construction: each street block is one opaque and one transparent draw, and each
+ * enemy is one skinned draw (see fuse.ts).
  * Everything created here is tracked so dispose() can release it.
  */
 
@@ -41,6 +43,8 @@ export type EnemyRig = {
   /** Brows, upper lids and mouth for expressions. */
   face: FaceRig;
   flash: THREE.MeshBasicMaterial[];
+  /** The hit flash's shell; hidden (and not drawn) unless a flash is showing. */
+  glow: THREE.Mesh;
 };
 
 /**
@@ -205,6 +209,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     mesh.scale.copy(scale);
     mesh.rotation.copy(rotation);
     parent.add(mesh);
+    // Bolts, bulbs and stripes: left out once the block is far down the street.
+    mesh.userData.small = sizeOf(geometry).multiply(scale).length() < 0.42;
     if (ink) outline(mesh, typeof ink === "number" ? ink : inkThickness);
     return mesh;
   };
@@ -225,7 +231,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   const bake = (group: THREE.Object3D, shadows: { cast: boolean; receive: boolean }) => {
     group.updateMatrixWorld(true);
     const inverse = new THREE.Matrix4().copy(group.matrixWorld).invert();
-    const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const buckets = new Map<string, { material: THREE.Material; small: boolean; list: THREE.BufferGeometry[] }>();
     const nested: THREE.Object3D[] = [];
     const remove: THREE.Object3D[] = [];
     const visit = (object: THREE.Object3D, top: boolean) => {
@@ -245,18 +251,20 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
         source.clearGroups();
         source.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
         const material = mesh.material as THREE.Material;
-        if (!buckets.has(material)) buckets.set(material, []);
-        buckets.get(material)!.push(source);
+        const small = !!mesh.userData.small, key = material.uuid + small;
+        if (!buckets.has(key)) buckets.set(key, { material, small, list: [] });
+        buckets.get(key)!.list.push(source);
         if (top) remove.push(mesh);
         visit(mesh, false);
       }
     };
     visit(group, true);
     remove.forEach((mesh) => group.remove(mesh));
-    for (const [material, list] of buckets) {
+    for (const { material, small, list } of buckets.values()) {
       const merged = keepG(mergeGeometries(list, false)!);
       list.forEach((g) => g.dispose());
       const mesh = new THREE.Mesh(merged, material);
+      mesh.userData.small = small;
       const transparent = (material as THREE.Material).transparent;
       mesh.castShadow = shadows.cast && material !== inkMaterial && !material.userData.noShadow && !transparent;
       mesh.receiveShadow = shadows.receive && !transparent;
@@ -265,6 +273,38 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     }
     nested.forEach((child) => {
       if ((child as THREE.Group).isGroup) bake(child, shadows);
+    });
+  };
+
+  /** Characters' shadow tint and rim: shadows lean violet and rims pick up the signs' lavender. */
+  const CAST_LIGHT = { shade: 0xc4b4ff, rim: 0xc99cff };
+  const fuser = createFuser({ tier: quality.tier, anisotropy, figure: { map: quality.tier === "low" ? 256 : 512, ...CAST_LIGHT } });
+  /** Takes the plain meshes under `root` out of the scene, ready to fuse in its local space. */
+  const harvest = (root: THREE.Object3D, part = -1): Piece[] => {
+    root.updateMatrixWorld(true);
+    const inverse = root.matrixWorld.clone().invert();
+    const found: Piece[] = [];
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || mesh.userData.keep || (mesh.material as THREE.MeshBasicMaterial).fog === false) return;
+      found.push({ mesh, matrix: inverse.clone().multiply(mesh.matrixWorld), part });
+    });
+    found.forEach(({ mesh }) => mesh.removeFromParent());
+    return found;
+  };
+  /** Adds the fused opaque and transparent meshes for `pieces` to `root`. */
+  const fuseInto = (root: THREE.Object3D, pieces: Piece[]) => {
+    const kindOf = ({ mesh }: Piece) => {
+      const material = mesh.material as THREE.Material;
+      return material.transparent ? "clear" : material.alphaTest ? "cutout" : "solid";
+    };
+    return (["solid", "cutout", "clear"] as const).flatMap((kind) => {
+      const some = pieces.filter((piece) => kindOf(piece) === kind);
+      if (!some.length) return [];
+      const batch = fuser.fuseStreet(some, kind);
+      batch.mesh.receiveShadow = quality.shadows && kind !== "clear";
+      root.add(batch.mesh);
+      return [batch];
     });
   };
 
@@ -389,6 +429,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
 
   /* ---------------------------------------------------------------- street */
   const staticRoot = new THREE.Group();
+  staticRoot.name = "backdrop";
   scene.add(staticRoot);
   const S = quality.textureSize;
   const asphaltMaps = paint.asphalt(S, random);
@@ -403,6 +444,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = quality.shadows;
   ground.position.z = 25;
+  ground.name = "ground";
   scene.add(ground);
   // A few glossy puddles on top of the wet asphalt.
   const puddle = pbr({
@@ -558,11 +600,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     ["HA·HA·HA", "#1ddd33", PALETTE.neon, v(-4.6, 5.2, -16.6), 3.4],
     ["OPEN 24H", "#be80ff", PALETTE.lightPurple, v(2.6, 3.4, -16.6), 2.4],
   ];
-  const signMaterials: THREE.MeshBasicMaterial[] = [];
-  const signGlows: THREE.MeshBasicMaterial[] = [];
   for (const [text, css, color, position, width] of signs) {
     const material = keepM(new THREE.MeshBasicMaterial({ map: tex(paint.neon(text, css), { wrap: false }), toneMapped: false }));
-    signMaterials.push(material);
     part(
       staticRoot,
       box,
@@ -574,7 +613,6 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     );
     part(staticRoot, plane, material, position, v(width, width * 0.31, 1), new THREE.Euler(), false);
     const halo = glowMaterial(color, 0.4);
-    signGlows.push(halo);
     part(staticRoot, plane, halo, v(position.x, position.y, position.z + 0.05), v(width * 1.9, width * 0.9, 1), new THREE.Euler(), false);
     // Its reflection smeared across the wet road towards the camera.
     const reflection = keepM(
@@ -594,8 +632,6 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
 
   /* ---------------------------------------------------------------- street lamps */
   const lampMetal = pbr({ color: 0x17121f, roughness: 0.5, metalness: 0.7 });
-  const lampBulb = keepM(new THREE.MeshBasicMaterial({ color: 0xffe2b8, toneMapped: false }));
-  const lampPool = glowMaterial(0xffc98f, 0.3);
   const steadyBulb = keepM(new THREE.MeshBasicMaterial({ color: 0xffe2b8, toneMapped: false }));
   const steadyPool = glowMaterial(0xffc98f, 0.3);
   const lampCone = keepM(
@@ -624,15 +660,13 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     { x: 4.2, z: -13.9 },
     { x: -9.5, z: -13.9 },
   ];
-  lamps.forEach(({ x, z }, index) => {
-    const bulb = index === 0 ? lampBulb : steadyBulb,
-      pool = index === 0 ? lampPool : steadyPool;
+  lamps.forEach(({ x, z }) => {
     part(staticRoot, can, lampMetal, v(x, 2.9, z), v(0.14, 5.8, 0.14), new THREE.Euler(), 0.025);
     part(staticRoot, can, lampMetal, v(x, 0.25, z), v(0.3, 0.5, 0.3), new THREE.Euler(), 0.025);
     part(staticRoot, box, lampMetal, v(x - 0.5, 5.8, z), v(1.1, 0.1, 0.1), new THREE.Euler(), 0.02);
     part(staticRoot, cone, lampMetal, v(x - 0.95, 5.75, z), v(0.62, 0.3, 0.62), new THREE.Euler(), 0.02);
-    part(staticRoot, ball, bulb, v(x - 0.95, 5.6, z), v(0.3, 0.18, 0.3), new THREE.Euler(), false);
-    part(staticRoot, plane, pool, v(x - 0.95, 0.02, z + 0.2), v(5, 3.6, 1), new THREE.Euler(-Math.PI / 2, 0, 0), false);
+    part(staticRoot, ball, steadyBulb, v(x - 0.95, 5.6, z), v(0.3, 0.18, 0.3), new THREE.Euler(), false);
+    part(staticRoot, plane, steadyPool, v(x - 0.95, 0.02, z + 0.2), v(5, 3.6, 1), new THREE.Euler(-Math.PI / 2, 0, 0), false);
     if (quality.tier !== "low")
       part(
         staticRoot,
@@ -697,6 +731,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   const headlight = pbr({ color: 0xfff3c4, emissive: 0xffe08a, emissiveIntensity: 0.7, roughness: 0.2 });
   const taillight = pbr({ color: 0xb80d22, emissive: 0x8a0010, emissiveIntensity: 0.8, roughness: 0.25 });
   const amber = pbr({ color: 0xff9a2a, emissive: 0x7a3a00, emissiveIntensity: 0.6, roughness: 0.3 });
+  const shadowOnly = keepM(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   const colliderMaterial = keepM(new THREE.MeshBasicMaterial({ visible: false }));
   const tyreGeometry = keepG(new THREE.CylinderGeometry(0.38, 0.38, 0.3, seg + 4));
   const extrudeOptions = (depth: number, bevel: number): THREE.ExtrudeGeometryOptions => ({
@@ -1018,10 +1053,13 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
 
   const blocks = WAVES.map(({ sign, color }, i) => {
     const block = new THREE.Group();
+    block.name = "street";
     const z = streetZ(0) - i * GAME_CONFIG.spacing;
     block.position.z = z;
     scene.add(block);
     const colliders: THREE.Mesh[] = [];
+    /** Everything drawn in this block, breakable parts numbered: cover n is part 2n standing and 2n + 1 wrecked. */
+    const pieces: Piece[] = [];
     const decor: Decor[] = [];
     /** A shootable piece of scenery: an outer group placed and turned in the street, and a hinge inside it. */
     const addDecor = (kind: Decor["kind"], position: THREE.Vector3, rotation: THREE.Euler, drop = 0) => {
@@ -1173,6 +1211,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     const posts = [-1, 0, 1, -2, 2].map((lane) => {
       const group = new THREE.Group(),
         wreck = new THREE.Group();
+      group.name = wreck.name = "cover";
       scene.add(group, wreck);
       const start = colliders.length;
       const flank = Math.abs(lane) === 2;
@@ -1241,6 +1280,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     const cover = Array.from({ length: 3 }, (_, slot) => {
       const group = new THREE.Group(),
         wreck = new THREE.Group();
+      group.name = wreck.name = "cover";
       scene.add(group, wreck);
       const start = colliders.length;
       const vehicle = slot === (i % 2 ? 2 : 0);
@@ -1261,6 +1301,16 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
         copy.traverse((o) => {
           if ((o as THREE.Mesh).material === colliderMaterial) colliders.push(o as THREE.Mesh);
         });
+        if (quality.shadows) {
+          // The fused street casts no shadows, so each car gets a stand-in that only the moonlight sees.
+          const shapes = colliders.slice(start).map((solid) => solid.geometry.clone().applyMatrix4(solid.matrix));
+          const caster = new THREE.Mesh(keepG(mergeGeometries(shapes)!), shadowOnly);
+          shapes.forEach((shape) => shape.dispose());
+          caster.castShadow = true;
+          caster.userData.keep = true;
+          caster.raycast = () => {};
+          copy.add(caster);
+        }
       } else {
         const mat = [crate, cement, dumpsterPaint][variant];
         part(group, box, mat, v(x, 0.64, d), v(2.38, 1.28, 1.06));
@@ -1292,7 +1342,19 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
       return { group, wreck, name, capacity, hp: capacity, solids: colliders.slice(start), wear };
     });
     const breakables = [...cover, ...posts];
+    breakables.forEach((c, n) => {
+      // The wear layer is drawn on its own, only while it shows.
+      c.wear.layer.userData.keep = true;
+      pieces.push(...harvest(c.group, n * 2), ...harvest(c.wreck, n * 2 + 1));
+    });
+    let batches: ReturnType<typeof fuseInto> = [];
+    let standing = "";
     function syncCover() {
+      const now = breakables.map((c) => (c.hp ? 1 : 0)).join("");
+      if (batches.length && now !== standing) {
+        standing = now;
+        for (const b of batches) b.show((n) => (breakables[n >> 1].hp > 0) === (n % 2 === 0));
+      }
       colliders.length = 0;
       for (const c of breakables) {
         c.wear.update(c.hp ? c.capacity - c.hp : 0);
@@ -1363,8 +1425,14 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     const neonDamaged = () => neon.hp < neon.capacity;
     place(z, true);
     bake(block, { cast: false, receive: quality.shadows });
+    decor.forEach(({ hinge }) => hinge.traverse((o) => (o.userData.keep = true)));
+    pieces.push(...harvest(block));
+    batches = fuseInto(block, pieces);
+    syncCover();
     block.updateMatrixWorld(true);
-    return { block, colliders, cover, posts, breakables, decor, marquee, tint: new THREE.Color(color), width, place, syncCover, stepDecor, neonOut, neonDamaged };
+    /** Far blocks drop their outlines and small props; the fog hides the difference. */
+    const setDetail = (near: boolean) => batches.forEach((b) => b.detail(near));
+    return { block, colliders, cover, posts, breakables, decor, marquee, tint: new THREE.Color(color), width, place, syncCover, setDetail, stepDecor, neonOut, neonDamaged };
   });
   cars.forEach((car) => car.group.removeFromParent());
   const rainCount = quality.dust * 3;
@@ -1389,8 +1457,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     }
   }
   const follow = (z: number, index: number, time: number, still: boolean) => {
-    blocks.forEach(({ block, breakables, marquee, neonOut, neonDamaged }, n) => {
+    blocks.forEach(({ block, breakables, marquee, setDetail, neonOut, neonDamaged }, n) => {
       block.visible = block.position.z - z < 9.7 && z - block.position.z < 39;
+      setDetail(z - block.position.z < 18);
       for (const c of breakables) {
         c.group.visible = block.visible && c.hp > 0;
         c.wreck.visible = block.visible && !c.hp;
@@ -1426,11 +1495,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   };
 
   /* ---------------------------------------------------------------- characters (painted, sculpted) */
-  // Shadows lean violet and rims pick up the signs' lavender, so the cast sits inside the neon night.
   const kit = createPaintKit({
     size: quality.tier === "low" ? 256 : 512,
-    shade: 0xc4b4ff,
-    rim: 0xc99cff,
+    ...CAST_LIGHT,
     rimStrength: quality.tier === "low" ? 0.22 : 0.3,
     ink: 0x1a0f22,
     inkWidth: quality.tier === "low" ? 0.034 : 0.028,
@@ -1442,8 +1509,44 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   /* ---------------------------------------------------------------- enemies */
   const alertMaterial = keepM(new THREE.SpriteMaterial({ map: alertTexture, depthTest: false, transparent: true }));
   const hitboxMaterial = keepM(new THREE.MeshBasicMaterial({ visible: false }));
+  /** Each kind's painted parts and fused shape; every figure of that kind shares the shape and brings its own joints. */
+  const wardrobe = new Map<EnemyKind, { pieces: (Piece & { gun: boolean })[]; geometry?: THREE.BufferGeometry }>();
+  const jointsOf = (rig: EnemyRig) =>
+    [rig.body, rig.root.getObjectByName("leftHip"), rig.root.getObjectByName("rightHip"), rig.spine, rig.head, rig.face.brows, rig.armL, rig.armR].filter(
+      (joint): joint is THREE.Object3D => !!joint,
+    );
+  /** The painted meshes under `from`, each tied to the joint that carries it. */
+  const partsOf = (rig: EnemyRig, from: THREE.Object3D, gun: boolean) => {
+    const joints = jointsOf(rig);
+    rig.root.updateMatrixWorld(true);
+    const found: (Piece & { gun: boolean })[] = [];
+    from.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || (mesh.userData.keep && !gun)) return;
+      let joint: THREE.Object3D = mesh;
+      let held = gun;
+      while (!joints.includes(joint)) {
+        joint = joint.parent!;
+        held ||= joint === rig.gun;
+      }
+      found.push({ mesh, matrix: joint.matrixWorld.clone().invert().multiply(mesh.matrixWorld), bone: joints.indexOf(joint), gun: held });
+    });
+    return found;
+  };
+  const dress = (rig: EnemyRig) => {
+    const outfit = wardrobe.get(rig.kind)!;
+    const old = rig.root.getObjectByName("figure") as THREE.SkinnedMesh | undefined;
+    old?.removeFromParent();
+    const figure = fuser.fuseFigure(outfit.geometry ?? outfit.pieces, jointsOf(rig), kit);
+    outfit.geometry = figure.geometry;
+    figure.name = "figure";
+    figure.castShadow = quality.shadows;
+    rig.root.add(figure);
+    if (old) fuser.release(old);
+  };
   const makeEnemy = (kind: EnemyKind): EnemyRig => {
     const root = new THREE.Group();
+    root.name = "enemy";
     const body = new THREE.Group();
     root.add(body);
     blob(root, 0, 0, 1.8, 1.1);
@@ -1457,6 +1560,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     glow.scale.set(1.1, 1.9, 0.9);
     glow.raycast = () => {};
     glow.userData.keep = true;
+    glow.visible = false;
     body.add(glow);
     // Hitbox: head and upper torso, the target that scores (its centre is the Bullseye).
     const box3 = { width: 0.82, height: 1.08, centerY: 2.04 };
@@ -1480,7 +1584,12 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     body.add(alert);
     bake(body, { cast: quality.shadows, receive: false });
     root.visible = false;
-    return { kind, root, body, head, hitbox, legbox, box: box3, alert, armL, armR, gun: gunMount, spine, face, flash };
+    const rig: EnemyRig = { kind, root, body, head, hitbox, legbox, box: box3, alert, armL, armR, gun: gunMount, spine, face, flash, glow };
+    const pieces = partsOf(rig, body, false);
+    pieces.forEach(({ mesh }) => mesh.removeFromParent());
+    if (!wardrobe.has(kind)) wardrobe.set(kind, { pieces });
+    dress(rig);
+    return rig;
   };
   const enemies: EnemyRig[] = [];
   for (const kind of new Set(WAVES.flatMap((w) => w.roster))) {
@@ -1494,6 +1603,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
 
   /* ---------------------------------------------------------------- the Joker (original, procedural) */
   const joker = new THREE.Group();
+  joker.name = "joker";
   // Over-the-shoulder: we see his back and wild hair; he turns round to laugh at the camera.
   joker.position.set(-1.7, 0.18, 1.9);
   joker.scale.setScalar(0.92);
@@ -1531,7 +1641,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   // matching joint group, so the engine's walk, aim, head turn and coat-tail flap bend the mesh at the shoulders,
   // hips and neck instead of splitting it. It keeps the scene's painterly shading and ink outline.
   let disposed = false;
-  void new GLTFLoader().loadAsync("/models/joker/joker.glb").then((gltf) => {
+  const loads: Promise<unknown>[] = [];
+  loads.push(new GLTFLoader().loadAsync("/models/joker/joker.glb").then((gltf) => {
     let source: THREE.SkinnedMesh | undefined;
     gltf.scene.traverse((child) => { if ((child as THREE.SkinnedMesh).isSkinnedMesh) source = child as THREE.SkinnedMesh; });
     const loaded = source?.material as THREE.MeshStandardMaterial | undefined;
@@ -1603,7 +1714,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     });
     [torsoFront, tails, shoulder, leftArm, joints.LegR, joints.LegL].forEach(hide);
     fallbackHead.visible = false;
-  }).catch(() => { /* keep the procedural Joker */ });
+  }).catch(() => { /* keep the procedural Joker */ }));
 
   // The supplied gun models (Sketchfab, CC BY; see docs/envi9-image-sources.md) replace the procedural guns once they
   // load. Each was turned muzzle-forward, scaled, decimated and given one 512 px colour map in Blender, with its origin
@@ -1626,25 +1737,26 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     elite: { key: "burst", scale: 0.85 },
   };
   const armOfficers = (key: string, model: THREE.Object3D) => {
-    for (const rig of enemies) {
-      const spec = officerGun[rig.kind];
-      if (!rig.gun || spec?.key !== key) continue;
-      rig.gun.children.forEach((child) => {
-        if ((child as THREE.Mesh).isMesh && !child.userData.keep) child.visible = false;
-      });
+    for (const kind of Object.keys(officerGun) as EnemyKind[]) {
+      const spec = officerGun[kind]!;
+      const squad = enemies.filter((rig) => rig.kind === kind && rig.gun);
+      if (spec.key !== key || !squad.length) continue;
       const copy = model.clone();
       copy.position.set(0, -0.64, 0.06);
       copy.rotation.set(-Math.PI / 2, 0, Math.PI);
       copy.scale.setScalar(spec.scale);
-      copy.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh) (child as THREE.Mesh).castShadow = false;
-      });
-      rig.gun.add(copy);
+      squad[0].gun!.add(copy);
+      const outfit = wardrobe.get(kind)!;
+      outfit.pieces = [...outfit.pieces.filter((piece) => !piece.gun), ...partsOf(squad[0], copy, true)];
+      outfit.geometry = undefined;
+      copy.removeFromParent();
+      squad.forEach(dress);
     }
+    fuser.finish();
   };
   const gunLoader = new GLTFLoader();
   for (const { key, group, muzzle: tip } of guns) {
-    void gunLoader.loadAsync(`/models/guns/${key}.glb`).then((gltf) => {
+    loads.push(gunLoader.loadAsync(`/models/guns/${key}.glb`).then((gltf) => {
       const meshes: THREE.Mesh[] = [];
       gltf.scene.traverse((child) => { if ((child as THREE.Mesh).isMesh) meshes.push(child as THREE.Mesh); });
       const release = () => meshes.forEach((mesh) => {
@@ -1682,7 +1794,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
         tip.position.copy(end.position).applyMatrix4(model.matrix);
         if (key === "pistol") flag.position.set(0, tip.position.y + 0.2, tip.position.z - 0.22);
       }
-    }).catch(() => { /* keep the procedural gun */ });
+    }).catch(() => { /* keep the procedural gun */ }));
   }
 
   const jokerShadow = blob(scene, 0, 0, 1.6, 1.3, 0.03);
@@ -1724,6 +1836,46 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
   scene.add(dust);
 
   bake(staticRoot, { cast: false, receive: quality.shadows });
+  fuseInto(staticRoot, harvest(staticRoot));
+  fuser.finish();
+  // Stand-ins that keep the Joker model's two shader programs alive, so its arrival never compiles anything mid-round.
+  for (const material of [kit.paint(0xfffffe, { map: flagTexture }), kit.fineInk]) {
+    const bone = new THREE.Bone();
+    const shape = keepG(new THREE.BufferGeometry());
+    for (const [name, size] of [["position", 3], ["normal", 3], ["uv", 2], ["skinWeight", 4]] as const)
+      shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * size), size));
+    shape.setAttribute("skinIndex", new THREE.BufferAttribute(new Uint16Array(12), 4));
+    const stand = new THREE.SkinnedMesh(shape, material);
+    stand.add(bone);
+    stand.bind(new THREE.Skeleton([bone]));
+    stand.visible = false;
+    stand.name = "stand-in";
+    scene.add(stand);
+  }
+
+  /**
+   * Draws everything once, however hidden, into a single pixel: every shader program is compiled and every texture and
+   * shape uploaded before play. Lights keep their state, because their number is part of each program.
+   */
+  const warmUp = (camera: THREE.Camera) => {
+    const wear = blocks[0].cover[0].wear;
+    wear.update(1);
+    const changed: [THREE.Object3D, boolean, boolean][] = [];
+    scene.traverse((o) => {
+      changed.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    renderer.setScissorTest(true);
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.render(scene, camera);
+    renderer.setScissorTest(false);
+    for (const [o, visible, culled] of changed) {
+      o.visible = visible;
+      o.frustumCulled = culled;
+    }
+    wear.update(0);
+  };
 
   /* ---------------------------------------------------------------- layout and ambient life */
 
@@ -1731,21 +1883,17 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     nextFlicker = 3000,
     lightningAt = 9000,
     lightning = 0;
-  /** Ambient animation: sign flicker, a failing street lamp, distant lightning and drifting dust. */
+  /** Ambient animation: a failing street lamp, distant lightning and drifting dust. */
   const update = (time: number, dt: number, still: boolean) => {
     jokerShadow.position.set(joker.position.x, 0.03, joker.position.z + 0.1);
     for (const b of blocks) if (b.block.visible) b.stepDecor(dt, still);
     if (still) return;
-    signMaterials[0].color.setScalar(Math.sin(time / 90) * Math.sin(time / 1300) > 0.95 ? 0.35 : 1);
-    signGlows[0].opacity = signMaterials[0].color.r * 0.4;
     if (time > nextFlicker) {
       flickerUntil = time + 160 + Math.random() * 380;
       nextFlicker = time + 4000 + Math.random() * 7000;
     }
     const flicker = time < flickerUntil ? (Math.sin(time / 23) > 0 ? 0.15 : 0.8) : 1;
     lampLight.intensity = 34 * flicker;
-    lampBulb.color.setScalar(0.3 + flicker * 0.7);
-    lampPool.opacity = 0.3 * flicker;
     if (time > lightningAt) {
       lightning = 1;
       lightningAt = time + 14000 + Math.random() * 16000;
@@ -1765,6 +1913,9 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     follow,
     enemies,
     joker: jokerRig,
+    warmUp,
+    /** Settles once every model has arrived (or failed). */
+    loaded: Promise.all(loads),
     update,
     /** Draw stats helper: how many meshes the street was reduced to. */
     meshCount() {
@@ -1779,6 +1930,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
+      fuser.dispose();
       moon.shadow.dispose();
       envTarget.dispose();
       scene.environment = null;

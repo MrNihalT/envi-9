@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createGameAudio, type Cue } from "./audio";
 import { BURST_WORDS, CAST, GAME_CONFIG as C, GRENADE, WEAPONS, SHOTGUN, SNIPER, survivalWave, streetZ, order, comboMultiplier, type Weapon } from "./config";
 import { Arsenal } from "./arsenal";
-import { detectQuality } from "./quality";
+import { createResolutionGovernor, detectQuality } from "./quality";
 import { buildWorld, type Decor, type EnemyRig } from "./world";
 
 /**
@@ -65,6 +65,8 @@ export type FeedbackEvent =
 
 export type GameCallbacks = {
   onPhase(phase: Phase): void;
+  /** Every model has arrived (or failed) and every shader is compiled. */
+  onReady?(): void;
   onHud(hud: Hud): void;
   onFeedback(event: FeedbackEvent): void;
   onResults(results: Results): void;
@@ -168,7 +170,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   muzzleFlash.visible = false;
   scene.add(muzzleFlash);
   const muzzleLight = quality.muzzleLight ? new THREE.PointLight(0xffc860, 0, 7, 2) : null;
-  if (muzzleLight) world.joker.muzzle.add(muzzleLight);
+  // Always in the scene, whatever gun is out: a light joining or leaving would recompile every material.
+  if (muzzleLight) scene.add(muzzleLight);
   const tracerGeometry = new THREE.BufferGeometry();
   // One segment per line of fire: the pistol uses one, a shotgun blast one per goon it hits (plus the aim line).
   const TRACERS = SHOTGUN.maxKills + 1;
@@ -212,7 +215,6 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     wounded = 0,
     smashed = 0;
   let weapon: Weapon = "pistol";
-  let lastHud = "";
   let kick = 0;
   /** The reticle's last "would hit" state, reused between frames so pointer moves don't flicker it off. */
   let onTarget = false;
@@ -359,10 +361,12 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
 
   // Sweep each travelled segment so thin cover still works on a long frame.
   const collision = new THREE.Raycaster();
+  const walls: THREE.Intersection[] = [];
   function obstacle(a: THREE.Vector3, b: THREE.Vector3) {
     collision.set(a, tmp3.subVectors(b, a).normalize());
     collision.far = a.distanceTo(b);
-    return collision.intersectObjects(solids(), false)[0];
+    walls.length = 0;
+    return collision.intersectObjects(solids(), false, walls)[0];
   }
   const boltMaterial = new THREE.MeshBasicMaterial({ color: 0xffb34d, toneMapped: false });
   const boltShape = new THREE.CylinderGeometry(0.026, 0.048, 0.88, 5).rotateX(Math.PI / 2);
@@ -469,9 +473,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     e.rig.flash[0].opacity = 0;
   }
   function enter() {
-    const w = wave(),
-      group = enemies.filter((e) => e.state !== "hidden");
-    if (clock < nextSpawn || spawned >= w.roster.length || group.length >= w.active) return;
+    const w = wave();
+    if (clock < nextSpawn || spawned >= w.roster.length) return;
+    const group = enemies.filter((e) => e.state !== "hidden");
+    if (group.length >= w.active) return;
     const kind = w.roster[spawned];
     const e = enemies.find((enemy) => enemy.rig.kind === kind && enemy.state === "hidden");
     if (!e) return;
@@ -708,6 +713,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     r.head.rotation.y = warning || stunned ? 0 : Math.sin(s * 3) * 0.32;
     r.face.brows.rotation.z = warning ? 0.14 : 0;
     r.flash[0].opacity = clamp01((e.flash - clock) / 165) * 0.62;
+    r.glow.visible = e.flash > clock;
     if (kneeling && r.armR && r.armL) {
       // Down on one knee, a hand clamped to the wound.
       r.armL.rotation.x = damp(r.armL.rotation.x, -0.55, 12, k);
@@ -734,18 +740,21 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
 
   /** Scenery in this street that can still be shot (banners, shutters, the neon). */
   const decorLeft = () => street().decor.filter((d) => d.hp > 0);
+  const candidates: THREE.Object3D[] = [],
+    touched: THREE.Intersection[] = [];
   /**
    * First thing a shot at (x, y) touches: an exposed enemy's hitbox, a car or cover (they block shots behind them),
    * or a piece of scenery.
    */
   const castAt = (x: number, y: number) => {
     rayAt(x, y);
-    const scenery = decorLeft();
-    const targets = hittable();
-    const candidates: THREE.Object3D[] = [...solids(), ...targets.flatMap((e) => [e.rig.hitbox, e.rig.legbox]), ...scenery.map((d) => d.proxy)];
-    const hit = raycaster.intersectObjects(candidates, false)[0];
-    const enemy = hit ? enemies.find((e) => e.rig.hitbox === hit.object || e.rig.legbox === hit.object) : undefined;
-    const decor = hit && !enemy ? scenery.find((d) => d.proxy === hit.object) : undefined;
+    candidates.length = touched.length = 0;
+    for (const solid of solids()) candidates.push(solid);
+    for (const e of enemies) if (e.state !== "hidden" && e.state !== "hit") candidates.push(e.rig.hitbox, e.rig.legbox);
+    for (const d of street().decor) if (d.hp > 0) candidates.push(d.proxy);
+    const hit = raycaster.intersectObjects(candidates, false, touched)[0];
+    const enemy = hit && enemies.find((e) => e.rig.hitbox === hit.object || e.rig.legbox === hit.object);
+    const decor = hit && !enemy ? street().decor.find((d) => d.proxy === hit.object) : undefined;
     return { hit, enemy, decor };
   };
   /** Bullet holes, a jolt and a word for each hit on scenery; it breaks for a small bonus when its hits run out. */
@@ -794,7 +803,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const shotAt = (x: number, y: number, reach: boolean) => {
     const direct = castAt(x, y);
     if (direct.enemy || !reach || postAt(direct.hit?.object)) return direct;
-    return reachFor(x, y) ?? castAt(x, y);
+    return reachFor(x, y) ?? direct;
   };
   const aimPoint = new THREE.Vector3();
   const updateAimPoint = () => {
@@ -826,22 +835,23 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     muzzleFlash.visible = true;
     flashUntil = clock + 55;
     if (muzzleLight) {
-      muzzle.add(muzzleLight);
+      muzzleLight.position.copy(tmp);
       muzzleLight.intensity = size > 1 ? 40 : 22;
     }
     return tmp.clone();
   };
 
+  /** A radius 8 units away, in CSS pixels. */
   function spreadPixels(radius = SHOTGUN.radius) {
-    const a = toScreen(new THREE.Vector3(0, 2, z - 8));
-    const b = toScreen(new THREE.Vector3(0, 2 + radius, z - 8));
-    return { r: Math.abs(a.y - b.y) };
+    const middle = toScreen(spreadPoint.set(0, 2, z - 8)).y;
+    return Math.abs(middle - toScreen(spreadPoint.set(0, 2 + radius, z - 8)).y);
   }
+  const spreadPoint = new THREE.Vector3();
   /** The reticle's ring: the shotgun's spread, or the grenade's blast radius; 0 for single-shot guns. */
-  const ringPixels = () => (weapon === "shotgun" ? spreadPixels().r : weapon === "grenade" ? spreadPixels(GRENADE.radius).r : 0);
+  const ringPixels = () => (weapon === "shotgun" ? spreadPixels() : weapon === "grenade" ? spreadPixels(GRENADE.radius) : 0);
   function blastTargets() {
     const center = { x: aim.x * size.w, y: aim.y * size.h },
-      radius = spreadPixels().r;
+      radius = spreadPixels();
     return hittable()
       .map((enemy) => {
         const point = enemy.rig.hitbox.getWorldPosition(new THREE.Vector3());
@@ -1079,7 +1089,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     kick = shotgun ? 1 : sniper ? 0.85 : 0.38;
     shots++;
     const at = { x: aim.x * size.w, y: aim.y * size.h };
-    if (shotgun) callbacks.onFeedback({ type: "blast", ...at, r: spreadPixels().r });
+    if (shotgun) callbacks.onFeedback({ type: "blast", ...at, r: spreadPixels() });
     const ends = targets.map((t) => t.point);
     if (post || !ends.length) ends.push(impact?.point ?? aimPoint);
     drawTracers(from, ends);
@@ -1224,12 +1234,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       held.rotation.x = 0.38 * r * heavy;
     }
     // Toy flag pops out of the barrel on every shot.
-    const flagT = clamp01(since / 420);
-    j.flag.scale.setScalar(
-      phase === "playing" && weapon === "pistol" && !jokerAnim.heavy && since < 420
-        ? Math.max(0.001, Math.sin(flagT * Math.PI) * 1.1)
-        : 0.001,
-    );
+    j.flag.visible = phase === "playing" && weapon === "pistol" && !jokerAnim.heavy && since > 0 && since < 420;
+    if (j.flag.visible) j.flag.scale.setScalar(Math.max(0.001, Math.sin(clamp01(since / 420) * Math.PI) * 1.1));
     const sinceCheer = clock - jokerAnim.cheerT,
       sinceSulk = clock - jokerAnim.sulkT;
     let leftArm = -0.15,
@@ -1273,7 +1279,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     j.tails.rotation.x = damp(j.tails.rotation.x, tailTarget, 12, k);
   };
 
-  function snapshot(): Hud {
+  /** The HUD's current values, written into `hud` (reused between frames; React is only given copies). */
+  function snapshot(hud = {} as Hud): Hud {
     const warning = enemies.find((e) => e.state === "warn" || e.state === "salvo");
     const banner =
       runAt >= 0
@@ -1283,42 +1290,44 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         : clock - since < C.opening
           ? "Wave " + String(index + 1).padStart(2, "0") + " · " + wave().title
           : "";
-    return {
-      score,
-      lives,
-      combo,
-      multiplier: comboMultiplier(combo),
-      level: index + 1,
-      down,
-      total: wave().roster.length,
-      weapon,
-      ...arsenal.ammo,
-      reload: Math.max(0, Math.ceil((arsenal.reloadAt - clock) / 100)),
-      street: wave().title,
-      durability: shelter().hp,
-      capacity: shelter().capacity,
-      cover: covered() ? shelter().name : hiding ? "Exposed" : "Open",
-      warning: warning
-        ? isFlank(warning.lane)
-          ? (warning.lane < 0 ? "Left flank" : "Right flank") + " · Move!"
-          : ["Left", "Centre", "Right"][warning.lane + 1] +
-            (covered() ? " · Cover under fire!" : shelter().hp ? " · Take cover!" : " · Move!")
-        : bolts.some((b) => b.mesh.visible)
-          ? "Incoming!"
-          : "",
-      banner,
-      running: runAt >= 0,
-      scope: scopeAt > 0,
-      focus: Math.ceil((focusLeft() / SNIPER.hold) * 60) / 60,
-    };
+    const cover = shelter();
+    hud.score = score;
+    hud.lives = lives;
+    hud.combo = combo;
+    hud.multiplier = comboMultiplier(combo);
+    hud.level = index + 1;
+    hud.down = down;
+    hud.total = wave().roster.length;
+    hud.weapon = weapon;
+    hud.loaded = arsenal.ammo.loaded;
+    hud.reserve = arsenal.ammo.reserve;
+    hud.reload = Math.max(0, Math.ceil((arsenal.reloadAt - clock) / 100));
+    hud.street = wave().title;
+    hud.durability = cover.hp;
+    hud.capacity = cover.capacity;
+    hud.cover = covered() ? cover.name : hiding ? "Exposed" : "Open";
+    hud.warning = warning
+      ? isFlank(warning.lane)
+        ? (warning.lane < 0 ? "Left flank" : "Right flank") + " · Move!"
+        : ["Left", "Centre", "Right"][warning.lane + 1] + (covered() ? " · Cover under fire!" : cover.hp ? " · Take cover!" : " · Move!")
+      : bolts.some((b) => b.mesh.visible)
+        ? "Incoming!"
+        : "";
+    hud.banner = banner;
+    hud.running = runAt >= 0;
+    hud.scope = scopeAt > 0;
+    hud.focus = Math.ceil((focusLeft() / SNIPER.hold) * 60) / 60;
+    return hud;
   }
+  const nextHud = {} as Hud,
+    lastHud = {} as Hud;
   function emitHud() {
-    const hud = snapshot(),
-      key = JSON.stringify(hud);
-    if (key !== lastHud) {
-      lastHud = key;
-      callbacks.onHud(hud);
-    }
+    snapshot(nextHud);
+    let changed = false;
+    for (const key in nextHud) if (nextHud[key as keyof Hud] !== lastHud[key as keyof Hud]) changed = true;
+    if (!changed) return;
+    Object.assign(lastHud, nextHud);
+    callbacks.onHud({ ...nextHud });
   }
   function begin(n: number) {
     index = n;
@@ -1401,25 +1410,18 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   };
 
   /* ---------------------------------------------------------------- loop */
+  let disposed = false;
   let raf = 0,
     last = 0,
     running = false;
-  const frameTimes: number[] = [];
-  let qualityCheckAt = 0;
-  /** Steps the pixel ratio down (never below the tier floor) when frames run long; gameplay is untouched. */
+  const govern = createResolutionGovernor(pixelRatio, Math.min(pixelRatio, quality.minPixelRatio), pixelRatio);
+  /** Moves the pixel ratio with the frame rate, within the tier's limits; gameplay is untouched. */
   const adapt = (time: number, dt: number) => {
-    frameTimes.push(dt);
-    if (frameTimes.length > 90) frameTimes.shift();
-    if (time < qualityCheckAt || frameTimes.length < 90) return;
-    qualityCheckAt = time + 2500;
-    const average = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
-    if (average > 22 && pixelRatio > quality.minPixelRatio) {
-      pixelRatio = Math.max(quality.minPixelRatio, pixelRatio - 0.2);
-      renderer.setPixelRatio(pixelRatio);
-      size.w = size.h = 0;
-      resize();
-      frameTimes.length = 0;
-    }
+    const next = govern(time, dt);
+    if (!next) return;
+    pixelRatio = next;
+    renderer.setPixelRatio(pixelRatio);
+    resize();
   };
   const cost = { logic: 0, render: 0 };
 
@@ -1728,6 +1730,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     /** The quality tier in use (for the HUD and tests). */
     tier: quality.tier,
     dispose() {
+      disposed = true;
       stop();
       boltMaterial.dispose();
       boltShape.dispose();
@@ -1834,11 +1837,44 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     aimAt(x: number, y: number) {
       setAim(x, y);
     },
+    /** Development only: jumps to a wave with fresh lives and ammunition (the benchmark and tests start there). */
+    debugWave(level: number) {
+      if (!import.meta.env.DEV) return;
+      resetRound();
+      begin(level - 1);
+      emitHud();
+    },
+    /** Development only: draws one frame now and reports what it cost and what it was made of. */
+    debugFrame() {
+      if (!import.meta.env.DEV) return null;
+      const start = performance.now();
+      renderer.render(scene, camera);
+      const ms = performance.now() - start;
+      const parts: Record<string, number> = {};
+      for (const top of scene.children) {
+        if (!top.visible) continue;
+        const name = top.name || top.type;
+        top.traverseVisible((o) => {
+          if ((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine)
+            parts[name] = (parts[name] ?? 0) + 1;
+        });
+      }
+      const { calls, triangles } = renderer.info.render;
+      return { calls, triangles, programs: renderer.info.programs?.length ?? 0, ms, parts };
+    },
     debugAdvance(ms: number) {
       if (!import.meta.env.DEV) return;
       for (let left = ms; left > 0 && (phase === "playing" || phase === "ending"); left -= 25) simulate(Math.min(left, 25));
     },
   };
+  // Everything is compiled and uploaded behind the title screen: once now, and again when the models have arrived.
+  updateAimPoint();
+  world.warmUp(camera);
+  void world.loaded.then(() => {
+    if (disposed) return;
+    world.warmUp(camera);
+    callbacks.onReady?.();
+  });
   setPhase("title");
   emitHud();
   start();

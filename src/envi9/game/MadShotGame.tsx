@@ -26,6 +26,7 @@ const CardModal = lazy(() => import("../scoreboard/card/CardModal").then((module
 
 type Feedback = FeedbackEvent & { id: number };
 const MUTE_KEY = "envi9-joker-muted";
+const LONGEST_LOAD = 10_000;
 const initialHud: Hud = {
   score: 0,
   lives: GAME_CONFIG.startingLives,
@@ -110,6 +111,12 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
   const [reducedMotion] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   /** Set when the browser cannot start WebGL (disabled, blocked or unsupported); the game shows a notice instead. */
   const [unsupported, setUnsupported] = useState(false);
+  /** The title's Start button waits for the models, but never longer than this: the game can be played without them. */
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), LONGEST_LOAD);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -132,6 +139,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
             // Freeze the duration the moment the run ends, not when the results card appears.
             if (next === "ending" || next === "over") finishSession();
           },
+          onReady: () => setReady(true),
           onHud: setHud,
           onResults: setResults,
           onReticle(x, y, onTarget, spread) {
@@ -193,7 +201,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
   useEffect(() => {
     const selector = phase === "playing" ? ".jg-canvas" : "[data-autofocus]";
     rootRef.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
-  }, [phase, menu]);
+  }, [phase, menu, ready]);
 
   const start = useCallback(() => {
     setMenu("main");
@@ -580,8 +588,8 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
           </ul>
           {coarse && portrait && <p className="jg-tip">Turn sideways for a wider street.</p>}
           <div className="jg-actions">
-            <button type="button" className="jg-start" data-autofocus onClick={start}>
-              <span>Start game</span>
+            <button type="button" className="jg-start" data-autofocus disabled={!ready} onClick={start}>
+              <span>{ready ? "Start game" : "Loading…"}</span>
             </button>
             <button type="button" className="jg-ghost" onClick={() => setMenu("leaderboard")}>
               Leaderboard

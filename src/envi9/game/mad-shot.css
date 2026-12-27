@@ -59,6 +59,7 @@
 .jg-actions button:hover { transform:translateY(-2px); }
 .jg-actions button:active { transform:translate(3px,3px); box-shadow:1px 1px var(--jg-ink); }
 .joker-game .jg-start:hover { background:var(--jg-gold); }
+.joker-game .jg-start:disabled { background:var(--jg-ink); color:var(--jg-neon); cursor:progress; }
 .joker-game .jg-ghost:hover { background:var(--jg-ink); color:var(--jg-white); }
 
 /* A printed playbill beside the street on wide screens. */

@@ -1,0 +1,374 @@
+[
+ {
+  "tier": "high",
+  "programsAtStart": 40,
+  "rows": [
+   {
+    "wave": 1,
+    "calls": {
+     "min": 53,
+     "mean": 56,
+     "max": 56
+    },
+    "triangles": 121659,
+    "programs": 40,
+    "logicMs": 0.041,
+    "renderMs": 0.9,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "enemy": 4,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1
+    }
+   },
+   {
+    "wave": 3,
+    "calls": {
+     "min": 53,
+     "mean": 58,
+     "max": 61
+    },
+    "triangles": 149252,
+    "programs": 40,
+    "logicMs": 0.04,
+    "renderMs": 1.1,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "enemy": 8,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   },
+   {
+    "wave": 4,
+    "calls": {
+     "min": 53,
+     "mean": 60,
+     "max": 64
+    },
+    "triangles": 183849,
+    "programs": 40,
+    "logicMs": 0.045,
+    "renderMs": 0.9,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "LineSegments": 2,
+     "enemy": 12,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1
+    }
+   },
+   {
+    "wave": 6,
+    "calls": {
+     "min": 53,
+     "mean": 61,
+     "max": 66
+    },
+    "triangles": 214241,
+    "programs": 40,
+    "logicMs": 0.03,
+    "renderMs": 0.8,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "enemy": 13,
+     "joker": 5,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   },
+   {
+    "wave": 12,
+    "calls": {
+     "min": 53,
+     "mean": 62,
+     "max": 66
+    },
+    "triangles": 217365,
+    "programs": 40,
+    "logicMs": 0.037,
+    "renderMs": 0.9,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "enemy": 13,
+     "joker": 5,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   }
+  ]
+ },
+ {
+  "tier": "medium",
+  "programsAtStart": 32,
+  "rows": [
+   {
+    "wave": 1,
+    "calls": {
+     "min": 44,
+     "mean": 46,
+     "max": 46
+    },
+    "triangles": 70916,
+    "programs": 32,
+    "logicMs": 0.044,
+    "renderMs": 1,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "enemy": 4,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1
+    }
+   },
+   {
+    "wave": 3,
+    "calls": {
+     "min": 44,
+     "mean": 47,
+     "max": 50
+    },
+    "triangles": 85756,
+    "programs": 32,
+    "logicMs": 0.048,
+    "renderMs": 0.9,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "enemy": 8,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   },
+   {
+    "wave": 4,
+    "calls": {
+     "min": 44,
+     "mean": 49,
+     "max": 52
+    },
+    "triangles": 99793,
+    "programs": 32,
+    "logicMs": 0.042,
+    "renderMs": 0.7,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "LineSegments": 2,
+     "enemy": 12,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1
+    }
+   },
+   {
+    "wave": 6,
+    "calls": {
+     "min": 44,
+     "mean": 49,
+     "max": 54
+    },
+    "triangles": 113537,
+    "programs": 32,
+    "logicMs": 0.031,
+    "renderMs": 0.7,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "enemy": 13,
+     "joker": 5,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   },
+   {
+    "wave": 12,
+    "calls": {
+     "min": 44,
+     "mean": 50,
+     "max": 54
+    },
+    "triangles": 114841,
+    "programs": 32,
+    "logicMs": 0.04,
+    "renderMs": 0.6,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "enemy": 13,
+     "joker": 5,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   }
+  ]
+ },
+ {
+  "tier": "low",
+  "programsAtStart": 32,
+  "rows": [
+   {
+    "wave": 1,
+    "calls": {
+     "min": 44,
+     "mean": 46,
+     "max": 46
+    },
+    "triangles": 60767,
+    "programs": 32,
+    "logicMs": 0.042,
+    "renderMs": 0.7,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "enemy": 4,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1
+    }
+   },
+   {
+    "wave": 3,
+    "calls": {
+     "min": 44,
+     "mean": 47,
+     "max": 50
+    },
+    "triangles": 75560,
+    "programs": 32,
+    "logicMs": 0.036,
+    "renderMs": 0.7,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "enemy": 8,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   },
+   {
+    "wave": 4,
+    "calls": {
+     "min": 44,
+     "mean": 49,
+     "max": 52
+    },
+    "triangles": 90382,
+    "programs": 32,
+    "logicMs": 0.036,
+    "renderMs": 0.7,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "LineSegments": 2,
+     "enemy": 12,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1
+    }
+   },
+   {
+    "wave": 6,
+    "calls": {
+     "min": 44,
+     "mean": 49,
+     "max": 54
+    },
+    "triangles": 100363,
+    "programs": 32,
+    "logicMs": 0.034,
+    "renderMs": 0.6,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "enemy": 13,
+     "joker": 5,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   },
+   {
+    "wave": 12,
+    "calls": {
+     "min": 44,
+     "mean": 50,
+     "max": 54
+    },
+    "triangles": 101604,
+    "programs": 32,
+    "logicMs": 0.043,
+    "renderMs": 0.8,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 36,
+     "enemy": 13,
+     "joker": 5,
+     "Mesh": 1,
+     "Points": 1,
+     "Sprite": 1,
+     "LineSegments": 1
+    }
+   }
+  ]
+ }
+]
