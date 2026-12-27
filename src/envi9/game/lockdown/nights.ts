@@ -136,7 +136,7 @@ const CAMERAS: LevelDef["cameras"] = [
 
 export const NIGHTS: LevelDef[] = [
   {
-    night: 1, title: "Old Ward", idea: "Find the key, free Harley, reach the garage.",
+    night: 1, title: "Old Ward", batman: { pace: .92, sight: .92 }, idea: "Find the key, free Harley, reach the garage.",
     map: OLD_WARD, tasks: ["K", "G", "X"], keyAt: "K", cards: [[3, 4], [11, 9], [4, 13]],
     patrols: [
       [[11, 8], [11, 4], [8, 4], [7, 8], [6, 9], [3, 9], [3, 4], [7, 4], [7, 9]],
@@ -147,27 +147,27 @@ export const NIGHTS: LevelDef[] = [
     limits: { story: 195, blackout: 165 },
   },
   {
-    night: 2, title: "Visiting Hours", idea: "A much bigger building, and low cover to crouch behind.",
+    night: 2, title: "Visiting Hours", batman: { hunch: .4 }, idea: "A much bigger building, and low cover to crouch behind.",
     map: ARKHAM, tasks: ["K", "G", "X"], keyAt: "R", cards: [[11, 2], [9, 12], [19, 24]], patrols: ROUNDS,
   },
   {
-    night: 3, title: "Evidence Night", idea: "The key is in the Evidence Vault. An orderly walks the east side, and vents are quicker than doors.",
+    night: 3, title: "Evidence Night", batman: { hunch: .7, pace: 1.1, sight: 1.06 }, idea: "The key is in the Evidence Vault. An orderly walks the east side, and vents are quicker than doors.",
     map: ARKHAM, tasks: ["K", "G", "X"], keyAt: "K", cards: [[5, 5], [19, 24], [28, 24]], patrols: ROUNDS,
     orderlies: [EAST_BEAT],
   },
   {
-    night: 4, title: "Lights Out", idea: "Whole wings stay dark until the relay is back on. Dark hides you, and a flashlight gives you away.",
+    night: 4, title: "Lights Out", batman: { hunch: .8, pace: 1.1, sight: 1.15 }, idea: "Whole wings stay dark until the relay is back on. Dark hides you, and a flashlight gives you away.",
     map: ARKHAM, tasks: ["K", "F", "G", "X"], keyAt: "R", cards: [[5, 5], [9, 12], [28, 24]], patrols: ROUNDS,
     orderlies: [EAST_BEAT],
     dark: ["West Ward", "Infirmary", "Holding", "Records", "Evidence Vault", "Laundry", "Kitchen", "Storage", "Chapel", "Boiler Room"],
   },
   {
-    night: 5, title: "Eyes Everywhere", idea: "Cameras watch the way to the key. The security console switches them all off.",
+    night: 5, title: "Eyes Everywhere", batman: { hunch: .4 }, idea: "Cameras watch the way to the key. The security console switches them all off.",
     map: ARKHAM, tasks: ["K", "S", "G", "X"], keyAt: "K", cards: [[11, 2], [11, 24], [19, 24]], patrols: ROUNDS,
     orderlies: [EAST_BEAT, WEST_BEAT], cameras: CAMERAS,
   },
   {
-    night: 6, title: "Last Laugh", idea: "Everything at once. When the cell opens, shutters fall and the way out changes.",
+    night: 6, title: "Last Laugh", batman: { hunch: .4, sight: .95, notice: .9 }, idea: "Everything at once. When the cell opens, shutters fall and the way out changes.",
     map: ARKHAM, tasks: ["K", "S", "F", "G", "X"], keyAt: "K", cards: [[5, 5], [11, 24], [28, 24]], patrols: ROUNDS,
     orderlies: [EAST_BEAT, WEST_BEAT], cameras: CAMERAS,
     dark: ["Records", "Evidence Vault", "Storage", "Boiler Room", "Chapel"],

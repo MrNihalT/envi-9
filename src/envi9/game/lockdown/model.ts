@@ -6,9 +6,9 @@ import { movePlayer, peekSide, type Input } from "./movement.ts";
 import { blockedAt, findRoute, flood, settle, sightClear, type Way } from "./nav.ts";
 import { levelFor } from "./nights.ts";
 import { limitFor } from "./score.ts";
-import { NOISE, soundRange } from "./senses.ts";
-import { at, distance, forward, heading, nextRandom, tileOf, wrapAngle, type Point } from "./space.ts";
-import { footpath, passage, roomOf, say, stopOf, tell, type Run } from "./state.ts";
+import { NOISE, RACKET, soundRange } from "./senses.ts";
+import { at, clamp, distance, forward, heading, nextRandom, tileOf, wrapAngle, type Point } from "./space.ts";
+import { footpath, passage, roomAt, roomOf, say, stopOf, tell, type Run } from "./state.ts";
 
 export { CELL, clamp, distance, heading, wrapAngle, type Point } from "./space.ts";
 export { levelFor, NIGHTS } from "./nights.ts";
@@ -27,7 +27,7 @@ export const CONTRACTS = {
   blackout: { charges: 2, fog: 1, decoy: 5.5, cloud: 5.8 },
 } as const;
 /** The intercom works twice a run, and the second call holds Batman for less time. */
-export const CALLS = { most: 2, seconds: { story: 18, blackout: 13 }, repeat: .55 } as const;
+export const CALLS = { most: 2, seconds: { story: 18, blackout: 13 }, repeat: .3 } as const;
 
 /** Night 1 on its own: the original ward, with the helpers that take no level. */
 const OLD_WARD = levelFor(1);
@@ -46,13 +46,13 @@ export function makeRun(contract: Contract = "story", night: number | Level = 1,
   const run: Run = {
     level, phase: "playing", contract, time: 0, limit: limitFor(level, contract), random: { seed },
     player: { ...level.start }, yaw: 0, pitch: 0, velocity: { x: 0, z: 0 }, motion: 0, sprint: false, crouched: false, stance: 0, lean: 0, paces: 0, light: false,
-    key: false, power: false, camerasOff: false, rescued: false, used: new Set(), cards: 0, doors: [], shut: new Set(), sealed: new Set(), pushing: 0, checkpoint: null, assisted: false,
+    key: false, power: false, camerasOff: false, rescued: false, used: new Set(), cards: 0, doors: [], shut: new Set(), sealed: new Set(), racket: 0, pushing: 0, checkpoint: null, assisted: false,
     alert: 0, visible: false, spotted: false, reason: null, heardUntil: 0, spottings: 0, exposed: 0,
-    bat: { ...level.start, ...walker, loop: 0, beat: 0 }, mood: "patrol", moodSince: 0, focus: null, spots: [], waitUntil: 0,
-    staff: (level.orderlies ?? []).map((loop, i) => ({ ...at(...loop[0]), ...walker, loop: i, beat: 1 % loop.length, ...calm, state: "patrol" as const, until: 0, focus: null })),
+    bat: { ...level.start, ...walker, loop: 0, beat: 0 }, passed: [], mood: "patrol", moodSince: 0, rushing: false, focus: null, spots: [], waitUntil: 0,
+    staff: (level.orderlies ?? []).map((loop, i) => ({ ...at(...loop[0]), ...walker, loop: i, beat: 1 % loop.length, ...calm, state: "patrol" as const, until: 0, radioAt: 0, focus: null })),
     cams: level.cameraSpots.map(spot => ({ ...spot, ...calm, quietUntil: 0 })), alarmUntil: 0,
     harley: { ...level.cell, ...walker, yaw: Math.PI }, waiting: false, low: false,
-    tricked: false, calls: 0, untilLured: 0, lureDuration: 1, lure: null,
+    tricked: false, calls: 0, traced: false, guarded: false, untilLured: 0, lureDuration: 1, lure: null,
     kit: "pop", lastGadget: "pop", equippedAt: -5, charges: kit.charges, fogCharges: kit.fog, gadgetTime: -5,
     puff: null, puffUntil: 0, smoke: null, smokeUntil: 0,
     message: "", messageUntil: 0, cue: { who: "", text: "", id: 0, until: 0 },
@@ -191,7 +191,7 @@ function callBatman(run: Run) {
   const again = run.calls++ > 0;
   run.tricked = true;
   lureBatman(run, run.level.call, CALLS.seconds[run.contract] * (again ? CALLS.repeat : 1));
-  tell(run, again ? "He’s suspicious. This call won’t hold him for long." : "Batman’s heading west. Use the key at the Cell 09 gate.");
+  tell(run, again ? "He’s suspicious. He’ll come looking for that phone." : `Batman’s heading for the ${roomAt(run.level, run.level.call)}. He’ll only fall for this once.`);
 }
 /**
  * Closes some of the level's shutters when the cell opens. Each one stays open unless every room, and the exit,
@@ -259,6 +259,7 @@ export function step(run: Run, input: Input, dt: number) {
   if (run.time >= run.limit) { run.phase = "timeout"; return; }
   run.light = !!input.light;
   movePlayer(run, input, passage(run), dt);
+  run.racket = clamp(run.racket + (run.sprint && run.motion > 3.4 ? dt : -2 * dt), 0, RACKET.free + RACKET.most / RACKET.grow);
   shoulder(run, input, dt);
   stepDoors(run, dt);
   stepBatman(run, dt);

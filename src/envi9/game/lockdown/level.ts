@@ -1,4 +1,4 @@
-import { at, CELL, type Point, type Tile } from "./space.ts";
+import { at, CELL, tileOf, type Point, type Tile } from "./space.ts";
 
 /**
  * A level is data: a plan, named rooms, furniture, tasks, patrols, lighting and limits. `compile` turns it into the
@@ -22,7 +22,7 @@ export type LevelDef = {
   /** Main tasks in order. The garage is always last. */
   tasks: readonly ("K" | "F" | "S" | "G" | "X")[];
   /** Small changes to Batman's habits tonight; 1 leaves him as he is. */
-  batman?: { pace?: number; sight?: number; notice?: number; hearing?: number };
+  batman?: { pace?: number; sight?: number; notice?: number; hearing?: number; /** Chance of choosing the round nearer the Joker, 0 to 1. */ hunch?: number };
   /** Which symbol on the plan holds the cell key tonight. */
   keyAt: "K" | "R";
   cards: readonly Tile[];
@@ -185,4 +185,10 @@ export function compile(def: LevelDef): Level {
     return { x: (x + sx * .4) * CELL, z: (z + sz * .4) * CELL, base, yaw: base, sweep, period };
   });
   return { ...def, cameraSpots, plan, width, height, stops, start, cell, call: at(call[0], call[1]), regions, regionAt, portals, walls, solids, near, props, doors };
+}
+
+/** The turn that puts a prop's back to the nearest wall: south first, then west, east and north. */
+export function wallBeside(level: Pick<Level, "walls" | "width">, spot: Point) {
+  const x = tileOf(spot.x), z = tileOf(spot.z), wall = (dx: number, dz: number) => level.walls[(z + dz) * level.width + x + dx];
+  return wall(0, 1) ? 0 : wall(-1, 0) ? -Math.PI / 2 : wall(1, 0) ? Math.PI / 2 : Math.PI;
 }

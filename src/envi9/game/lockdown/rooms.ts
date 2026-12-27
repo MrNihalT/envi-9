@@ -1,5 +1,5 @@
 import * as T from "three";
-import { COVER, type Level, type PropKind, type Region, type RoomStyle } from "./level";
+import { COVER, wallBeside, type Level, type PropKind, type Region, type RoomStyle } from "./level";
 import { CEILING as H, RoomBuilder, roomMaterial, type Lamp } from "./masonry";
 import { CELL, nextRandom } from "./space";
 import { paintSurfaces, type SignText, type SurfaceName } from "./surfaces";
@@ -221,7 +221,10 @@ export function createRooms(level: Level, renderer: T.WebGLRenderer, light = fal
     if (stop.kind === "K") addSign({ text: "CELL 09 KEY", sub: "SIGN OUT / NO CLOWNS", accent: "#f9c4d9" }, stop.id, stop.x, 2.3, stop.z - .1, 0, 1.3);
     if (stop.kind === "F") addSign({ text: "POWER RELAY", sub: "AUTHORISED STAFF", accent: "#eccc87" }, stop.id, stop.x, 2.3, stop.z - .1, 0, 1.3);
     if (stop.kind === "S") addSign({ text: "CAMERAS", sub: "MASTER SWITCH", accent: "#9cc9ff" }, stop.id, stop.x, 2.3, stop.z - .1, 0, 1.3);
-    if (stop.kind === "X") addSign({ text: "WAY OUT", sub: "BOTH REQUIRED", accent: "#89ebc4" }, stop.id, stop.x, 2.95, stop.z + .4, Math.PI, 1.7);
+    if (stop.kind === "X") {
+      const turn = wallBeside(level, stop);
+      addSign({ text: "WAY OUT", sub: "BOTH REQUIRED", accent: "#89ebc4" }, stop.id, stop.x + Math.sin(turn) * 1.1, 2.95, stop.z + Math.cos(turn) * 1.1, turn + Math.PI, 1.7);
+    }
   }
   const surfaces = paintSurfaces(renderer, signs.map(item => item.text));
 

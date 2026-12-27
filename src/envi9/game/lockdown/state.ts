@@ -21,7 +21,9 @@ export type Walker = Point & {
 export type Guard = Walker & { loop: number; beat: number };
 /** Anything that can notice the Joker keeps its own suspicion. */
 export type Watch = { alert: number; visible: boolean; spotted: boolean };
-export type Orderly = Guard & Watch & { state: "patrol" | "curious" | "alarm"; until: number; focus: Point | null };
+export type Orderly = Guard & Watch & { state: "patrol" | "curious" | "alarm"; until: number; focus: Point | null;
+  /** When he may next report running that he only heard. */
+  radioAt: number };
 export type Camera = Point & Watch & { base: number; yaw: number; sweep: number; period: number; quietUntil: number };
 export type Checkpoint = { player: Point; yaw: number; used: number[]; key: boolean; power: boolean; camerasOff: boolean; cards: number };
 
@@ -35,6 +37,8 @@ export type Run = Mover & {
   doors: DoorState[];
   /** Doorways closed right now, by a door or a shutter, and those closed for good by a shutter. */
   shut: Set<number>; sealed: Set<number>;
+  /** Seconds of running without a rest. Long runs echo through the building. */
+  racket: number;
   /** Seconds spent pushing against a closed door. */
   pushing: number;
   checkpoint: Checkpoint | null; assisted: boolean;
@@ -44,11 +48,13 @@ export type Run = Mover & {
   reason: Reason | null; heardUntil: number;
   /** Times any suspicion passed one half, and seconds in anyone's sight. */
   spottings: number; exposed: number;
-  bat: Guard; mood: Mood; moodSince: number; focus: Point | null; spots: Point[]; waitUntil: number;
+  /** A round Batman passed over on a hunch. He walks it next, so no part of the building is left out. */
+  passed: number[];
+  bat: Guard; mood: Mood; moodSince: number; rushing: boolean; focus: Point | null; spots: Point[]; waitUntil: number;
   staff: Orderly[]; cams: Camera[]; alarmUntil: number;
 
   harley: Walker; waiting: boolean; low: boolean;
-  tricked: boolean; calls: number; untilLured: number; lureDuration: number; lure: Point | null;
+  tricked: boolean; calls: number; traced: boolean; guarded: boolean; untilLured: number; lureDuration: number; lure: Point | null;
   kit: Gadget; lastGadget: Gadget; equippedAt: number; charges: number; fogCharges: number; gadgetTime: number;
   puff: Point | null; puffUntil: number; smoke: Point | null; smokeUntil: number;
   message: string; messageUntil: number;

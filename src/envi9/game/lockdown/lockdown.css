@@ -44,6 +44,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .ld-brief-tasks li::before { content: "0" counter(objective); color: var(--ld-green); font: 700 10px/1 monospace; }
 .ld-difficulty { display: flex; gap: 7px; }
 .ld-difficulty button, .ld-panel-options button, .ld-panel-options a { border: 1px solid var(--ld-rule); background: #1d292a; min-height: 44px; padding: 8px 14px; text-decoration: none; }
+.ld-panel-options a { display: inline-flex; align-items: center; }
 .ld-difficulty button[aria-pressed="true"] { background: #444247; border-color: var(--ld-plum); }
 .ld-contract, .ld-controls-hint { color: var(--ld-muted); font-size: 12px; }
 .ld-contract { margin: 7px 0 18px; }
@@ -392,7 +393,9 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
 
 @media (pointer: coarse), (max-width: 760px) {
   .ld-desktop { display: none; }
-  .ld-touch-copy, .ld-stick { display: block; }
+  .ld-touch-copy { display: inline; }
+  li.ld-touch-copy { display: list-item; }
+  .ld-stick { display: block; }
   .ld-key-copy, .ld-actions kbd { display: none; }
   .ld-actions .ld-run { display: flex; }
   .ld-actions { display: grid; grid-template-columns: 67px 76px; grid-template-areas: "swap swap" "wait wait" "duck light" "run run" "use pop"; align-items: center; justify-items: stretch; padding: 0 1px 6px 0; gap: 7px; }

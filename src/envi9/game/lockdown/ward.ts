@@ -203,8 +203,9 @@ export function createCamera(shop: Workshop, parent: T.Object3D) {
   };
 }
 /** The garage shutter: it glows green once both are allowed through. */
-export function createExit(shop: Workshop, parent: T.Object3D) {
-  const root = shop.joint(parent), frame = shop.surface(0x8ce7d3, .5, 0, 1.3), slab = shop.surface(0x354d52, .8, .1), rib = shop.surface(0x27393d, .8, .1);
+export function createExit(shop: Workshop, parent: T.Object3D, turn: number) {
+  const root = shop.joint(parent, [Math.sin(turn) * .6, 0, Math.cos(turn) * .6]), frame = shop.surface(0x8ce7d3, .5, 0, 1.3), slab = shop.surface(0x354d52, .8, .1), rib = shop.surface(0x27393d, .8, .1);
+  root.rotation.y = turn;
   const body = shop.parts(root);
   for (const x of [-.84, .84]) body.add(shop.cube, frame, [x, 1.27, .52], [.125, 2.54, .15]);
   body.add(shop.cube, frame, [0, 2.55, .52], [1.77, .14, .15]);

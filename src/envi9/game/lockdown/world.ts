@@ -3,7 +3,7 @@ import { distance, eyeHeight, gateOpen, heading, nextObjective, passage, tasksOf
 import { createBeam, rayLength } from "./beams";
 import { CAMERA, ORDERLY } from "./guards";
 import { createDoorways } from "./doorways";
-import type { Level } from "./level";
+import { wallBeside, type Level } from "./level";
 import { headOf } from "./movement";
 import { sightClear } from "./nav";
 import { CELL } from "./space";
@@ -78,7 +78,7 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
     const item = kind === "K" ? createKey(shop, root) : kind === "c" ? createCard(shop, root) : null;
     const relay = kind === "F" ? createRelay(shop, root) : kind === "S" ? createConsole(shop, root) : null;
     const intercom = kind === "L" ? createIntercom(shop, root) : null;
-    if (kind === "X") createExit(shop, root);
+    if (kind === "X") createExit(shop, root, wallBeside(level, task));
     const color = kind === "F" || kind === "K" ? GLOW.gold : kind === "c" ? GLOW.purple : GLOW.cyan;
     const beacon = new T.Sprite(shop.material(new T.SpriteMaterial({ map: glowMap, color, transparent: true, depthWrite: false, opacity: .78, blending: T.AdditiveBlending })));
     if (kind === "G") beacon.position.set(.68, 1.22, -.42 * CELL); else beacon.position.y = 1.18;

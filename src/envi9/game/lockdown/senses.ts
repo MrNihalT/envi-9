@@ -80,6 +80,12 @@ export function look(level: Level, eye: Eye, sight: Sight, target: Target, way: 
 /** How far each way of moving carries, in metres of open floor. */
 export const NOISE = { crouch: .7, walk: 3.4, sprint: 11.5, decoy: 32 } as const;
 /**
+ * A short dash is only as loud as its steps. After `free` seconds without a break it echoes through the building,
+ * `grow` metres further every second, up to `most`. It dies down twice as fast.
+ */
+export const RACKET = { free: 1.8, grow: 6, most: 26 } as const;
+export const echoOf = (seconds: number) => clamp((seconds - RACKET.free) * RACKET.grow, 0, RACKET.most);
+/**
  * How far sound travels from one place to another. It goes straight through open air, and otherwise along the
  * rooms and round their corners, never straight through a wall. A closed door muffles it like a long corridor.
  */

@@ -2,15 +2,15 @@ import { openAhead } from "./doors.ts";
 import type { Contract, Level } from "./level.ts";
 import { headOf } from "./movement.ts";
 import { findRoute, flood, settle, sightClear } from "./nav.ts";
-import { look, NOISE, soundRange, type Eye, type Sight } from "./senses.ts";
+import { echoOf, look, NOISE, soundRange, type Eye, type Sight } from "./senses.ts";
 import { at, CELL, clamp, distance, heading, nextRandom, tileOf, wrapAngle, type Point } from "./space.ts";
 import { footpath, litAt, passage, roomAt, say, stopOf, type Camera, type Guard, type Mood, type Orderly, type Run, type Walker, type Watch } from "./state.ts";
 
 /** Batman, the orderlies and the cameras. Pure rules, stepped 60 times a second. */
 type Nature = Sight & { walk: number; hurry: number; chase: number; hearing: number };
 export const BATMAN: Record<Contract, Nature> = {
-  story: { range: 9.4, half: .66, rate: .62, walk: 1.94, hurry: 3.1, chase: 5.3, hearing: 1 },
-  blackout: { range: 12.2, half: .72, rate: .82, walk: 2.45, hurry: 3.7, chase: 5.7, hearing: 1.2 },
+  story: { range: 9.4, half: .66, rate: .62, walk: 1.94, hurry: 3.1, chase: 4.95, hearing: 1 },
+  blackout: { range: 11, half: .7, rate: .74, walk: 2.3, hurry: 3.5, chase: 5.3, hearing: 1.2 },
 };
 export const ORDERLY: Record<Contract, Nature> = {
   story: { range: 6.4, half: .56, rate: .5, walk: 1.35, hurry: 1.9, chase: 0, hearing: .75 },
@@ -31,8 +31,9 @@ const LINES: Record<Mood, string> = {
 };
 
 export function natureOf(run: Run): Nature {
-  const base = BATMAN[run.contract], tune = run.level.batman;
-  if (!tune) return base;
+  const kind = BATMAN[run.contract], tune = run.level.batman ?? {};
+  // After a second false call he knows someone is loose, and he stays sharp.
+  const base = run.traced ? { ...kind, range: kind.range * 1.15, rate: kind.rate * 1.25, walk: kind.walk * 1.25 } : kind;
   return { ...base, range: base.range * (tune.sight ?? 1), rate: base.rate * (tune.notice ?? 1), walk: base.walk * (tune.pace ?? 1), hurry: base.hurry * (tune.pace ?? 1), hearing: base.hearing * (tune.hearing ?? 1) };
 }
 
@@ -98,7 +99,7 @@ function suspect(run: Run, watch: Watch, seen: ReturnType<typeof observe>, calm:
 function hears(run: Run, guard: Point, hearing: number) {
   if (run.motion < .4) return 0;
   const gait = run.crouched ? "crouch" : run.sprint ? "sprint" : "walk";
-  const carry = NOISE[gait] * hearing * Math.min(1, run.motion / (gait === "crouch" ? 1.5 : 2.85));
+  const carry = (NOISE[gait] + (gait === "sprint" ? echoOf(run.racket) : 0)) * hearing * Math.min(1, run.motion / (gait === "crouch" ? 1.5 : 2.85));
   const range = soundRange(run.level, run.player, guard, passage(run), carry);
   return range > carry ? 0 : 1 - range / carry;
 }
@@ -156,16 +157,30 @@ export function dispatch(run: Run, to: Point) {
   run.waitUntil = 0;
   setMood(run, "investigate");
 }
+/** Where someone running will be in a moment. Batman cuts a runner off instead of trailing behind. */
+function headingFor(run: Run): Point {
+  const { x, z } = run.player, speed = Math.hypot(run.velocity.x, run.velocity.z) || 1;
+  let spot = { x, z };
+  for (let d = 1; d <= 8; d++) {
+    const next = { x: x + run.velocity.x / speed * d, z: z + run.velocity.z / speed * d };
+    if (!sightClear(run.level, run.player, next, footpath(run))) break;
+    spot = next;
+  }
+  return spot;
+}
 export function lureBatman(run: Run, to: Point, seconds: number) {
   run.lure = to; run.untilLured = run.time + seconds; run.lureDuration = seconds;
   if (run.mood !== "chase" || !run.visible) dispatch(run, to);
 }
 function comeBack(run: Run) {
+  // Someone who phones from inside is here for Harley, so he looks in on her cell before he goes back to work.
+  const cell = run.traced && !run.guarded && !run.rescued && stopOf(run, "G");
+  if (cell) { run.guarded = true; dispatch(run, cell); run.rushing = true; say(run, "Batman", "He’s here for Harley."); return; }
   // Rejoin the round at its nearest point, so he does not cross the building to where he left off.
   const loop = run.level.patrols[run.bat.loop];
   let best = Infinity;
   loop.forEach((tile, i) => { const d = distance(run.bat, at(...tile)); if (d < best) { best = d; run.bat.beat = i; } });
-  run.focus = null; run.spots = [];
+  run.focus = null; run.spots = []; run.rushing = false;
   setMood(run, "return");
 }
 
@@ -174,6 +189,12 @@ export function stepBatman(run: Run, dt: number) {
   bat.speed = 0;
   if (run.untilLured > run.time && run.alert >= .5 && (run.visible || run.mood === "chase")) run.untilLured = run.time;
   const lured = run.untilLured > run.time && run.lure !== null;
+  // A second false call is one too many: once he is done with it, he comes to see who is on the phone.
+  if (run.calls > 1 && !run.traced && !lured) {
+    run.traced = true;
+    const phone = stopOf(run, "L");
+    if (phone && run.mood !== "chase") { dispatch(run, phone); run.rushing = true; say(run, "Batman", "That call came from inside."); }
+  }
   const seen = observe(run, facing(bat), lured ? { ...nature, range: nature.range * DISTRACTED.range, rate: nature.rate * DISTRACTED.rate } : nature);
   suspect(run, run, seen, run.mood === "chase" ? CALM_CHASE : CALM, dt);
   if (seen.reason) run.reason = seen.reason;
@@ -195,7 +216,7 @@ export function stepBatman(run: Run, dt: number) {
     if (loud > 0) {
       run.heardUntil = run.time + 1;
       if (run.sprint) run.reason = "noise";
-      if (loud > .3 && !run.crouched) dispatch(run, run.player);
+      if (loud > .3 && !run.crouched) { dispatch(run, run.sprint ? headingFor(run) : run.player); run.rushing = run.sprint; }
       else if (run.mood === "patrol" || run.mood === "return") { run.focus = { ...run.player }; setMood(run, "curious"); run.waitUntil = run.time + 1.4; }
     }
   }
@@ -227,7 +248,7 @@ export function stepBatman(run: Run, dt: number) {
   }
   // Going somewhere for a reason: a noise, an alarm, the Joker himself, or a hiding place.
   const goal = mood === "search" ? run.spots[0] ?? null : lured ? run.lure : focus;
-  const speed = mood === "chase" ? nature.chase : mood === "search" ? nature.walk * 1.25 : nature.hurry * (lured ? .92 : 1);
+  const speed = mood === "chase" ? nature.chase : mood === "search" ? nature.walk * 1.25 : nature.hurry * (lured ? .92 : run.rushing ? 1.3 : 1);
   if (!goal) { comeBack(run); return; }
   const moved = distance(bat, goal) > .7 || noticed && mood === "chase" ? walk(run, bat, goal, speed, dt) : 0;
   if (moved > 0) { glance(bat, noticed ? wrapAngle(heading(bat, noticed) - bat.yaw) : 0, dt); run.waitUntil = 0; return; }
@@ -245,7 +266,22 @@ export function stepBatman(run: Run, dt: number) {
 function nextRound(run: Run) {
   // A finished round is never followed by the same one, unless the level has only one.
   const { bat } = run, others = run.level.patrols.length - 1;
-  if (others) bat.loop = (bat.loop + 1 + Math.floor(nextRandom(run.random) * others)) % (others + 1);
+  const nearest = (i: number) => Math.min(...run.level.patrols[i].map(tile => distance(at(...tile), run.player)));
+  if (run.traced) {
+    // Once he knows about the phone, he keeps to the part of the building the Joker is in.
+    bat.loop = run.level.patrols.map((_, i) => i).sort((a, b) => nearest(a) - nearest(b))[0]; bat.beat = 0;
+    return;
+  }
+  if (others) {
+    const now = bat.loop, draw = () => (now + 1 + Math.floor(nextRandom(run.random) * others)) % (others + 1);
+    const owed = run.passed.shift();
+    bat.loop = owed ?? draw();
+    // On later nights he has a hunch now and then: of two rounds, he takes the one that passes nearer the Joker.
+    if (nextRandom(run.random) < (run.level.batman?.hunch ?? 0) && owed === undefined) {
+      const other = draw();
+      if (nearest(other) < nearest(bat.loop)) { run.passed.push(bat.loop); bat.loop = other; }
+    }
+  }
   bat.beat = 0;
 }
 /** Picks the round Batman starts on: never close to the Joker, and never in view. */
@@ -262,12 +298,12 @@ export function placeBatman(run: Run) {
   bat.yaw = heading(bat, next);
 }
 
-function alarm(run: Run, from: string) {
+function alarm(run: Run, from: string, heard = false) {
   run.alarmUntil = run.time + 5;
   if (run.mood !== "chase") { run.untilLured = Math.min(run.untilLured, run.time); dispatch(run, run.player); }
   const room = roomAt(run.level, run.player);
   // Said last, so Batman's own line does not cover the one that matters.
-  say(run, from, from === "Camera" ? `Intruder · ${room}` : `He’s in the ${room}!`);
+  say(run, from, from === "Camera" ? `Intruder · ${room}` : heard ? `Someone’s running in the ${room}!` : `He’s in the ${room}!`);
 }
 /** Ordinary staff with a torch. They cannot catch anyone; they call Batman. */
 export function stepOrderly(run: Run, guard: Orderly, dt: number) {
@@ -286,6 +322,9 @@ export function stepOrderly(run: Run, guard: Orderly, dt: number) {
     guard.focus = { x: noticed.x, z: noticed.z };
     if (guard.alert >= 1) { guard.state = "alarm"; guard.until = run.time + 6; alarm(run, "Orderly"); return; }
     if (guard.alert > .12) { guard.state = "curious"; guard.until = run.time + 1.6; }
+  } else if (run.sprint && run.time > guard.radioAt && hears(run, guard, nature.hearing) > .45) {
+    // Running past a member of staff gets reported, seen or not.
+    guard.radioAt = run.time + 12; guard.focus = { ...run.player }; guard.state = "alarm"; guard.until = run.time + 2.5; alarm(run, "Orderly", true); return;
   } else if (decoy || hears(run, guard, nature.hearing) > .25) {
     guard.focus = decoy ?? { ...run.player }; guard.state = "curious"; guard.until = run.time + 3;
   }
