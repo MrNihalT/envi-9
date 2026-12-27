@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAST, GAME_CONFIG as C, OFFICER } from "./config";
+import { CAST, FLOOR, GAME_CONFIG as C, OFFICER, ROLES, type EnemyKind } from "./config";
 import type { Projectiles } from "./projectiles";
 import { clamp01, damp, isFlank, type Enemy, type Game } from "./state";
 
@@ -20,13 +20,16 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
   }
   function enter() {
     const w = g.encounter;
-    if (g.clock < g.nextSpawn || g.spawned >= w.roster.length) return;
+    if (g.clock < g.nextSpawn || !g.toCome.length) return;
     const group = g.enemies.filter((e) => e.state !== "hidden");
     if (group.length >= w.active) return;
-    const kind = w.roster[g.spawned];
-    const e = g.enemies.find((enemy) => enemy.rig.kind === kind && enemy.state === "hidden");
-    if (!e) return;
-    const slots = g.spawned % 2 ? [1, -1, 0] : [-1, 1, 0];
+    const idle = (kind: EnemyKind) => g.enemies.find((enemy) => enemy.rig.kind === kind && enemy.state === "hidden");
+    // If the next in line has no figure free, whoever is behind him goes first.
+    const place = g.toCome.findIndex(idle);
+    if (place < 0) return;
+    const [kind] = g.toCome.splice(place, 1);
+    const e = idle(kind)!;
+    const slots = g.spawned % 2 ? [1, -1, 0, 2, -2] : [-1, 1, 0, -2, 2];
     const free = slots.filter((n) => !group.some((a) => a.lane === n));
     e.lane = free.find((n) => g.postIntact(n)) ?? free[0];
     e.previous = e.lane;
@@ -39,11 +42,21 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
     e.rig.head.rotation.y = 0;
     for (const arm of [e.rig.armL, e.rig.armR]) if (arm) arm.rotation.x = arm.rotation.z = 0;
     e.flash = 0;
-    e.cycle = 0;
+    e.cycle = e.stayed = 0;
     e.rounds = 0;
     e.until = 0;
     arrive(e);
-    if (g.shoots(e) && !g.postIntact(e.lane)) rotatePost(e);
+    if (g.shoots(e)) {
+      if (!g.postIntact(e.lane)) rotatePost(e);
+      else {
+        // Scouts, and anyone who finds the rear full, go straight to a flank by the usual route.
+        const flank = isFlank(e.lane) ? e.lane : kind === "scout" ? [2, -2].find((n) => free.includes(n) && g.postIntact(n)) : 0;
+        if (flank) {
+          e.lane = Math.sign(flank);
+          takePost(e, flank);
+        }
+      }
+    }
     g.spawned++;
     g.nextSpawn = g.clock + w.spawn;
     g.play(kind === "elite" ? "siren" : "emerge");
@@ -67,6 +80,7 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
   // lane, separated from the other officers' fire. Avoid returning to the
   // last post unless the squad has left no alternative.
   function rotatePost(e: Enemy) {
+    const role = ROLES[e.rig.kind];
     const squad = g.enemies.filter((a) => a !== e && a.state !== "hidden" && a.state !== "hit");
     const player = g.world.joker.root.position;
     const angle = (post: number, cycle: number) => {
@@ -82,17 +96,22 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
       const change = Math.abs(bearing - angle(e.lane, e.cycle - 1));
       const spot = postPosition(post, e.cycle);
       const sight = g.obstacle(new THREE.Vector3(spot.opening, 1.8, spot.front), new THREE.Vector3(player.x, 1.8, g.z));
-      const flankBonus = isFlank(post) ? (e.rig.kind === "scout" ? 1.45 : 0.85) : 0;
-      const score = separation + change + flankBonus - (sight ? 4 : 0) - (post === e.previous ? 1.2 : 0);
+      const taste =
+        (isFlank(post) ? role.flank : 0) + (post === g.lane ? role.facing : 0) + (post === 0 ? role.centre : 0);
+      const score = separation + change + taste - (sight ? 4 : 0) - (post === e.previous ? 1.2 : 0);
       if (score > best) {
         best = score;
         destination = post;
       }
     }
+    takePost(e, destination);
+  }
+  /** Reserves a post and sets out for it along waypoints that keep clear of the others. */
+  function takePost(e: Enemy, destination: number) {
     const old = e.lane;
     e.previous = old;
     e.lane = destination;
-    e.rounds = 0;
+    e.rounds = e.stayed = 0;
     e.rig.alert.visible = false;
     e.path.length = 0;
     // A post can collapse mid-route. Rebuild from the officer's actual position.
@@ -118,11 +137,40 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
     }
   }
 
+  /** A captain sends one officer from the rear to a flank the Joker has left open. */
+  function command(captain: Enemy) {
+    const post = [2, -2]
+      .sort((a, b) => Math.sign(b) * g.lane - Math.sign(a) * g.lane)
+      .find((n) => g.postIntact(n) && !g.enemies.some((a) => a.lane === n && a.state !== "hidden" && a.state !== "hit"));
+    const officer = g.enemies.find(
+      (a) => a !== captain && g.shoots(a) && !isFlank(a.lane) && a.stunUntil <= g.clock && ["recover", "peek", "track"].includes(a.state),
+    );
+    if (!post || !officer) return;
+    takePost(officer, post);
+    g.nextOrder = g.clock + ROLES[captain.rig.kind].orders!;
+    g.popup(captain.rig.head.getWorldPosition(new THREE.Vector3()), "FLANK HIM!");
+    g.play("radio");
+  }
+
+  /** Raises "!" if an attack token is free and the last attack didn't start a moment ago. */
+  function attack(e: Enemy) {
+    const token = g.tokens.findIndex((freeAt) => g.clock >= freeAt);
+    if (token < 0 || g.clock < g.lastAttack + C.attackSpacing) return;
+    e.state = "warn";
+    e.until = g.clock + (g.encounter.warn + (isFlank(e.lane) ? C.flankWarning : 0)) * OFFICER.reaction;
+    e.rounds = CAST[e.rig.kind].shots;
+    // The token comes back once his last shot is away and the gap has passed.
+    g.tokens[token] = e.until + (e.rounds - 1) * C.burstGap + g.encounter.gap;
+    g.lastAttack = g.clock;
+    g.play("warning");
+  }
+
   function updateEnemy(e: Enemy, dt: number) {
     if (e.state === "hidden") return;
     const r = e.rig,
       kind = r.kind,
       type = CAST[kind],
+      role = ROLES[kind],
       w = g.encounter;
     const k = dt / 1000,
       s = (g.clock - e.born) * 0.001 * type.speed;
@@ -147,6 +195,8 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
       p.z += (dz * step) / distance;
       return false;
     };
+    /** How long this one stands in the open. */
+    const exposed = (ms: number) => (ms / type.speed) * (type.shots ? OFFICER.reaction : 1);
     const withdraw = () => {
       if (type.shots && !g.postIntact(e.lane)) rotatePost(e);
       else e.state = "withdraw";
@@ -171,7 +221,7 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
         } else if (e.state === "exposed") {
           if (walkTo(opening, front, C.rotationSpeed)) {
             e.state = "track";
-            e.until = g.clock + (w.exposure / type.speed) * (type.shots ? OFFICER.reaction : 1);
+            e.until = g.clock + exposed(w.exposure);
           }
         } else if (walkTo(hideX, back, C.rotationSpeed)) {
           e.state = "recover";
@@ -187,20 +237,15 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
         if (p.x !== opening) walkTo(opening, back);
         else if (walkTo(opening, front)) {
           e.state = "track";
-          e.until = g.clock + (w.exposure / type.speed) * (type.shots ? OFFICER.reaction : 1);
+          e.until = g.clock + exposed(w.exposure);
         }
         break;
       case "track":
-        if (g.clock >= e.until) {
-          // Keep one officer on overwatch while their partner crosses the street.
+        if (role.orders && g.clock >= g.nextOrder) command(e);
+        // Nobody hides from a heavy for long: he opens up early on a Joker behind cover, but never below the floor.
+        if (g.clock >= e.until - (role.suppresses && g.covered ? exposed(Math.max(0, w.exposure - FLOOR.exposure)) : 0)) {
           if (!type.shots) withdraw();
-          else if (g.clock >= g.nextAttack) {
-            e.state = "warn";
-            e.until = g.clock + (w.warn + (isFlank(e.lane) ? C.flankWarning : 0)) * OFFICER.reaction;
-            e.rounds = type.shots;
-            g.nextAttack = e.until + C.attackGap;
-            g.play("warning");
-          }
+          else attack(e);
         }
         break;
       case "warn":
@@ -210,6 +255,11 @@ export function createEnemies(g: Game, projectiles: Projectiles) {
           if (--e.rounds) {
             e.state = "salvo";
             e.until = g.clock + C.burstGap;
+          } else if (e.stayed < role.stays && g.postIntact(e.lane)) {
+            // Heavies and shields hold their ground for another attack.
+            e.stayed++;
+            e.state = "track";
+            e.until = g.clock + exposed(w.exposure);
           } else withdraw();
         }
         break;

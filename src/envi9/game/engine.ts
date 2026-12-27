@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { createGameAudio, type Cue } from "./audio";
 import { createCombat } from "./combat";
-import { GAME_CONFIG as C, order, SNIPER, streetZ, survivalWave, type Weapon } from "./config";
+import { CAPTAINS, cycleBeat, GAME_CONFIG as C, order, PEAK, SNIPER, streetZ, survivalWave, WAVES, type Weapon } from "./config";
 import { createEffects } from "./effects";
 import { createEnemies } from "./enemies";
 import { createHud } from "./hud";
@@ -46,10 +46,17 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const play = (cue: Cue, left?: number) => {
     if (!silent) audio.play(cue, left);
   };
-  /** A replay or a jump ahead in development makes no sound. */
+  /** Development only: a replay or a bot's round makes no sound and tells React nothing. */
   let silent = false;
+  const told: GameCallbacks = {
+    onPhase: (next) => void (silent || callbacks.onPhase(next)),
+    onHud: (state) => void (silent || callbacks.onHud(state)),
+    onFeedback: (event) => void (silent || callbacks.onFeedback(event)),
+    onResults: (final) => void (silent || callbacks.onResults(final)),
+    onReticle: (...at) => void (silent || callbacks.onReticle(...at)),
+  };
 
-  const g = new Game({ scene, camera, world, callbacks, options, coarse: matchMedia("(pointer: coarse)").matches, play });
+  const g = new Game({ scene, camera, world, callbacks: told, options, coarse: matchMedia("(pointer: coarse)").matches, play });
   const effects = createEffects(g, quality.muzzleLight);
   const projectiles = createProjectiles(g, effects);
   const enemies = createEnemies(g, projectiles);
@@ -59,7 +66,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   const hud = createHud(g, projectiles.incoming);
   const setPhase = (next: Phase) => {
     g.phase = next;
-    callbacks.onPhase(next);
+    told.onPhase(next);
   };
 
   /* ---------------------------------------------------------------- input */
@@ -94,7 +101,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   };
   /** The reticle's last "would hit" state, reused between frames so pointer moves don't flicker it off. */
   let onTarget = false;
-  const reticle = () => callbacks.onReticle(input.aim.x * g.size.w, input.aim.y * g.size.h, onTarget, combat.ringPixels());
+  const reticle = () => told.onReticle(input.aim.x * g.size.w, input.aim.y * g.size.h, onTarget, combat.ringPixels());
   const input = createInput(g, canvas, actions, reticle, import.meta.env.DEV);
 
   /* ---------------------------------------------------------------- the round */
@@ -104,6 +111,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     g.world.arrange(g.index);
     g.since = g.clock;
     g.nextSpawn = g.clock + C.opening * 0.65;
+    g.toCome = [...g.encounter.roster];
+    g.tokens = Array(g.encounter.attackers).fill(0);
     g.runAt = -1;
     g.down = g.spawned = g.lane = g.x = g.peek = g.duck = g.exposeUntil = 0;
     g.hiding = false;
@@ -117,7 +126,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     projectiles.clear();
     enemies.clear();
     if (n === 2) g.quip(g.coarse ? "Tap Cover to duck. Hold an arrow to peek." : "Space ducks. Hold A / D to peek.");
-    if (n >= 5 && n % 3 === 2) g.play("siren");
+    if (n === WAVES.length - 1 || cycleBeat(n) === PEAK || cycleBeat(n) === CAPTAINS) g.play("siren");
   }
   function resetRound(seed: number) {
     g.reset(seed);
@@ -170,7 +179,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
         combat.stepEarly();
       }
       if (g.active && g.down === g.encounter.roster.length) clearStreet();
-      else if (g.active && outOfAmmo()) finish();
+      else if (g.active && outOfAmmo()) {
+        g.fate = "out of ammunition";
+        finish();
+      }
     }
     if (!g.active) g.scoped = false;
     else if (!g.scoped) g.focus = Math.min(SNIPER.hold, g.focus + STEP * SNIPER.refill);
@@ -197,7 +209,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     g.kick *= Math.exp(-STEP / 70);
     if (g.phase === "playing") playStep();
     else if (g.phase === "ending" && g.clock - g.endAt > 1700) {
-      callbacks.onResults(results(g));
+      if (!silent) told.onResults(results(g));
       setPhase("over");
     }
     combat.updateAimPoint();
@@ -404,6 +416,22 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     debugLog: (): LogEntry[] => {
       input.flush();
       return [...input.log()];
+    },
+    /**
+     * Development only: plays one round without drawing it, as fast as it will go. `think` gets the live game before
+     * every step and answers with commands.
+     */
+    debugPlay(seed: number, think: (g: Game, push: typeof input.push) => void, maxSteps: number) {
+      if (!import.meta.env.DEV) return null;
+      silent = true;
+      resetRound(seed);
+      while (g.phase === "playing" && g.steps < maxSteps) {
+        think(g, input.push);
+        step();
+      }
+      silent = false;
+      const { fate, score, shots, landed, clock, index, lives } = g;
+      return { fate: g.phase === "playing" ? "" : fate, score, shots, landed, clock, wave: index + 1, lives, rack: g.arsenal.rack };
     },
     /**
      * Development only: plays a seed and a command log again, feeding the loop frames of 1000 / `fps` ms until `steps`

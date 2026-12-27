@@ -15,7 +15,7 @@ export function createProjectiles(g: Game, effects: Effects) {
     const spark = new THREE.Sprite(effects.flashMaterial);
     mesh.visible = spark.visible = false;
     g.scene.add(mesh, spark);
-    return { mesh, spark, start: new THREE.Vector3(), end: new THREE.Vector3(), at: 0, fade: 0 };
+    return { mesh, spark, start: new THREE.Vector3(), end: new THREE.Vector3(), at: 0, fade: 0, from: "" };
   });
   // Each grenade arcs to its mark, lands, blinks through its fuse and blows.
   // Gag Grenades: a small pool of lobbed shells. Each arcs to its mark, lands, blinks through its fuse and blows.
@@ -51,6 +51,7 @@ export function createProjectiles(g: Game, effects: Effects) {
       } else b.end.set(g.lane * C.lane, 0.69, g.z - 1.55);
     }
     b.at = g.clock;
+    b.from = e.rig.kind + (isFlank(e.lane) ? " on a flank" : " at the rear");
     b.mesh.position.copy(b.start);
     b.mesh.lookAt(b.end);
     b.mesh.visible = b.spark.visible = true;
@@ -97,6 +98,7 @@ export function createProjectiles(g: Game, effects: Effects) {
         });
       } else if (connects && g.clock >= g.immune) {
         g.lives--;
+        g.fate = b.from;
         g.combo = 0;
         g.immune = g.clock + C.impactGrace;
         g.jokerAnim.sulkT = g.clock;

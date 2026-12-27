@@ -21,8 +21,11 @@ test("Only confirmed streaks and wave supplies fill reserves", () => {
     expect(rack.ammo.reserve).toBe(spec.reward);
     rack.ammo.loaded = 0;
     rack.supply(4);
-    expect(rack.ammo).toEqual({ loaded: spec.capacity, reserve: spec.reward + spec.bonus[4] });
-    for (let i = 0; i < 12; i++) rack.supply(i + 5);
+    // A new street hands out a few rounds; the magazine is then filled from the reserve, not for free.
+    const total = spec.reward + spec.bonus[4];
+    const loaded = Math.min(spec.capacity, total);
+    expect(rack.ammo).toEqual({ loaded, reserve: total - loaded });
+    for (let i = 0; i < 60; i++) rack.supply(i + 5);
     expect(rack.ammo.reserve).toBe(spec.reserve);
   }
 });

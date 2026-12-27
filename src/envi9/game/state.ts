@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Arsenal } from "./arsenal";
 import type { Cue } from "./audio";
-import { CAST, GAME_CONFIG as C, SNIPER, streetZ, survivalWave, type Weapon } from "./config";
+import { CAST, GAME_CONFIG as C, SNIPER, streetZ, survivalWave, type EnemyKind, type Weapon } from "./config";
 import type { EnemyRig, buildWorld } from "./world";
 
 export type Phase = "title" | "playing" | "paused" | "ending" | "over";
@@ -75,6 +75,8 @@ export type Enemy = {
   cycle: number;
   flash: number;
   born: number;
+  /** Attacks made from this post so far. */
+  stayed: number;
   /** A first shot to the legs doesn't drop them: they go down on one knee, then limp for the rest of their life. */
   wounds: { leg: boolean };
   /** The leg wound stuns them until this clock time; officers then fight back. */
@@ -157,7 +159,13 @@ export class Game {
   down = 0;
   spawned = 0;
   nextSpawn = 0;
-  nextAttack = 0;
+  /** Enemies of this wave still to come, in order. */
+  toCome: EnemyKind[] = [];
+  /** When each attack token is free again (one officer attacks for each), and when the last attack began. */
+  tokens: number[] = [];
+  lastAttack = 0;
+  /** When a captain may next send someone to a better post. */
+  nextOrder = 0;
   since = 0;
   endAt = 0;
   /** When the run to the next street began, or -1. */
@@ -196,6 +204,8 @@ export class Game {
   /** Lives and trigger pulls when this street began, for its bonuses, and the banner once it is clear. */
   readonly streetFrom = { lives: 0, pulls: 0, pullsLanded: 0 };
   clearLine = "";
+  /** What last cost a life or ended the round: for tuning, not shown to the player. */
+  fate = "";
   /** A press that came too early, kept for a moment. `letGo`: the trigger was released again while it waited. */
   early: { press: "fire" | "reload" | Weapon; until: number; letGo: boolean } | null = null;
   /** The current trigger pull has hit something that protects a combo (an enemy, a police post or scenery). */
@@ -231,6 +241,7 @@ export class Game {
       until: 0,
       rounds: 0,
       cycle: 0,
+      stayed: 0,
       flash: 0,
       born: 0,
       wounds: { leg: false },
@@ -249,10 +260,11 @@ export class Game {
     this.random = seeded(seed);
     this.steps = this.clock = this.score = this.combo = this.bestCombo = this.hits = this.shots = this.landed = 0;
     this.escaped = this.wounded = this.smashed = this.blocked = this.chains = 0;
-    this.immune = this.nextAttack = this.nextStep = this.ambient = this.kick = 0;
+    this.immune = this.lastAttack = this.nextOrder = this.nextStep = this.ambient = this.kick = 0;
     this.lives = C.startingLives;
     this.pulls = this.pullsLanded = 0;
     this.early = null;
+    this.fate = "";
     this.struck.clear();
     this.focus = SNIPER.hold;
     this.scoped = this.coverHeld = this.sprint = this.charged = this.volleyLanded = false;

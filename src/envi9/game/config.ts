@@ -7,7 +7,8 @@ export const GAME_CONFIG = {
   lane: 4.6,
   projectile: 640,
   impactGrace: 1450,
-  attackGap: 1150,
+  /** Two attacks never start closer together than this. */
+  attackSpacing: 600,
   coverHits: { crate: 4, dumpster: 5, barrier: 6, car: 7 },
   policeCoverHp: 6,
   postX: 3.86,
@@ -65,10 +66,10 @@ export const WEAPONS = {
     reload: 850,
     delay: 245,
     damage: 2,
-    reward: 3,
-    bonus: [12, 12, 12, 12, 12, 12],
+    reward: 2,
+    bonus: [10, 10, 11, 11, 11, 11],
   },
-  shotgun: { name: "Shotgun", capacity: 6, reserve: 18, reload: 1650, delay: 720, damage: 4, reward: 1, bonus: [1, 1, 2, 2, 3, 3] },
+  shotgun: { name: "Shotgun", capacity: 6, reserve: 18, reload: 1650, delay: 720, damage: 4, reward: 1, bonus: [0, 1, 1, 1, 1, 2] },
   burst: {
     name: "Jester Burst",
     capacity: 24,
@@ -76,13 +77,13 @@ export const WEAPONS = {
     reload: 1400,
     delay: 410,
     damage: 1,
-    reward: 6,
-    bonus: [12, 16, 20, 24, 28, 32],
+    reward: 3,
+    bonus: [6, 6, 9, 9, 9, 12],
   },
   /** Hold to scope: time slows while the trigger is held, and the round fires on release (or when the focus meter runs dry). */
-  sniper: { name: "Long Laugh", capacity: 4, reserve: 12, reload: 1900, delay: 650, damage: 10, reward: 1, bonus: [2, 2, 3, 3, 4, 4] },
+  sniper: { name: "Long Laugh", capacity: 4, reserve: 12, reload: 1900, delay: 650, damage: 10, reward: 1, bonus: [0, 1, 1, 1, 1, 1] },
   /** Lobs a grenade at the aim point; it lands, then blows after GRENADE.fuse and hits everyone in range. */
-  grenade: { name: "Gag Grenade", capacity: 3, reserve: 6, reload: 2100, delay: 800, damage: 6, reward: 1, bonus: [1, 1, 2, 2, 2, 3] },
+  grenade: { name: "Gag Grenade", capacity: 3, reserve: 6, reload: 2100, delay: 800, damage: 6, reward: 1, bonus: [0, 0, 1, 1, 1, 1] },
 };
 /** Slow motion spends a focus meter of `hold` real ms; it refills at `refill` ms per ms of play out of the scope. */
 export const SNIPER = { hold: 3000, timeScale: 0.25, refill: 0.5 };
@@ -110,11 +111,14 @@ type Wave = {
   color: number;
   roster: EnemyKind[];
   active: number;
+  /** Officers who may attack at the same time. */
+  attackers: number;
+  /** How long after one officer's warning ends before the next may raise his gun. */
+  gap: number;
   spawn: number;
   exposure: number;
   warn: number;
   recover: number;
-  travel: number;
 };
 export const WAVES: Wave[] = [
   {
@@ -123,11 +127,12 @@ export const WAVES: Wave[] = [
     color: 0xa1f36b,
     roster: ["lookout", "showoff", "sneaky"],
     active: 1,
+    attackers: 1,
+    gap: 1150,
     spawn: 900,
     exposure: 5400,
     warn: 0,
     recover: 900,
-    travel: 0.75,
   },
   {
     title: "City of Chaos",
@@ -135,11 +140,12 @@ export const WAVES: Wave[] = [
     color: 0xf6b96a,
     roster: ["sneaky", "lookout", "showoff", "sneaky", "lookout"],
     active: 2,
+    attackers: 1,
+    gap: 1150,
     spawn: 980,
     exposure: 3800,
     warn: 0,
     recover: 700,
-    travel: 1.2,
   },
   {
     title: "First Response",
@@ -147,11 +153,12 @@ export const WAVES: Wave[] = [
     color: 0xc18bf2,
     roster: ["patrol", "patrol", "scout"],
     active: 2,
-    spawn: 1900,
-    exposure: 1950,
+    attackers: 1,
+    gap: 850,
+    spawn: 1500,
+    exposure: 1750,
     warn: 1650,
-    recover: 2100,
-    travel: 0.55,
+    recover: 1500,
   },
   {
     title: "Crossfire",
@@ -159,11 +166,12 @@ export const WAVES: Wave[] = [
     color: 0x81ccff,
     roster: ["scout", "patrol", "scout", "patrol", "heavy"],
     active: 3,
-    spawn: 1450,
-    exposure: 1550,
-    warn: 1350,
-    recover: 1650,
-    travel: 0.86,
+    attackers: 1,
+    gap: 500,
+    spawn: 1250,
+    exposure: 1200,
+    warn: 1250,
+    recover: 1150,
   },
   {
     title: "Tactical Pursuit",
@@ -171,11 +179,12 @@ export const WAVES: Wave[] = [
     color: 0xfa6a76,
     roster: ["shield", "scout", "heavy", "patrol", "shield", "heavy"],
     active: 3,
-    spawn: 1180,
-    exposure: 1270,
-    warn: 1150,
-    recover: 1500,
-    travel: 1,
+    attackers: 1,
+    gap: 300,
+    spawn: 1100,
+    exposure: 920,
+    warn: 1050,
+    recover: 1000,
   },
   {
     title: "Heavy Company",
@@ -183,33 +192,73 @@ export const WAVES: Wave[] = [
     color: 0xf6b96a,
     roster: ["heavy", "shield", "scout", "elite", "heavy", "scout"],
     active: 3,
+    attackers: 1,
+    gap: 250,
     spawn: 1050,
-    exposure: 1050,
+    exposure: 900,
     warn: 1000,
-    recover: 1300,
-    travel: 1.1,
+    recover: 1050,
   },
 ];
 // Keep coordinates bounded by rebasing the street behind the camera.
 export const streetZ = (index: number) => (WAVES.length - 1 - Math.min(index, 2)) * GAME_CONFIG.spacing;
+/** Hard floors: whatever the wave, a warning and an exposed officer last at least this long, so attacks stay readable. */
+export const FLOOR = { spawn: 690, warn: 750, exposure: 680, recover: 850, gap: 200 };
+/** From these waves on, two officers may attack at once and four enemies may be out at once. */
+export const ESCALATION = { secondAttacker: 8, fourthEnemy: 10 };
+/**
+ * Waves 7 and up repeat this five-wave cycle: build, build, peak, breather, captains. `pressure` tightens the timers;
+ * every cycle adds `CYCLE_STEP` pressure and three more enemies, so each one is harder than the last.
+ */
+const CYCLE: { title: string; size: number; pressure: number; squad: EnemyKind[] }[] = [
+  { title: "Hot Pursuit", size: 8, pressure: 6, squad: ["scout", "heavy", "shield", "patrol", "scout", "patrol", "heavy"] },
+  { title: "No Quarter", size: 10, pressure: 9, squad: ["scout", "shield", "heavy", "scout", "patrol", "shield", "heavy", "patrol"] },
+  { title: "Overtime", size: 12, pressure: 11, squad: ["heavy", "scout", "shield", "scout", "heavy", "patrol", "shield", "scout"] },
+  { title: "Night Watch", size: 7, pressure: 5, squad: ["patrol", "scout", "patrol", "heavy", "patrol", "scout"] },
+  { title: "Top Brass", size: 10, pressure: 10, squad: ["scout", "shield", "elite", "heavy", "patrol", "scout", "elite", "heavy"] },
+];
+const CYCLE_STEP = 9;
+/** The two beats that open with a siren. */
+export const PEAK = 2, CAPTAINS = 4;
+/** Which beat of the cycle a wave is: 0-4, or -1 for the six opening streets. */
+export const cycleBeat = (index: number) => (index < WAVES.length ? -1 : (index - WAVES.length) % CYCLE.length);
 export function survivalWave(index: number): Wave {
   if (index < WAVES.length) return WAVES[index];
-  const extra = index - WAVES.length;
-  const base = WAVES[WAVES.length - 1];
-  const reinforcements: EnemyKind[] = ["patrol", "scout", "shield", "heavy", "elite"];
-  const roster = Array.from({ length: Math.min(16, 7 + Math.floor(extra / 2)) }, (_, i) =>
-    i === 0 ? "scout" : i === 1 ? "heavy" : i === 2 ? "shield" : reinforcements[(i + extra) % reinforcements.length],
-  );
+  const beat = CYCLE[cycleBeat(index)];
+  const cycle = Math.floor((index - WAVES.length) / CYCLE.length);
+  const pressure = beat.pressure + cycle * CYCLE_STEP;
   return {
-    ...base,
-    title: ["Hot Pursuit", "No Quarter", "Night Watch", "Overtime"][extra % 4],
-    roster,
-    spawn: Math.max(690, 1000 - extra * 30),
-    warn: Math.max(750, 980 - extra * 20),
-    exposure: Math.max(680, 1020 - extra * 35),
-    recover: Math.max(850, 1250 - extra * 40),
+    ...WAVES[WAVES.length - 1],
+    title: beat.title,
+    roster: Array.from({ length: Math.min(18, beat.size + cycle * 3) }, (_, i) => beat.squad[i % beat.squad.length]),
+    active: index + 1 >= ESCALATION.fourthEnemy ? 4 : 3,
+    attackers: index + 1 >= ESCALATION.secondAttacker ? 2 : 1,
+    gap: Math.max(FLOOR.gap, 450 - pressure * 20),
+    spawn: Math.max(FLOOR.spawn, 1000 - pressure * 30),
+    warn: Math.max(FLOOR.warn, 980 - pressure * 20),
+    exposure: Math.max(FLOOR.exposure, 1020 - pressure * 35),
+    recover: Math.max(FLOOR.recover, 1150 - pressure * 40),
   };
 }
+/** Figures built of each kind. When a kind has none free, the next one on the roster who has goes first. */
+export const FIGURES: Record<EnemyKind, number> = { lookout: 2, sneaky: 2, showoff: 2, patrol: 4, scout: 4, heavy: 4, shield: 4, elite: 3 };
+
+/**
+ * What sets the officers apart, besides HP and speed. The first three add to a post's score when they pick one:
+ * `flank` for a forward post, `facing` for the rear post straight across from the Joker, `centre` for the middle one.
+ * `stays`: how many more attacks they make from a post before moving on. `suppresses`: shoots sooner at a Joker behind
+ * cover, to wear it down. `orders`: ms between sending others to a better post.
+ */
+export const ROLES: Record<EnemyKind, { flank: number; facing: number; centre: number; stays: number; suppresses?: boolean; orders?: number }> = {
+  lookout: { flank: 0, facing: 0, centre: 0, stays: 0 },
+  sneaky: { flank: 0, facing: 0, centre: 0, stays: 0 },
+  showoff: { flank: 0, facing: 0, centre: 0, stays: 0 },
+  patrol: { flank: 0.4, facing: 0, centre: 0, stays: 0 },
+  scout: { flank: 4, facing: 0, centre: 0, stays: 0 },
+  heavy: { flank: -3, facing: 2.5, centre: 0, stays: 1, suppresses: true },
+  shield: { flank: 2.6, facing: 0, centre: 0, stays: 1 },
+  elite: { flank: -2, facing: 0, centre: 2.5, stays: 0, orders: 5200 },
+};
 
 export type CarStyle = "sedan" | "hatch" | "coupe" | "van";
 

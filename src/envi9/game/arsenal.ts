@@ -20,13 +20,16 @@ export class Arsenal {
     return this.rack[this.weapon];
   }
 
+  /** A new street: a few rounds for every gun, then each magazine is topped up from its reserve. */
   supply(index: number) {
     this.queued = this.reloadAt = this.ready = 0;
     for (const key of order) {
       const spec = WEAPONS[key],
         ammo = this.rack[key];
-      ammo.loaded = spec.capacity;
-      ammo.reserve = Math.min(spec.reserve, ammo.reserve + spec.bonus[Math.min(index, spec.bonus.length - 1)]);
+      ammo.reserve += spec.bonus[Math.min(index, spec.bonus.length - 1)];
+      const fill = Math.min(spec.capacity - ammo.loaded, ammo.reserve);
+      ammo.loaded += fill;
+      ammo.reserve = Math.min(spec.reserve, ammo.reserve - fill);
     }
   }
 

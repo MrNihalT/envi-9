@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CARS, PALETTE, GAME_CONFIG, WAVES, streetZ, type CarSpec, type CarStyle, type EnemyKind } from "./config";
+import { CARS, FIGURES, PALETTE, GAME_CONFIG, WAVES, streetZ, type CarSpec, type CarStyle, type EnemyKind } from "./config";
 import type { Quality } from "./quality";
 import * as paint from "./textures";
 import { createCharacterShop, type FaceRig } from "./characters";
@@ -1592,9 +1592,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, qu
     return rig;
   };
   const enemies: EnemyRig[] = [];
-  for (const kind of new Set(WAVES.flatMap((w) => w.roster))) {
-    const count = Math.max(...WAVES.map((w) => Math.min(w.active, w.roster.filter((k) => k === kind).length)));
-    for (let i = 0; i < count; i++) {
+  for (const kind of Object.keys(FIGURES) as EnemyKind[]) {
+    for (let i = 0; i < FIGURES[kind]; i++) {
       const rig = makeEnemy(kind);
       enemies.push(rig);
       scene.add(rig.root);

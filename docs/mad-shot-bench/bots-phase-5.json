@@ -1,0 +1,88 @@
+[
+ {
+  "profile": "novice",
+  "runs": 200,
+  "wave": 5,
+  "middleHalf": "5-6",
+  "most": 8,
+  "seconds": 149,
+  "score": 6575,
+  "accuracy": 52,
+  "ammo": "9/21/96/14/7",
+  "dryBefore10": 0,
+  "fates": {
+   "heavy at the rear": 63,
+   "shield at the rear": 33,
+   "scout on a flank": 29,
+   "patrol at the rear": 19,
+   "elite at the rear": 17,
+   "scout at the rear": 12,
+   "shield on a flank": 12,
+   "heavy on a flank": 7,
+   "elite on a flank": 4,
+   "patrol on a flank": 4
+  }
+ },
+ {
+  "profile": "average",
+  "runs": 200,
+  "wave": 9,
+  "middleHalf": "9-11",
+  "most": 16,
+  "seconds": 221,
+  "score": 23675,
+  "accuracy": 69,
+  "ammo": "24/17/96/6/8",
+  "dryBefore10": 0,
+  "fates": {
+   "heavy at the rear": 51,
+   "scout at the rear": 31,
+   "patrol at the rear": 29,
+   "elite at the rear": 25,
+   "shield at the rear": 25,
+   "scout on a flank": 21,
+   "patrol on a flank": 7,
+   "shield on a flank": 5,
+   "heavy on a flank": 4,
+   "elite on a flank": 2
+  }
+ },
+ {
+  "profile": "expert",
+  "runs": 200,
+  "wave": 18,
+  "middleHalf": "16-21",
+  "most": 26,
+  "seconds": 378,
+  "score": 87975,
+  "accuracy": 83,
+  "ammo": "17/0/93/0/9",
+  "dryBefore10": 0,
+  "fates": {
+   "heavy at the rear": 44,
+   "patrol at the rear": 40,
+   "elite at the rear": 35,
+   "shield at the rear": 32,
+   "scout at the rear": 24,
+   "out of ammunition": 18,
+   "scout on a flank": 5,
+   "patrol on a flank": 1,
+   "elite on a flank": 1
+  }
+ },
+ {
+  "profile": "marksman",
+  "runs": 200,
+  "wave": 14,
+  "middleHalf": "13-14",
+  "most": 18,
+  "seconds": 440,
+  "score": 43250,
+  "accuracy": 59,
+  "ammo": "0/0/0/0/0",
+  "dryBefore10": 0,
+  "fates": {
+   "out of ammunition": 200
+  }
+ }
+]

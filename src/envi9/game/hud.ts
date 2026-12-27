@@ -5,7 +5,7 @@ import { isFlank, type Game, type Hud } from "./state";
 export function createHud(g: Game, incoming: () => boolean) {
   /** The HUD's current values, written into `hud` (reused between frames; React is only given copies). */
   function snapshot(hud = {} as Hud): Hud {
-    const warning = g.enemies.find((e) => e.state === "warn" || e.state === "salvo");
+    const threats = g.enemies.filter((e) => e.state === "warn" || e.state === "salvo").sort((a, b) => a.lane - b.lane);
     const banner =
       g.runAt >= 0
         ? g.index === 1 && g.clock - g.runAt > C.run / 2
@@ -30,10 +30,9 @@ export function createHud(g: Game, incoming: () => boolean) {
     hud.durability = cover.hp;
     hud.capacity = cover.capacity;
     hud.cover = g.covered ? cover.name : g.hiding ? "Exposed" : "Open";
-    hud.warning = warning
-      ? isFlank(warning.lane)
-        ? (warning.lane < 0 ? "Left flank" : "Right flank") + " · Move!"
-        : ["Left", "Centre", "Right"][warning.lane + 1] + (g.covered ? " · Cover under fire!" : cover.hp ? " · Take cover!" : " · Move!")
+    hud.warning = threats.length
+      ? threats.map((e) => (isFlank(e.lane) ? (e.lane < 0 ? "Left flank" : "Right flank") : ["Left", "Centre", "Right"][e.lane + 1])).join(" + ") +
+        (threats.some((e) => isFlank(e.lane)) || !cover.hp ? " · Move!" : g.covered ? " · Cover under fire!" : " · Take cover!")
       : incoming()
         ? "Incoming!"
         : "";
