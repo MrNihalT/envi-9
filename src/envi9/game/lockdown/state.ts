@@ -39,8 +39,8 @@ export type Run = Mover & {
   pushing: number;
   checkpoint: Checkpoint | null; assisted: boolean;
 
-  /** Batman's suspicion, 0 to 1, and its highest value so far. */
-  alert: number; peak: number; visible: boolean; spotted: boolean;
+  /** Batman's suspicion, 0 to 1. */
+  alert: number; visible: boolean; spotted: boolean;
   reason: Reason | null; heardUntil: number;
   /** Times any suspicion passed one half, and seconds in anyone's sight. */
   spottings: number; exposed: number;

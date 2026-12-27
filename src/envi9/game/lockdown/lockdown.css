@@ -266,9 +266,18 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
 .ld-quality span { margin-right: auto; }
 .ld-quality button { min-height: 40px; padding: 4px 12px; background: #1d292a; border: 1px solid var(--ld-rule); }
 .ld-quality button[aria-pressed="true"] { background: #444247; border-color: var(--ld-plum); }
-.ld-score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-block: 10px; border-block: 1px solid var(--ld-rule); }
-.ld-score dt { font: 700 10px/1.3 monospace; text-transform: uppercase; }
-.ld-score dd { font: 32px/1.25 Bangers, Impact, sans-serif; margin: 0; color: var(--ld-green); }
+.ld-tally { display: grid; grid-template-columns: auto 1fr; gap: 4px 20px; margin: 0 0 16px; padding: 12px 0; border-block: 1px solid var(--ld-rule); }
+.ld-panel .ld-grade { grid-row: span 2; display: grid; place-items: center; align-content: center; min-width: 96px; margin: 0; border: 1px solid var(--ld-plum); background: #241d31; }
+.ld-grade span { font: 700 10px/1.3 monospace; text-transform: uppercase; letter-spacing: .08em; }
+.ld-grade b { font: 82px/.95 Bangers, Impact, sans-serif; color: var(--ld-green); }
+.ld-grade[data-grade="D"] b, .ld-grade[data-grade="C"] b { color: #f0c988; }
+.ld-parts { margin: 0; font-size: 14px; }
+.ld-parts div { display: flex; justify-content: space-between; gap: 10px; line-height: 1.55; }
+.ld-parts dt small { display: inline-block; color: var(--ld-muted); margin-left: 4px; }
+.ld-parts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ld-panel .ld-total { display: flex; align-items: baseline; gap: 10px; margin: 0; padding-top: 5px; border-top: 1px solid var(--ld-rule); }
+.ld-total b { margin-left: auto; font: 34px/1 Bangers, Impact, sans-serif; color: var(--ld-green); }
+.ld-total small { color: var(--ld-muted); }
 
 .ld-curtain[data-caught] {
   padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
@@ -452,6 +461,11 @@ kbd { font: 700 9px/1 monospace; border: 1px solid currentColor; padding: 2px 3p
   .ld-contract { margin-bottom: 12px; }
 }
 @media (max-height: 470px) and (orientation: landscape) {
+  .ld-panel { padding: 14px 20px; }
+  .ld-panel h1 { font-size: 44px; margin-bottom: .12em; }
+  .ld-panel p { margin-bottom: 8px; }
+  .ld-tally { padding: 7px 0; margin-bottom: 10px; }
+  .ld-parts div { line-height: 1.35; }
   .ld-brief { padding-bottom: 15px; }
   .ld-brief-copy { padding: 16px; }
   .ld-art { min-height: 300px; }

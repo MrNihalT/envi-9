@@ -155,7 +155,7 @@ type ResultsProps = HudStore & {
 };
 /** The curtain over the scene: pause, win, capture, timeout and the no-WebGL message. */
 function Results({ store, error, best, night, onNext, audio, settings, primary, onSettings, onSound, onBriefing, onResume, onRestart }: ResultsProps) {
-  const hud = useFields(store, "phase", "contract", "done", "room", "task", "elapsed", "assisted", "score", "cards");
+  const hud = useFields(store, "phase", "contract", "done", "room", "task", "elapsed", "assisted", "score", "cards", "grade", "timePoints", "stealthPoints", "cardPoints", "gadgetPoints", "basePoints", "spottings", "exposed");
   const { contract } = hud;
   const won = hud.phase === "won", caught = hud.phase === "caught" && !error;
   const checkpoint = contract === "story" && hud.done > 0 && (caught || hud.phase === "timeout");
@@ -166,11 +166,17 @@ function Results({ store, error, best, night, onNext, audio, settings, primary, 
             <p className="ld-eyebrow">Night {night} / {levelFor(night).title} / {contract === "story" ? "Standard" : "Blackout"}</p>
             <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
             <p className="ld-result-message">{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}${hud.assisted ? " from a checkpoint" : ""}.${onNext ? ` Night ${night + 1} is open.` : " That was the last night. Arkham will never live it down."}` : checkpoint ? `Your finished tasks are safe. Next: ${hud.task.toLowerCase().replace("cell 09", "Cell 09").replace("harley", "Harley")} in ${hud.room}.` : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Use a decoy to move him or fog to break his line of sight.`}</p>
-            {won && <dl className="ld-score">
-              <div><dt>{hud.assisted ? "Checkpoint score" : "Score"}</dt><dd>{hud.score}</dd></div>
-              <div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div>
-              {!hud.assisted && <div><dt>Local best</dt><dd>{best}</dd></div>}
-            </dl>}
+            {won && <div className="ld-tally">
+              <p className="ld-grade" data-grade={hud.grade}><span>Grade</span><b>{hud.grade}</b></p>
+              <dl className="ld-parts">
+                <div><dt>Time <small>{format(hud.elapsed)}</small></dt><dd>{hud.timePoints}</dd></div>
+                <div><dt>Stealth <small>{hud.spottings ? `spotted ${hud.spottings === 1 ? "once" : `${hud.spottings} times`}` : "never spotted"}{hud.exposed > 0 && `, ${hud.exposed} s in sight`}</small></dt><dd>{hud.stealthPoints}</dd></div>
+                <div><dt>Calling cards <small>{hud.cards} of 3</small></dt><dd>{hud.cardPoints}</dd></div>
+                <div><dt>Unused gadgets</dt><dd>{hud.gadgetPoints}</dd></div>
+                {contract === "blackout" && <div><dt>Blackout <small>× 1.5</small></dt><dd>+{hud.score - hud.basePoints}</dd></div>}
+              </dl>
+              <p className="ld-total"><span>{hud.assisted ? "Checkpoint score, not saved" : "Score"}</span><b>{hud.score}</b>{!hud.assisted && <small>Best {Math.max(best, hud.score)}</small>}</p>
+            </div>}
             {hud.phase === "paused" && !error && <ul className="ld-pause-help">
               <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Push the stick fully forward to sprint, or tap Sprint.</li>
               <li className="ld-key-copy">WASD moves. Click the scene to look with the mouse; dragging and the arrow keys work too.</li>

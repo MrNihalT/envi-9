@@ -176,7 +176,6 @@ export function stepBatman(run: Run, dt: number) {
   const lured = run.untilLured > run.time && run.lure !== null;
   const seen = observe(run, facing(bat), lured ? { ...nature, range: nature.range * DISTRACTED.range, rate: nature.rate * DISTRACTED.rate } : nature);
   suspect(run, run, seen, run.mood === "chase" ? CALM_CHASE : CALM, dt);
-  run.peak = Math.max(run.peak, run.alert);
   if (seen.reason) run.reason = seen.reason;
   const range = distance(run.player, bat);
   if (run.visible && (range < GRAB.touch || run.mood === "chase" && range < GRAB.chase)) { run.phase = "caught"; return; }

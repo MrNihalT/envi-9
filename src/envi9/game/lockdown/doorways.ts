@@ -19,9 +19,9 @@ function leaf(shop: Workshop, parent: T.Object3D) {
     parts.add(shop.cube, glass, [w / 2, 2.06, z + side * .008], [w - .46, 1.18, .014]);
     for (const x of [-.18, 0, .18]) parts.add(shop.cube, wood, [w / 2 + x, 2.06, z + side * .016], [.025, 1.18, .014]);
     parts.add(shop.cube, brass, [w - .12, 1.2, z + side * .012], [.09, .36, .02]);
-    parts.link(shop.barrel, brass, [w - .12, 1.08, z + side * .055], [w - .12, 1.32, z + side * .055], .018);
+    parts.add(shop.cube, brass, [w - .12, 1.2, z + side * .055], [.034, .26, .034]);
   }
-  for (const y of [.35, 1.55, 2.75]) parts.add(shop.barrel, brass, [0, y, 0], [.05, .16, .05]);
+  for (const y of [.35, 1.55, 2.75]) parts.add(shop.cube, brass, [0, y, 0], [.085, .16, .085]);
   parts.build();
 }
 function shutter(shop: Workshop, parent: T.Object3D) {

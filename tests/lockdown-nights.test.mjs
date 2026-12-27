@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CONTRACTS, distance, heading, interact, levelFor, lineClear, makeRun, nextObjective, NIGHTS, promptFor, restartRun, route, step, tasksOf } from "../src/envi9/game/lockdown/model.ts";
+import { CONTRACTS, distance, heading, interact, levelFor, lineClear, makeRun, nextObjective, NIGHTS, promptFor, restartRun, route, scoreOf, step, tasksOf } from "../src/envi9/game/lockdown/model.ts";
 import { bestOf, earlierBest, readProgress, recordWin, writeProgress } from "../src/envi9/game/lockdown/progress.ts";
 import { doorAt } from "../src/envi9/game/lockdown/doors.ts";
 import { regionOf, visibleRegions } from "../src/envi9/game/lockdown/views.ts";
@@ -173,4 +173,40 @@ test("Progress unlocks one night at a time and keeps only full runs as a best", 
   }
   shelf.items["envi9-lockdown-best-blackout"] = "2073";
   assert.equal(earlierBest("blackout", shelf), 2073);
+});
+
+test("The score adds up as published", () => {
+  const example = { contract: "story", limit: 231, shortest: 77, elapsed: 140, spottings: 1, exposed: 3.9, cards: 2, gadgets: 3 };
+  assert.deepEqual([limitFor(levelFor(3), "story"), shortestWalk(levelFor(3), "story")], [example.limit, example.shortest]);
+  const { time, stealth, cards, gadgets, total } = scoreOf(example);
+  assert.deepEqual([time, stealth, cards, gadgets, total], [591, 790, 400, 150, 1931]);
+  assert.equal(scoreOf({ ...example, elapsed: 20 }).time, 1000);
+  assert.equal(scoreOf({ ...example, elapsed: 400 }).time, 0);
+  assert.equal(scoreOf({ ...example, spottings: 9 }).stealth, 0);
+  assert.equal(scoreOf({ ...example, contract: "blackout" }).total, Math.round(1931 * 1.5));
+});
+
+test("Blackout pays more than Standard for the same rescue on every night", () => {
+  for (const { night } of NIGHTS) {
+    const level = levelFor(night), finish = (contract, gadgets) => {
+      const shortest = shortestWalk(level, contract);
+      return scoreOf({ contract, limit: limitFor(level, contract), shortest, elapsed: shortest * 1.4, spottings: 1, exposed: 2, cards: 3, gadgets }).total;
+    };
+    assert.ok(finish("blackout", 0) > finish("story", 5), `Night ${night}`);
+  }
+});
+
+test("Being spotted counts again only after suspicion has died down completely", () => {
+  const run = makeRun("story", 2);
+  run.level.doors.forEach((door, i) => { run.doors[i] = { open: true, swing: 1, quiet: false }; });
+  run.shut.clear();
+  const watch = () => { run.player = at(15, 24); Object.assign(run.bat, at(15, 21.6), { yaw: Math.PI, look: 0, path: [], replansAt: 1e9 }); run.mood = "patrol"; run.waitUntil = 1e9; };
+  const until = (value, input = still) => { for (let i = 0; i < 600 && !value(); i++) { watch(); step(run, input, STEP); } };
+  until(() => run.alert > .55);
+  assert.equal(run.spottings, 1);
+  run.alert = .4; until(() => run.alert > .55);
+  assert.equal(run.spottings, 1, "Still the same scare");
+  run.alert = 0; run.spotted = false; until(() => run.alert > .55);
+  assert.equal(run.spottings, 2);
+  assert.ok(run.exposed > 1);
 });

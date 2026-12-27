@@ -1,6 +1,6 @@
 import * as T from "three";
 import { distance, eyeHeight, gateOpen, heading, nextObjective, passage, tasksOf, wrapAngle, type Mood, type Run } from "./model";
-import { createBeam } from "./beams";
+import { createBeam, rayLength } from "./beams";
 import { CAMERA, ORDERLY } from "./guards";
 import { createDoorways } from "./doorways";
 import type { Level } from "./level";
@@ -8,7 +8,7 @@ import { headOf } from "./movement";
 import { sightClear } from "./nav";
 import { CELL } from "./space";
 import { regionOf, visibleRegions } from "./views";
-import { createViewModel } from "./viewModel";
+import { createViewModel, type ReachKind } from "./viewModel";
 import { createFigure, shareStudio, type Role } from "./figures";
 import { workshop, type Workshop } from "./meshWorkshop";
 import { createRooms, GLOW } from "./rooms";
@@ -100,6 +100,11 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
   // The lamp stays in the scene when Batman is hidden: changing the number of lights would rebuild every shader.
   const lampRig = new T.Group();
   lampRig.add(eyeLamp, eyeLamp.target); scene.add(lampRig);
+
+  // A soft dark patch under everyone, so they stand on the floor instead of floating over it.
+  const blob = new T.InstancedMesh(shop.geometry(new T.PlaneGeometry(1.15, .95).rotateX(-Math.PI / 2)), shop.material(new T.MeshBasicMaterial({ map: glowMap, color: 0x05070a, transparent: true, opacity: .8, depthWrite: false })), 2 + staff.length);
+  blob.frustumCulled = false; blob.renderOrder = -1; scene.add(blob);
+  const spot = new T.Matrix4();
 
   // A burst of coloured smoke for the decoy, and a cloud of fog: one instanced sheet each, turned to the camera.
   function puffs(count: number, color: (i: number) => number, opacity: number, place: (i: number) => [number, number, number], width: number, height: number) {
@@ -214,13 +219,16 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
       shown.forEach(node => { node.visible = false; });
       culled.forEach(node => { node.frustumCulled = true; });
     },
-    draw(run: Run, reduced: boolean, bobbing: boolean, dt: number, eye: boolean, capture?: number) {
+    draw(run: Run, reduced: boolean, bobbing: boolean, dt: number, eye: boolean, reach: { since: number; kind: ReachKind }, capture?: number) {
       // The head dips once per step, on the same count of paces that moves the hands and sounds the footsteps.
       const bob = reduced || !bobbing ? 0 : (Math.abs(Math.cos(run.paces * Math.PI)) - .64) * Math.min(.05, run.motion * .014);
       const head = headOf(run);
       camera.position.set(head.x, eyeHeight(run) + bob, head.z);
       camera.rotation.set(run.pitch, run.yaw, reduced ? 0 : -run.lean * .16);
-      torch.intensity = eye ? 45 : 0;
+      // Close to a wall the beam would burn it white, so it dims as an eye would adapt.
+      const facing = [run.bat, run.harley, ...run.staff].map(p => ({ d: distance(p, head), off: Math.abs(wrapAngle(heading(head, p) - run.yaw)) })).filter(p => p.off < .5).map(p => p.d);
+      const ahead = eye ? Math.min(1, rayLength(level, head.x, head.z, run.yaw, 6, passage(run)) / 4, ...facing.map(d => d / 3.4)) : 0;
+      torch.intensity = 45 * Math.max(.07, ahead * ahead) * Number(eye);
       hemi.intensity = 1.3;
       const pulse = run.time - run.gadgetTime;
       const unlocked = gateOpen(run);
@@ -268,6 +276,10 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
       });
       lampRig.position.copy(batman.root.position); lampRig.rotation.y = batman.root.rotation.y + (capture === undefined ? run.bat.look : 0);
       if (!batman.root.visible && !visible.has(regionOf(level, run.bat))) eyeLamp.intensity = 0;
+      [batman, harley, ...staff.map(guard => guard.actor)].forEach(({ root }, i) => {
+        blob.setMatrixAt(i, root.visible ? spot.makeTranslation(root.position.x, .021, root.position.z) : spot.makeScale(0, 0, 0));
+      });
+      blob.instanceMatrix.needsUpdate = true;
       const objective = nextObjective(run).kind, tasks = tasksOf(run);
       gate.root.visible = level.stops.some(stop => stop.kind === "G" && visible.has(regionOf(level, stop)));
       for (const { root, beacon, task, item, relay, intercom, region } of items) {
@@ -303,13 +315,14 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
       dustEye.value.set(camera.position.x, reduced ? 0 : Math.sin(run.time * .34) * .22, camera.position.z);
       renderer.render(scene, camera);
       if (capture === undefined || capture < .33) viewModel.draw({
+        reach,
         motion: run.motion, paces: run.paces, stance: run.stance, sinceFire: pulse,
         sinceSwap: run.time - run.equippedAt, kit: run.kit, lastGadget: run.lastGadget, reduced, bobbing,
       });
     },
     dispose() {
       viewModel.dispose();
-      cloud.dispose(); fog.dispose();
+      cloud.dispose(); fog.dispose(); blob.dispose();
       rooms.dispose();
       shop.dispose(); plainShop.dispose();
       scene.clear();

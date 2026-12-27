@@ -4,7 +4,7 @@ import type { Vec, Workshop } from "./meshWorkshop";
 import { paintBrushField, paintFabric, paintSkin, type FabricSpec, type SkinSpec } from "../painterly/brush";
 import { inkMaterial, painterlyMaterial, paintRamp } from "../painterly/material";
 import { stepLength } from "./guards";
-import { sculptBody, sculptHand, sculptHead, type Ring } from "../painterly/sculpt";
+import { headSurface, sculptBody, sculptHand, sculptHead, type Ring } from "../painterly/sculpt";
 
 export type Role = "batman" | "harley" | "orderly";
 type Pose = {
@@ -224,17 +224,18 @@ function sculptCape(shop: Workshop, rig: Rig, body: T.Bone) {
   return chain;
 }
 
+const HEAD = { width: .322, height: .41, depth: .278 }, CENTRE = .057, DROP = .28;
 /** A skull with a jaw, cheekbones, brow and sockets, sized so the painted features sit on it. */
 function skullFor(shop: Workshop, role: Role) {
   const { shapes } = studioFor(shop);
   let head = shapes.get(role);
   if (!head) {
     head = shop.geometry(sculptHead({
-      width: .322, height: .41, depth: .278, segments: shop.pick(20, 14, 10),
+      ...HEAD, segments: shop.pick(20, 14, 10),
       jaw: role === "batman" ? .16 : role === "orderly" ? .22 : .3,
       chin: role === "batman" ? .16 : .1, cheek: .12, brow: .08, socket: .06, asym: .03,
       // Batman's skull is the cowl; his bare chin is a separate piece below it. The others' heads carry the jaw.
-      drop: role === "batman" ? 0 : .72,
+      drop: role === "batman" ? 0 : DROP,
     }));
     shapes.set(role, head);
   }
@@ -263,7 +264,6 @@ function makeFace(shop: Workshop, rig: Rig, bone: T.Bone, role: Role, paint: Ret
   const face = rig.parts(bone, "none", front);
   // Only the skull is outlined; cheeks, lids and lips stay as painted forms on it.
   const shell = rig.parts(bone, "fine", front);
-  const lip = plain(0x64414b);
   const shadow = plain(0x86716a);
   shell.add(skullFor(shop, role), role === "batman" ? ink : paint.face, [0, .057, -.016]);
   if (role === "batman") face.add(shop.orb, skin, [0, -.192, -.016], [.068, .109, .069]);
@@ -282,32 +282,46 @@ function makeFace(shop: Workshop, rig: Rig, bone: T.Bone, role: Role, paint: Ret
       ink, [0, .02, .139], .010, .006);
     face.line(shadow, [[-.048, -.058, .144], [.006, -.064, .148], [.046, -.057, .144]], .0032);
   } else {
+    // Every feature sits on the skull's own surface, so nothing floats in front of the face in profile.
+    const on = (x: number, y: number) => headSurface(HEAD, x, y < CENTRE ? (y - CENTRE) / (1 + DROP) : y - CENTRE) - .016;
+    const harley = role === "harley", eye = .078, iris = plain(harley ? 0x4f86a8 : 0x5d4a38), white = plain(0xf1ebdf);
+    const lips = plain(harley ? 0xb3283c : 0x9a6a5c), blush = plain(0xe0b3a4);
     for (const side of [-1, 1]) {
-      face.add(shop.orb, skin, [side * .132, .019, .040], [.026, .068, .036], [0, 0, -side * .27]);
-      face.add(shop.orb, shadow, [side * .147, .024, .060], [.009, .027, .012]);
-      face.add(shop.orb, skin, [side * .091, .001, .095], [.057, .054, .037], [0, 0, side * .35]);
-      face.add(shop.orb, shadow, [side * .067, .067, .108], [.049, .022, .018], [0, 0, side * .12]);
-      face.add(shop.orb, light, [side * .065, .064, .120], [.035, .011, .012], [0, 0, side * .13]);
-      face.add(shop.bead, detail, [side * .060, .065, .130], [.011, .010, .007]);
-      face.add(shop.bead, ink, [side * .06, .065, .136], [.005, .007, .004]);
-      face.line(ink, [[side * .034, .092, .124], [side * .065, .107, .130], [side * .109, .114, .106]], .0042);
+      const x = side * .058, z = on(x, eye);
+      face.add(shop.orb, harley ? plain(side < 0 ? 0xb8506a : 0x4f7fa6) : shadow, [side * .061, eye + .006, z - .010], [.037, .026, .014], [0, side * .35, 0]);
+      face.add(shop.orb, white, [x, eye, z - .003], [.026, .0145, .012], [0, side * .3, 0]);
+      face.add(shop.bead, iris, [side * .056, eye, z + .007], [.0105, .0125, .004]);
+      face.add(shop.bead, ink, [side * .056, eye, z + .0095], [.005, .0065, .003]);
+      face.line(ink, [[side * .031, eye + .006, on(.031, eye) + .001], [x, eye + .017, z + .006], [side * .090, eye + .009, on(.090, eye) + .001]], harley ? .0036 : .0026);
+      face.line(harley ? plain(0x8a6a3c) : plain(0x4a3a31), [[side * .030, eye + .040, on(.030, eye + .040) + .002], [side * .062, eye + .052, on(.062, eye + .052) + .003], [side * .098, eye + .042, on(.098, eye + .042) + .002]], .0046);
+      if (harley) face.add(shop.orb, blush, [side * .088, .012, on(.088, .012) - .009], [.030, .022, .012], [0, side * .7, 0]);
+      face.add(shop.orb, skin, [side * .156, .050, -.028], [.014, .034, .022], [0, 0, -side * .15]);
     }
-    face.add(shop.orb, skin, [0, .039, .132], [.025, .047, .039], [0, 0, -.11]);
-    face.add(shop.bead, skin, [-.009, .006, .153], [.028, .019, .025]);
-    face.add(shop.orb, skin, [0, -.103, .092], [.064, .042, .032]);
-    if (role === "harley") {
-      face.line(lip, [[-.045, -.044, .124], [0, -.059, .136], [.042, -.043, .123]], .0048);
-      face.add(shop.orb, detail, [0, .144, -.04], [.16, .132, .134]);
+    face.add(shop.orb, skin, [0, .050, on(0, .050) + .001], [.012, .040, .014]);
+    face.add(shop.bead, skin, [0, .020, on(0, .020) + .006], [.017, .013, .015]);
+    const mouth = -.040, front = on(0, mouth);
+    face.add(shop.orb, lips, [0, mouth + .006, front - .001], [.030, .0075, .008]);
+    face.add(shop.orb, lips, [0, mouth - .008, front - .001], [.026, .0095, .009]);
+    face.line(plain(0x4a1f28), [[-.031, mouth + (harley ? .006 : .001), on(.031, mouth) + .003], [0, mouth - .001, front + .007], [.031, mouth + (harley ? .008 : .001), on(.031, mouth) + .003]], .0021);
+    if (harley) {
+      // Blonde hair swept over the forehead, and two tied bunches with dyed ends.
+      shell.add(shop.orb, detail, [0, .135, -.045], [.171, .142, .150]);
+      shell.add(shop.orb, detail, [0, .055, -.085], [.146, .150, .098]);
+      for (const [from, to] of ([[-.05, -.138], [.04, .142], [-.03, -.105], [.03, .108], [-.01, -.070], [.02, .078]] as const).slice(0, shop.pick(6, 4, 2))) {
+        face.line(detail, [[from, .262, .010], [(from + to) / 2, .212, .092], [to, .150, on(to, .150) + .006], [to * 1.12, .098, on(to, .098) - .014]], shop.pick(.0165, .021, .026));
+      }
       for (const side of [-1, 1]) {
-        face.line(detail, [[side * .111, .178, .004], [side * .175, .128, -.015], [side * .199, .061, -.035],
-          [side * .192, -.031, -.092], [side * .239, -.106, -.124]], .042);
-        face.line(side < 0 ? trim : coat, [[side * .185, -.004, -.057], [side * .207, -.061, -.089],
-          [side * .245, -.114, -.136]], .025);
+        const dye = plain(side < 0 ? 0xc0415c : 0x3f79ab);
+        shell.add(shop.orb, detail, [side * .180, .166, -.050], [.050, .048, .050]);
+        shell.add(shop.orb, side < 0 ? plain(0x2c2232) : plain(0x8f2f42), [side * .212, .168, -.052], [.022, .034, .034]);
+        shell.add(shop.orb, detail, [side * .254, .098, -.050], [.050, .092, .052], [0, 0, side * .34]);
+        shell.add(shop.orb, detail, [side * .276, -.010, -.046], [.044, .088, .046], [0, 0, side * .02]);
+        shell.add(shop.orb, dye, [side * .266, -.108, -.040], [.034, .074, .036], [0, 0, side * -.22]);
       }
     } else {
-      face.line(lip, [[-.040, -.058, .126], [0, -.062, .134], [.040, -.058, .126]], .0044);
       const hair = plain(0x4a3a31);
-      face.add(shop.orb, hair, [0, .128, -.045], [.156, .118, .136]);
+      face.add(shop.orb, hair, [0, .060, -.082], [.142, .110, .090]);
+      face.add(shop.orb, hair, [0, .128, -.045], [.164, .124, .142]);
       // A soft white cap with a dark band, so staff read as staff from across a room.
       face.add(shop.sleeve, light, [0, .222, -.012], [.166, .115, .166]);
       face.add(shop.sleeve, coat, [0, .178, -.008], [.170, .040, .170]);
@@ -355,7 +369,7 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role) {
   const rig = createRig(shop, root);
   const hips = rig.bone(null, [0, 0, 0]);
   const body = rig.bone(hips, [0, 0, 0]);
-  const head = rig.bone(body, [0, role === "batman" ? 1.75 : 1.68, 0]);
+  const head = rig.bone(body, [0, role === "batman" ? 1.75 : 1.765, 0]);
   const paint = palette(role);
   const { coat, ink, trim, light, detail, skin } = paint;
   const broad = role === "batman";
@@ -368,7 +382,8 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role) {
   ]);
   chest.add(torso, coat, [0, 1.23, -.017], [waist, .68, broad ? .215 : .169]);
   chest.add(shop.sleeve, ink, [0, .92, 0], [waist * .85, .24, .162]);
-  chest.add(shop.sleeve, ink, [0, 1.587, -.025], [waist * .62, .15, .115]);
+  if (broad) chest.add(shop.sleeve, ink, [0, 1.587, -.025], [waist * .62, .15, .115]);
+  else chest.add(shop.sleeve, skin, [0, 1.60, -.012], [.062, .21, .064]);
   if (broad) {
     for (const side of [-1, 1]) {
       chest.add(shop.orb, coat, [side * .158, 1.398, -.125], [.160, .14, .106], [0, side * .22, side * .21]);
@@ -389,8 +404,8 @@ export function createFigure(shop: Workshop, parent: T.Object3D, role: Role) {
   } else {
     chest.panel([[-.148, .27], [.148, .27], [.126, -.21], [0, -.28], [-.126, -.21]],
       role === "orderly" ? light : ink, [0, 1.239, -.172], .009, .003, FRONT);
-    chest.panel([[-.084, .12], [.084, .12], [.013, .013], [-.018, .015]],
-      light, [0, 1.51, -.181], .008, .004, FRONT);
+    // An open collar: two points either side of the throat.
+    for (const side of [-1, 1]) chest.panel([[side * .012, .0], [side * .088, .085], [side * .104, .040], [side * .046, -.052]], light, [0, 1.492, -.168], .008, .004, FRONT);
     for (const side of [-1, 1]) {
       chest.panel([[side * .062, .298], [side * .191, .227], [side * .149, .060], [side * .186, .002],
         [side * .108, -.223], [side * .091, -.007], [side * .116, .112]],

@@ -1,6 +1,6 @@
 import { hangsAcross, sightClear } from "./nav.ts";
 import { CELL, distance, forward, nextRandom, type Point } from "./space.ts";
-import type { Run, Walker } from "./state.ts";
+import { say, type Run, type Walker } from "./state.ts";
 
 /** Hinged double doors in the doorways. Closed ones block sight, muffle sound and stand in the way. */
 export type DoorState = { open: boolean; swing: number; quiet: boolean };
@@ -67,5 +67,7 @@ export function openAhead(run: Run, actor: Walker, target: Point) {
     return run.level.doors.some((door, i) => run.doors[i].open && run.doors[i].swing < .55 && distance(door, actor) < .9);
   }
   run.doors[id].open = true; run.doors[id].quiet = false;
+  // A door someone else opens is news, so it is written on screen as well as heard.
+  if (actor !== run.harley && run.cue.until < run.time && distance(run.level.doors[id], run.player) < 13) say(run, "Nearby", "A door opens.");
   return true;
 }

@@ -2,7 +2,11 @@ import * as T from "three";
 import { workshop, type Workshop, type Vec } from "./meshWorkshop";
 import type { Gadget } from "./model";
 
+/** What the free hand is doing: pushing a door, throwing a switch or taking something. */
+export type ReachKind = "push" | "switch" | "take";
+const REACH_SECONDS = .52;
 type Frame = {
+  reach: { since: number; kind: ReachKind };
   motion: number;
   paces: number;
   stance: number;
@@ -223,6 +227,10 @@ export function createViewModel(renderer: T.WebGLRenderer, phone = false) {
   const hand = makeWrist(shop, rig);
   const flagGun = makeFlagGun(shop, rig);
   const fogProp = makeFogProp(shop, rig);
+  // The free hand is the same model, mirrored. It is only drawn while it reaches for something.
+  const reacher = shop.joint(scene);
+  for (const part of [hand.hand, hand.forearm]) reacher.add(part.clone(true));
+  reacher.visible = false;
   const fill = new T.HemisphereLight(0xc7dbdf, 0x68566b, 1.47);
   const warm = new T.DirectionalLight(0xffe3c1, 2.12);
   warm.position.set(-.8, 1.6, 1);
@@ -261,6 +269,15 @@ export function createViewModel(renderer: T.WebGLRenderer, phone = false) {
         flagGun.banner.scale.z = .16 + extension * .84;
         flagGun.banner.rotation.y = reduced ? 0 : Math.sin(sinceFire * 28) * .32 * (1 - sinceFire / .7);
         flagGun.flag.rotation.x = reduced ? 0 : Math.sin(sinceFire * 38) * .20;
+      }
+      const { since, kind: action } = frame.reach;
+      reacher.visible = !reduced && since >= 0 && since < REACH_SECONDS;
+      if (reacher.visible) {
+        const t = since / REACH_SECONDS, out = Math.sin(Math.min(1, t * 1.15) * Math.PI) ** .8;
+        const across = portrait ? camera.aspect * .3 : .36;
+        reacher.scale.set(-scale * 1.12, scale * 1.12, scale * 1.12);
+        reacher.position.set(-across + out * across * (action === "push" ? .62 : .8), -.40 + out * (action === "switch" ? .30 : .24) - (action === "switch" ? Math.max(0, t - .45) * .16 : 0), -.42 - out * .30 + (action === "take" ? Math.max(0, t - .5) * .2 : 0));
+        reacher.rotation.set(.5 - out * .5, .42 - out * .2, action === "switch" ? .5 - t * .5 : .12);
       }
       renderer.clearDepth();
       renderer.autoClear = false;

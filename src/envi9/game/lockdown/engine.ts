@@ -1,9 +1,15 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
-import { chargesLeft, clamp, command, cornerSide, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, promptFor, REASONS, restartRun, route, step, wrapAngle, type Contract, type Input, type Run } from "./model";
+import { chargesLeft, clamp, command, cornerSide, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, promptFor, REASONS, restartRun, route, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 import { CAPTURE_CELL_MS, CAPTURE_DURATION_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
 import { createCell } from "./cell";
 import { createSound } from "./sound";
+import { AMBIENCE, treadOn } from "./ambience";
+import { LOOKS } from "./rooms";
+import { regionOf } from "./views";
+import { tileOf, type Point } from "./space";
+import type { ReachKind } from "./viewModel";
+import { doorAt } from "./doors";
 import { createClock } from "./clock";
 import { createPace } from "./pace";
 import { DEFAULTS, type Settings } from "./settings";
@@ -21,7 +27,7 @@ function keenest(run: Run) {
 export function view(run: Run, torch = true, capturing = false, captureStage: "hall" | "cell" | null = null, lesson: Lesson | null = null) {
   const sense = patrolSense(run);
   const prompt = promptFor(run);
-  const { total } = getScore(run), watcher = keenest(run);
+  const { total, time, stealth, cards, gadgets, base, grade } = getScore(run), watcher = keenest(run);
   return {
     phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: Math.floor(run.time), capturing, captureStage,
     alarm: Math.round(watcher.alert * 100), seen: watcher.visible, watcher: watcher.who, mood: run.mood, alarmed: run.alarmUntil > run.time,
@@ -38,7 +44,8 @@ export function view(run: Run, torch = true, capturing = false, captureStage: "h
     prompt, lesson, place: roomAt(run.level, run.player), current: nextObjective(run).kind, done: tasksOf(run).indexOf(nextObjective(run).kind),
     sealed: run.sealed.size,
     message: run.messageUntil > run.time ? run.message : "",
-    score: total, room: nextObjective(run).room, task: nextObjective(run).task,
+    score: total, timePoints: time, stealthPoints: stealth, cardPoints: cards, gadgetPoints: gadgets, basePoints: base, grade,
+    spottings: run.spottings, exposed: Math.floor(run.exposed), room: nextObjective(run).room, task: nextObjective(run).task,
   };
 }
 export type Hud = ReturnType<typeof view>;
@@ -63,6 +70,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audi
   let lookX = 0, lookY = 0;
   let lastBoot = 0, lastCue = 0, lastSpotted = 0, lastPace = 0, pulseAt = 0;
   let touchYaw = 0, touchPitch = 0;
+  let reach: { at: number; kind: ReachKind } = { at: -9, kind: "take" }, doorsOpen = run.doors.map(door => door.open), handled = -1;
   const taught = new Set<Lesson>();
   let lesson: Lesson | null = null, lessonUntil = 0;
   const pace = createPace(), clock = createClock();
@@ -75,7 +83,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audi
       cell!.draw((captureElapsed - CAPTURE_DURATION_MS) / CAPTURE_CELL_MS, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)));
       return;
     }
-    world.draw(clock.view(run), reduced.matches, settings.bob, dt, torch, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
+    world.draw(clock.view(run), reduced.matches, settings.bob, dt, torch, { since: run.time - reach.at, kind: reach.kind }, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
   };
   const cellShot = () => cell !== null && captureElapsed >= CAPTURE_DURATION_MS;
   const emit = () => hooks.onHud(view(run, torch, capturing, capturing ? (cellShot() ? "cell" : "hall") : null, lesson));
@@ -93,6 +101,26 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audi
   }
   function start() {
     if (ready && !frame && run.phase === "playing") frame = requestAnimationFrame(loop);
+  }
+  const floorAt = (p: Point) => {
+    const vent = run.level.plan[tileOf(p.z)]?.[tileOf(p.x)] === "v", region = run.level.regions[regionOf(run.level, p)];
+    return treadOn(vent ? "grate" : LOOKS[region?.style ?? "gallery"].floor);
+  };
+  /** Room tone, echo and the doors that moved since the last frame. */
+  function listen() {
+    const { level, player } = run, region = level.regions[regionOf(level, player)];
+    if (region) {
+      const vent = level.plan[tileOf(player.z)][tileOf(player.x)] === "v";
+      sound.room(region.name, reduced.matches ? null : AMBIENCE[region.style], vent ? 4 : region.tiles.length, run.time, vent);
+    }
+    run.doors.forEach((door, i) => {
+      if (door.open === doorsOpen[i]) return;
+      doorsOpen[i] = door.open;
+      const spot = level.doors[i], range = Math.hypot(spot.x - player.x, spot.z - player.z);
+      sound.door(door.open, door.quiet, range, i === handled || lineClear(player, { x: spot.x + (player.x - spot.x) * .2, z: spot.z + (player.z - spot.z) * .2 }, true, level), run.yaw - Math.atan2(player.x - spot.x, player.z - spot.z));
+      if (range < 1.4 && run.motion > .4) reach = { at: run.time, kind: "push" };
+    });
+    handled = -1;
   }
   function finishCapture() {
     if (!capturing) return;
@@ -146,6 +174,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audi
     run.pitch = clamp(run.pitch + lookY * dt + pitchStep, -1.15, 1.15);
     clock.advance(run, dt, nextInput);
     if (run.phase !== "playing") { finishRun(); return; }
+    listen();
     const { spottings } = run;
     if (spottings > lastSpotted) tone(135, 58, .11, .32);
     lastSpotted = spottings;
@@ -157,12 +186,12 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audi
     if (boot !== lastBoot) {
       lastBoot = boot;
       const { range, open, bearing } = patrolSense(run);
-      sound.bootStep(range, open, bearing, boot);
+      sound.bootStep(range, open, bearing, boot, floorAt(run.bat));
     }
     const paces = Math.floor(run.paces);
     if (paces !== lastPace) {
       lastPace = paces;
-      if (run.motion > .4) tone(run.crouched ? 60 : 76, 30, run.crouched ? .008 : run.sprint ? .069 : .036, .09);
+      if (run.motion > .4) sound.footstep(floorAt(run.player), run.crouched ? .007 : run.sprint ? .06 : .032, paces);
     }
     // Thirty frames a second is the floor for slow devices; everything else draws as often as its screen refreshes.
     if (now - lastDraw >= (settings.quality === "low" || settings.quality === "auto" && phone && pace.lowest ? 30 : 0)) {
@@ -230,6 +259,8 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audi
   // Development only: browser tests and the benchmark arrange and measure the run through this.
   if (import.meta.env.DEV) Object.assign(window, { __lockdown: {
     run: () => run, settings: () => settings, hold: stop,
+    /** Shows the free hand part-way through a reach. */
+    reach(kind: ReachKind, since: number) { reach = { at: run.time - since, kind }; },
     /** One simulation step in which nobody can be caught and the clock stands still. */
     step() { step(run, idle, 1 / 60); run.alert = 0; run.time = Math.min(run.time, 60); run.phase = "playing"; },
     open: (a: Run["player"], b: Run["player"]) => lineClear(a, b, true, run.level),
@@ -271,8 +302,10 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audi
     use() {
       const before = run.used.size;
       const alreadyFreed = run.rescued;
-      const lureBefore = run.untilLured;
+      const lureBefore = run.untilLured, target = targetAt(run), door = target ? -1 : doorAt(run);
       interact(run);
+      if (target || door >= 0) reach = { at: run.time, kind: door >= 0 ? "push" : target!.kind === "F" || target!.kind === "S" || target!.kind === "L" ? "switch" : "take" };
+      handled = door;
       if (run.rescued && !alreadyFreed) {
         tone(207, 432, .075, .14);
         tone(102, 55, .059, .3, "triangle", .10);
@@ -311,6 +344,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audi
     },
     restart(fresh = false) {
       stop(); run = restartRun(run, fresh); clock.reset();
+      reach.at = -9; doorsOpen = run.doors.map(door => door.open);
       capturing = false;
       lesson = null; lessonUntil = 0;
       lastBoot = 0; lastCue = 0; lastSpotted = 0; lastPace = 0; pulseAt = 0;

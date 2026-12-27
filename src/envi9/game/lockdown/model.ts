@@ -16,7 +16,7 @@ export type { Contract, Level, Task } from "./level.ts";
 export { eyeHeight, PLAYER_RADIUS, SPEED, type Input } from "./movement.ts";
 export { REASONS, type Reason } from "./senses.ts";
 export { gateOpen, litAt, passage, roomAt, type Gadget, type Mood, type Run } from "./state.ts";
-export { getScore } from "./score.ts";
+export { getScore, scoreOf } from "./score.ts";
 
 export const KIT = {
   pop: { name: "Flag gun", action: "Decoy", cooldown: 1.15 },
@@ -47,7 +47,7 @@ export function makeRun(contract: Contract = "story", night: number | Level = 1,
     level, phase: "playing", contract, time: 0, limit: limitFor(level, contract), random: { seed },
     player: { ...level.start }, yaw: 0, pitch: 0, velocity: { x: 0, z: 0 }, motion: 0, sprint: false, crouched: false, stance: 0, lean: 0, paces: 0, light: false,
     key: false, power: false, camerasOff: false, rescued: false, used: new Set(), cards: 0, doors: [], shut: new Set(), sealed: new Set(), pushing: 0, checkpoint: null, assisted: false,
-    alert: 0, peak: 0, visible: false, spotted: false, reason: null, heardUntil: 0, spottings: 0, exposed: 0,
+    alert: 0, visible: false, spotted: false, reason: null, heardUntil: 0, spottings: 0, exposed: 0,
     bat: { ...level.start, ...walker, loop: 0, beat: 0 }, mood: "patrol", moodSince: 0, focus: null, spots: [], waitUntil: 0,
     staff: (level.orderlies ?? []).map((loop, i) => ({ ...at(...loop[0]), ...walker, loop: i, beat: 1 % loop.length, ...calm, state: "patrol" as const, until: 0, focus: null })),
     cams: level.cameraSpots.map(spot => ({ ...spot, ...calm, quietUntil: 0 })), alarmUntil: 0,
