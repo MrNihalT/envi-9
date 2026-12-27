@@ -1,7 +1,10 @@
 import type { Level } from "./level.ts";
 import { at, CELL, distance, tileOf, type Point } from "./space.ts";
 
-/** What is open right now. `shut` holds closed doors and shutters, by tile. */
+/**
+ * What is open right now. `shut` holds closed doors and shutters by doorway tile. They are thin: each one stands in
+ * the middle of its doorway, so both halves of the doorway stay usable.
+ */
 export type Passage = { gate: boolean; shut?: ReadonlySet<number>; vents?: boolean };
 export type Way = boolean | Passage;
 const gateOf = (way: Way) => typeof way === "boolean" ? way : way.gate;
@@ -10,10 +13,29 @@ export function tileBlocked(level: Level, x: number, z: number, way: Way) {
   const symbol = level.plan[z]?.[x];
   if (!symbol || symbol === "#" || symbol === "G" && !gateOf(way)) return true;
   if (typeof way === "boolean") return symbol === "v";
-  return symbol === "v" && !way.vents || !!way.shut?.has(z * level.width + x);
+  return symbol === "v" && !way.vents;
 }
 export const blockedAt = (level: Level, x: number, z: number, way: Way) => tileBlocked(level, tileOf(x), tileOf(z), way);
 
+/** True when a doorway leads north and south, so its door hangs across it from west to east. */
+export const hangsAcross = (level: Level, tile: number) => level.walls[tile - 1] === 1 && level.walls[tile + 1] === 1;
+const THICK = .08;
+/** Whether a straight line runs into something closed. */
+function crossesShut(level: Level, a: Point, b: Point, shut: ReadonlySet<number>) {
+  for (const tile of shut) {
+    const cx = tile % level.width * CELL, cz = Math.floor(tile / level.width) * CELL;
+    if (hangsAcross(level, tile)) {
+      if ((a.z - cz) * (b.z - cz) >= 0) continue;
+      const x = a.x + (b.x - a.x) * (cz - a.z) / (b.z - a.z);
+      if (Math.abs(x - cx) <= CELL / 2) return true;
+    } else {
+      if ((a.x - cx) * (b.x - cx) >= 0) continue;
+      const z = a.z + (b.z - a.z) * (cx - a.x) / (b.x - a.x);
+      if (Math.abs(z - cz) <= CELL / 2) return true;
+    }
+  }
+  return false;
+}
 /** Walls, gate and closed doors only. Furniture is low enough to see and reach over. */
 export function sightClear(level: Level, a: Point, b: Point, way: Way) {
   // Steps from tile edge to tile edge, so nothing is skipped however long the line is.
@@ -28,7 +50,7 @@ export function sightClear(level: Level, a: Point, b: Point, way: Way) {
     if (tx < tz) { x += sx; tx += gx; } else { z += sz; tz += gz; }
     if (tileBlocked(level, x, z, way)) return false;
   }
-  return !tileBlocked(level, ex, ez, way);
+  return !tileBlocked(level, ex, ez, way) && !(typeof way !== "boolean" && way.shut?.size && crossesShut(level, a, b, way.shut));
 }
 
 /** Pushes a round body out of walls and furniture. Corners are rounded by the body, so it slides past them. */
@@ -52,6 +74,10 @@ export function settle(level: Level, p: Point, radius: number, way: Way) {
     const tx = tileOf(p.x), tz = tileOf(p.z);
     for (let z = tz - 1; z <= tz + 1; z++) for (let x = tx - 1; x <= tx + 1; x++) {
       if (tileBlocked(level, x, z, way)) push(x * CELL, z * CELL, CELL / 2, CELL / 2);
+      if (typeof way !== "boolean" && way.shut?.has(z * level.width + x)) {
+        const across = hangsAcross(level, z * level.width + x);
+        push(x * CELL, z * CELL, across ? CELL / 2 : THICK, across ? THICK : CELL / 2);
+      }
       for (const solid of level.near[z * level.width + x] ?? []) push(solid.x, solid.z, solid.w / 2, solid.d / 2);
     }
     if (!moved) return;
@@ -109,12 +135,20 @@ export function flood(level: Level, to: Point, way: Way, limit = Infinity, sound
   const { full, east, south } = floorOf(level);
   const end = tileOf(to.z) * width + tileOf(to.x);
   steps[end] = 0;
+  const shut = typeof way === "boolean" ? undefined : way.shut;
+  /** Standing in a closed doorway, only the near side can be reached. */
+  const nearSide = (dx: number, dz: number) => {
+    const across = hangsAcross(level, end);
+    const side = across ? Math.sign(to.z - Math.floor(end / width) * CELL) : Math.sign(to.x - end % width * CELL);
+    return !side || (across ? dz : dx) === side;
+  };
   const queue = [end];
   for (let i = 0; i < queue.length; i++) {
     const n = queue[i], x = n % width, z = (n - x) / width;
     if (steps[n] >= limit) break;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const next = n + dx + dz * width;
+      if (shut?.size && (shut.has(next) && !sound || n === end && shut.has(n) && !nearSide(dx, dz))) continue;
       if (x + dx < 0 || x + dx >= width || steps[next] !== -1 || tileBlocked(level, x + dx, z + dz, way) || !sound && full[next]) continue;
       // Stands themselves are only ever the start or the end of a walk.
       if (!sound && !full[n] && !(dx ? east[Math.min(n, next)] : south[Math.min(n, next)])) continue;

@@ -171,7 +171,7 @@ function cover(b: RoomBuilder, style: RoomStyle, rand: () => number) {
 }
 
 export type Rooms = ReturnType<typeof createRooms>;
-export function createRooms(level: Level, renderer: T.WebGLRenderer) {
+export function createRooms(level: Level, renderer: T.WebGLRenderer, light = false) {
   const { width, regions, regionAt, walls, portals } = level;
   const random = { seed: 4021 + level.plan.length }, rand = () => nextRandom(random);
   // A doorway is drawn with the room it leads to, and very long rooms are cut so the camera can skip their far end.
@@ -235,7 +235,9 @@ export function createRooms(level: Level, renderer: T.WebGLRenderer) {
     return entry.builder;
   };
 
-  const FLOOR_CUTS = [0, .14, .38, .62, .86, 1], WALL_CUTS = [0, .14, .5, .86, 1], RISE = [0, .13, .27, .62, .84, 1];
+  // Light and contact shadow are baked at these cuts; phones keep the ones along the edges and fewer between.
+  const FLOOR_CUTS = light ? [0, .15, .5, .85, 1] : [0, .14, .38, .62, .86, 1], WALL_CUTS = light ? [0, .15, .85, 1] : [0, .14, .5, .86, 1];
+  const RISE = light ? [0, .14, .3, .75, 1] : [0, .13, .27, .62, .84, 1];
   for (let tile = 0; tile < walls.length; tile++) {
     if (regionAt[tile] < 0) continue;
     const x = tile % width, z = (tile - x) / width, wx = x * CELL, wz = z * CELL;

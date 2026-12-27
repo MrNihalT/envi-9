@@ -73,7 +73,7 @@ test.describe("desktop", () => {
   });
 
   test("play draws within budget, and nothing is left to build once it starts", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("envi9-lockdown-night", "2"));
+    await page.addInitScript(() => localStorage.setItem("envi9-lockdown-progress", JSON.stringify({ unlocked: 6, night: 2 })));
     await play(page);
     const result = await page.evaluate(() => {
       type Spot = { x: number; z: number };
@@ -95,6 +95,52 @@ test.describe("desktop", () => {
     expect(result.calls).toBeLessThanOrEqual(160);
     expect(result.triangles).toBeLessThanOrEqual(120_000);
     expect(result.added).toBe(0);
+  });
+
+  test("winning opens the next night, and progress is still there after a reload", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("envi9-lockdown-best-story", "2619"));
+    await page.goto("/play.html");
+    await expect(page.getByRole("button", { name: "Night 2, Visiting Hours, locked" })).toBeDisabled();
+    await expect(page.getByText("Best before the update 2619")).toBeVisible();
+    await play(page);
+    await page.evaluate(() => {
+      const run = (window as unknown as { __lockdown: { run(): Run & { key: boolean; harley: object; level: { stops: { kind: string; x: number; z: number }[] } } } }).__lockdown.run();
+      const { x, z } = run.level.stops.find(stop => stop.kind === "X")!;
+      run.key = run.rescued = true;
+      Object.assign(run.player, { x, z }); Object.assign(run.harley, { x, z });
+    });
+    await page.keyboard.press("e");
+    await expect(page.getByRole("heading", { name: "Sweet escape." })).toBeVisible();
+    await page.getByRole("button", { name: "Play Night 2" }).click();
+    await page.waitForFunction(() => (window as unknown as { __lockdown?: { run(): { time: number; level: { night: number } } } }).__lockdown?.run().level.night === 2);
+    await page.goto("/play.html");
+    await expect(page.getByRole("heading", { name: /Night 2/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Night 3, Evidence Night, locked" })).toBeDisabled();
+    await page.getByRole("button", { name: "Night 1, Old Ward" }).click();
+    await expect(page.getByText(/· Best \d+/)).toBeVisible();
+  });
+
+  test("the full map zooms and moves without turning the player", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("envi9-lockdown-progress", JSON.stringify({ unlocked: 6, night: 6 })));
+    await play(page);
+    await expect(page.locator(".ld-mini")).toBeVisible();
+    await page.keyboard.press("m");
+    const map = page.getByLabel("Arkham floor plan").locator("canvas");
+    await expect(page.locator(".ld-mini")).toHaveCount(0);
+    const zoom = () => map.getAttribute("data-zoom").then(Number);
+    expect(await zoom()).toBe(1);
+    await page.keyboard.press("+");
+    expect(await zoom()).toBeGreaterThan(1.2);
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    expect(await zoom()).toBeGreaterThan(1.7);
+    const picture = () => map.evaluate(node => (node as HTMLCanvasElement).toDataURL().length + (node as HTMLCanvasElement).toDataURL().slice(-4000, -3000));
+    const before = await picture(), yaw = await read(page, run => run.yaw);
+    await map.focus();
+    await page.keyboard.press("ArrowUp"); await page.keyboard.press("ArrowUp"); await page.keyboard.press("ArrowUp");
+    expect(await picture()).not.toBe(before);
+    expect(await read(page, run => run.yaw)).toBe(yaw);
+    await page.mouse.wheel(0, -600);
+    await expect.poll(zoom).toBeGreaterThan(2.4);
   });
 
   test("settings are applied, saved and restored", async ({ page }) => {

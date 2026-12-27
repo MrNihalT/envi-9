@@ -1,4 +1,5 @@
 import type { Level, Portal } from "./level.ts";
+import { hangsAcross } from "./nav.ts";
 import { CELL, tileOf, wrapAngle, type Point } from "./space.ts";
 
 /** One chain of openings from a region to another, short enough that a straight line fits through all of them. */
@@ -61,9 +62,16 @@ export function visibleRegions(level: Level, eye: Point, yaw: number, half: numb
   const open = half >= 1.5;
   for (const { to, portals } of viewsFor(level)[from]) {
     if (result.has(to)) continue;
-    let low = -half, high = half, clear = true;
+    let low = -half, high = half, clear = true, last = -1;
     for (const p of portals) {
-      if (shut?.has(p.tile)) { clear = false; break; }
+      if (shut?.has(p.tile)) {
+        // A closed door shows its near side: only what lies past the middle of the doorway is hidden.
+        const x = p.tile % level.width * CELL, z = Math.floor(p.tile / level.width) * CELL;
+        const inside = level.regionAt[p.tile] === from;
+        const beyond = hangsAcross(level, p.tile) ? (p.az - z) * (eye.z - z) < 0 : (p.ax - x) * (eye.x - x) < 0;
+        if (last === p.tile || inside && beyond) { clear = false; break; }
+      }
+      last = p.tile;
       if (open) continue;
       // Standing in the opening itself: it hides nothing.
       const along = Math.max(0, Math.min(1, ((eye.x - p.ax) * (p.bx - p.ax) + (eye.z - p.az) * (p.bz - p.az)) / ((p.bx - p.ax) ** 2 + (p.bz - p.az) ** 2)));

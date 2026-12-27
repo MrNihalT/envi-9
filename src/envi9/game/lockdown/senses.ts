@@ -86,14 +86,22 @@ export const NOISE = { crouch: .7, walk: 3.4, sprint: 11.5, decoy: 32 } as const
 export function soundRange(level: Level, from: Point, to: Point, way: Passage, most: number) {
   const straight = distance(from, to);
   if (straight > most) return Infinity;
-  const air = { ...way, gate: true, vents: true };
+  const air = { gate: true, vents: true, shut: way.shut };
   if (sightClear(level, from, to, air)) return straight;
-  const limit = Math.ceil(most / CELL) + 1, end = tileOf(from.z) * level.width + tileOf(from.x);
-  const open = flood(level, to, air, limit, true)[end];
-  let path = open < 0 ? Infinity : open * CELL;
-  if (way.shut?.size && path > most) {
-    const through = flood(level, to, { gate: true, vents: true }, limit, true)[end];
-    if (through >= 0) path = Math.min(path, through * CELL + 6);
+  const limit = Math.ceil(most / CELL) + 1, tile = tileOf(from.z) * level.width + tileOf(from.x);
+  const steps = flood(level, to, { gate: true, vents: true }, limit, true)[tile];
+  if (steps < 0) return Infinity;
+  // Every closed door between the two rooms swallows some of it.
+  const muffled = way.shut?.size && !sightClear(level, from, to, { gate: true, vents: true }) ? doorsBetween(level, from, to, way.shut) : way.shut?.size ? 1 : 0;
+  return Math.max(straight, steps * CELL - CELL * .5) + muffled * 6;
+}
+/** Closed doors that touch the shortest way between two places. */
+function doorsBetween(level: Level, from: Point, to: Point, shut: ReadonlySet<number>) {
+  const steps = flood(level, to, { gate: true, vents: true }, Infinity, true), { width } = level;
+  let n = tileOf(from.z) * width + tileOf(from.x), doors = 0;
+  for (let i = steps[n]; i > 0; i--) {
+    if (shut.has(n)) doors++;
+    n = [n + 1, n - 1, n + width, n - width].find(m => steps[m] === i - 1) ?? n;
   }
-  return Math.max(straight, path - CELL * .5);
+  return doors;
 }

@@ -103,7 +103,7 @@ test("There is a warning first, and full suspicion takes at least a second", () 
 test("Curious, investigate, chase, search and return follow one another, each with a line", () => {
   const run = spotted(7), moods = [], lines = new Set();
   let calm = 0;
-  steps(run, 40, () => {
+  steps(run, 70, () => {
     if (moods.at(-1) !== run.mood) moods.push(run.mood);
     if (run.cue.who === "Batman") lines.add(run.cue.text);
     // Once the chase is on, the Joker slips out of the building's reach.

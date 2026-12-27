@@ -1,5 +1,7 @@
+import { hangsAcross } from "./nav";
 import type { Level } from "./level";
 import type { Run } from "./model";
+import { footpath } from "./state";
 import { gateOpen, nextObjective, route } from "./model";
 import { CELL, type Point } from "./space";
 
@@ -31,12 +33,33 @@ function plan(level: Level) {
 const centre = (value: number) => (value / CELL + .5) * PLAN_TILE;
 
 /** Paints the plan in tile space; the caller sets the scale and turn first. `turn` keeps the lettering upright. */
-export function paintPlan(ctx: CanvasRenderingContext2D, run: Run, turn: number, zoom: number, guidance: Point[]) {
+export function paintPlan(ctx: CanvasRenderingContext2D, run: Run, turn: number, zoom: number, guidance: Point[], names = false) {
   const { level } = run, size = Math.max(1, 13 / zoom / PLAN_TILE * 1.6);
   ctx.drawImage(plan(level), 0, 0);
   if (!gateOpen(run)) {
     const gate = level.stops.find(stop => stop.kind === "G")!;
     ctx.fillStyle = "#b65482"; ctx.fillRect(gate.id % level.width * PLAN_TILE, Math.floor(gate.id / level.width) * PLAN_TILE, PLAN_TILE, PLAN_TILE);
+  }
+  for (const door of level.doors) if (run.shut.has(door.tile)) {
+    const x = centre(door.x), z = centre(door.z), wide = hangsAcross(level, door.tile);
+    ctx.fillStyle = "#c79b58"; ctx.fillRect(x - (wide ? 16 : 3), z - (wide ? 3 : 16), wide ? 32 : 6, wide ? 6 : 32);
+  }
+  for (const tile of run.sealed) {
+    const x = tile % level.width * PLAN_TILE, z = Math.floor(tile / level.width) * PLAN_TILE;
+    ctx.fillStyle = "#d8584e"; ctx.fillRect(x, z, PLAN_TILE, PLAN_TILE);
+    ctx.strokeStyle = "#2a1214"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x + 6, z + 6); ctx.lineTo(x + 26, z + 26); ctx.moveTo(x + 26, z + 6); ctx.lineTo(x + 6, z + 26); ctx.stroke();
+  }
+  if (names) {
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `700 ${Math.min(30, 10.5 / zoom)}px "Barlow Condensed", sans-serif`;
+    for (const { name, rect: [x0, z0, x1, z1], doorway } of level.regions) {
+      if (doorway || name === "Cell 09") continue;
+      const words = x1 - x0 < 9 ? name.split(" ") : [name], line = Math.min(30, 10.5 / zoom);
+      words.forEach((word, i) => {
+        const y = ((z0 + z1) / 2 + .5) * PLAN_TILE + (i - (words.length - 1) / 2) * line;
+        ctx.strokeStyle = "#121b1ecc"; ctx.lineWidth = line * .3; ctx.lineJoin = "round"; ctx.strokeText(word, ((x0 + x1) / 2 + .5) * PLAN_TILE, y);
+        ctx.fillStyle = "#cdd8c6"; ctx.fillText(word, ((x0 + x1) / 2 + .5) * PLAN_TILE, y);
+      });
+    }
   }
   if (guidance.length) {
     ctx.beginPath(); ctx.moveTo(centre(run.player.x), centre(run.player.z));
@@ -51,7 +74,7 @@ export function paintPlan(ctx: CanvasRenderingContext2D, run: Run, turn: number,
     ctx.save();
     ctx.translate(centre(stop.x), centre(stop.z)); ctx.rotate(turn); ctx.scale(size, size);
     const now = stop.kind === active;
-    if (now) { ctx.fillStyle = "#ebcb8e"; ctx.fillRect(-11, -11, 22, 22); }
+    ctx.fillStyle = now ? "#ebcb8e" : "#121b1ed9"; ctx.fillRect(-11, -11, 22, 22);
     ctx.font = "bold 18px monospace"; ctx.fillStyle = now ? "#152124" : "#e6dac7"; ctx.fillText(icon, 0, 1);
     ctx.restore();
   }
@@ -67,11 +90,11 @@ export function createGuide() {
   let key = "", path: Point[] = [];
   return (run: Run) => {
     const next = nextObjective(run).kind;
-    const now = `${Math.round(run.player.x / CELL)},${Math.round(run.player.z / CELL)},${next},${run.rescued}`;
+    const now = `${Math.round(run.player.x / CELL)},${Math.round(run.player.z / CELL)},${next},${run.rescued},${run.sealed.size}`;
     if (now !== key) {
       key = now;
       const goal = run.level.stops.find(stop => stop.kind === next);
-      path = goal ? route(run.player, goal, gateOpen(run), run.level) : [];
+      path = goal ? route(run.player, goal, footpath(run), run.level) : [];
     }
     return path;
   };

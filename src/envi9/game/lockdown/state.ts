@@ -1,4 +1,5 @@
 import type { Contract, Level, Task, TaskKind } from "./level.ts";
+import type { DoorState } from "./doors.ts";
 import type { Mover } from "./movement.ts";
 import type { Passage } from "./nav.ts";
 import type { Reason } from "./senses.ts";
@@ -31,8 +32,11 @@ export type Run = Mover & {
   /** The flashlight, as the guards see it. */
   light: boolean;
   key: boolean; power: boolean; camerasOff: boolean; rescued: boolean; used: Set<number>; cards: number;
-  /** Tiles closed by doors or shutters right now. */
-  shut: Set<number>;
+  doors: DoorState[];
+  /** Doorways closed right now, by a door or a shutter, and those closed for good by a shutter. */
+  shut: Set<number>; sealed: Set<number>;
+  /** Seconds spent pushing against a closed door. */
+  pushing: number;
   checkpoint: Checkpoint | null; assisted: boolean;
 
   /** Batman's suspicion, 0 to 1, and its highest value so far. */
@@ -55,6 +59,8 @@ export type Run = Mover & {
 export const gateOpen = ({ rescued }: Pick<Run, "rescued">) => rescued;
 /** What is open to someone on foot. */
 export const passage = (run: Pick<Run, "rescued" | "shut">): Passage => ({ gate: gateOpen(run), shut: run.shut });
+/** What is open to someone who opens doors on the way: only shutters stop them. */
+export const footpath = (run: Pick<Run, "rescued" | "sealed">): Passage => ({ gate: gateOpen(run), shut: run.sealed });
 /** How well lit a spot is, from 0 to 1. Dark wings and Blackout make the Joker harder to notice. */
 export function litAt(run: Pick<Run, "level" | "power" | "contract">, p: Point) {
   const region = run.level.regions[run.level.regionAt[tileOf(p.z) * run.level.width + tileOf(p.x)]];

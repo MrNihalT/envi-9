@@ -1,5 +1,5 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
-import { chargesLeft, clamp, command, cornerSide, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, REASONS, restartRun, route, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
+import { chargesLeft, clamp, command, cornerSide, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, promptFor, REASONS, restartRun, route, step, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 import { CAPTURE_CELL_MS, CAPTURE_DURATION_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
 import { createCell } from "./cell";
@@ -7,6 +7,8 @@ import { createSound } from "./sound";
 import { createClock } from "./clock";
 import { createPace } from "./pace";
 import { DEFAULTS, type Settings } from "./settings";
+import { LESSON_SECONDS, lessonFor, type Lesson } from "./lessons";
+import { roomAt, tasksOf } from "./model";
 
 /** Whoever is closest to raising trouble, for the suspicion meter. */
 function keenest(run: Run) {
@@ -16,11 +18,9 @@ function keenest(run: Run) {
   return best;
 }
 /** What the screen shows. Everything here is a plain value, so unchanged parts of the HUD are left alone. */
-export function view(run: Run, torch = true, capturing = false, captureStage: "hall" | "cell" | null = null) {
+export function view(run: Run, torch = true, capturing = false, captureStage: "hall" | "cell" | null = null, lesson: Lesson | null = null) {
   const sense = patrolSense(run);
-  const target = targetAt(run);
-  const prompt = target?.kind === "G" && (!run.key || run.contract === "blackout" && !run.power) ? "Inspect Cell 09" :
-    target?.kind === "F" && !run.key ? "Inspect the locked relay" : target?.name ?? "";
+  const prompt = promptFor(run);
   const { total } = getScore(run), watcher = keenest(run);
   return {
     phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: Math.floor(run.time), capturing, captureStage,
@@ -35,18 +35,19 @@ export function view(run: Run, torch = true, capturing = false, captureStage: "h
     reason: run.reason && (watcher.visible || run.alert > 0 || run.heardUntil > run.time) ? REASONS[run.reason] : "", heard: !run.visible && run.reason === "noise" && run.heardUntil > run.time,
     peek: cornerSide(run),
     gadgetReady: gadgetReady(run),
-    prompt,
+    prompt, lesson, place: roomAt(run.level, run.player), current: nextObjective(run).kind, done: tasksOf(run).indexOf(nextObjective(run).kind),
+    sealed: run.sealed.size,
     message: run.messageUntil > run.time ? run.message : "",
     score: total, room: nextObjective(run).room, task: nextObjective(run).task,
   };
 }
 export type Hud = ReturnType<typeof view>;
-export type Setup = { contract: Contract; night: number; audio: AudioContext | null };
+export type Setup = { contract: Contract; night: number; teach?: boolean; audio: AudioContext | null };
 export type Hooks = { onHud(hud: Hud): void; onReady(): void; onLost(): void };
 const freshSeed = () => Math.floor(Math.random() * 2 ** 31);
 const idle: Input = { forward: 0, strafe: 0, sprint: false };
 
-export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Setup, hooks: Hooks) {
+export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audio }: Setup, hooks: Hooks) {
   const phone = matchMedia("(pointer: coarse)").matches || innerWidth < 720;
   let settings: Settings = DEFAULTS;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -62,6 +63,8 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
   let lookX = 0, lookY = 0;
   let lastBoot = 0, lastCue = 0, lastSpotted = 0, lastPace = 0, pulseAt = 0;
   let touchYaw = 0, touchPitch = 0;
+  const taught = new Set<Lesson>();
+  let lesson: Lesson | null = null, lessonUntil = 0;
   const pace = createPace(), clock = createClock();
   const nextInput = () => ({ ...input, light: torch });
   const sound = createSound(audio);
@@ -75,7 +78,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
     world.draw(clock.view(run), reduced.matches, settings.bob, dt, torch, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
   };
   const cellShot = () => cell !== null && captureElapsed >= CAPTURE_DURATION_MS;
-  const emit = () => hooks.onHud(view(run, torch, capturing, capturing ? (cellShot() ? "cell" : "hall") : null));
+  const emit = () => hooks.onHud(view(run, torch, capturing, capturing ? (cellShot() ? "cell" : "hall") : null, lesson));
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h || !world) return;
@@ -167,7 +170,12 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
       lastDraw = now;
     }
     if (now - lastHud > 83) {
-      const hud = view(run, torch);
+      if (teach) {
+        if (run.time > lessonUntil) lesson = null;
+        const due = lessonFor(run, taught);
+        if (due && !lesson) { lesson = due; taught.add(due); lessonUntil = run.time + LESSON_SECONDS; }
+      }
+      const hud = view(run, torch, false, null, lesson);
       if (!hud.distraction && hud.threat && run.time >= pulseAt) {
         sound.heartbeat(hud.threat === 2);
         pulseAt = run.time + (hud.threat === 2 ? .72 : 1.23);
@@ -304,6 +312,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
     restart(fresh = false) {
       stop(); run = restartRun(run, fresh); clock.reset();
       capturing = false;
+      lesson = null; lessonUntil = 0;
       lastBoot = 0; lastCue = 0; lastSpotted = 0; lastPace = 0; pulseAt = 0;
       sound.silence();
       redraw(1); emit(); start();

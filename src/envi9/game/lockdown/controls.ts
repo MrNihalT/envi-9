@@ -15,6 +15,8 @@ type Hooks = {
   state(): ControlState;
   settings(): Settings;
   toggleMap(): void;
+  /** Zooms the open map: 1 in, -1 out, 0 back to the player. */
+  zoomMap?(way: number): void;
   onLock(locked: boolean): void;
   onSprint(on: boolean): void;
   onCrouch(on: boolean): void;
@@ -102,6 +104,7 @@ export function createControls(canvas: HTMLCanvasElement, hooks: Hooks) {
     }
     if (hooks.state() !== "playing" || event.altKey || event.metaKey || event.ctrlKey) return;
     if (HELD.has(key)) { event.preventDefault(); keys.add(key); apply(); return; }
+    if (key === "=" || key === "+" || key === "-" || key === "0") { hooks.zoomMap?.(key === "-" ? -1 : key === "0" ? 0 : 1); return; }
     if (event.repeat) return;
     const game = hooks.game();
     if (key === "e") game?.use();

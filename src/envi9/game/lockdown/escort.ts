@@ -1,7 +1,7 @@
 import { walk } from "./guards.ts";
 import { fits, settle, tileBlocked } from "./nav.ts";
 import { at, distance, heading, tileOf, wrapAngle, type Point } from "./space.ts";
-import { passage, say, type Run } from "./state.ts";
+import { footpath, passage, say, type Run } from "./state.ts";
 
 /** Harley: she follows or waits, copies the Joker's crouch, and always makes way for him. */
 const FOLLOW = { start: 1.75, stop: 1.3 } as const;
@@ -20,7 +20,7 @@ function outOfDoorway(run: Run) {
   const { harley, level, player } = run, x = tileOf(harley.x), z = tileOf(harley.z);
   let best: Point | null = null, least = Infinity;
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    if (tileBlocked(level, x + dx, z + dz, passage(run))) continue;
+    if (tileBlocked(level, x + dx, z + dz, footpath(run))) continue;
     const p = at(x + dx, z + dz);
     const cost = distance(p, harley) + (distance(p, player) < 1 ? 5 : 0);
     if (cost < least) { least = cost; best = p; }

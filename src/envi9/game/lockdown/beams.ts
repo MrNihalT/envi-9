@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Level } from "./level";
 import type { Workshop } from "./meshWorkshop";
-import { tileBlocked, type Passage } from "./nav";
+import { hangsAcross, tileBlocked, type Passage } from "./nav";
 import { CELL, tileOf } from "./space";
 
 /** How far a level ray gets before a wall, a closed door or its full length. */
@@ -16,6 +16,12 @@ export function rayLength(level: Level, x: number, z: number, yaw: number, most:
     if (next >= most) return most;
     if (ax < az) { tx += sx; ax += gx; } else { tz += sz; az += gz; }
     if (tileBlocked(level, tx, tz, way)) return next;
+    if (way.shut?.has(tz * level.width + tx)) {
+      // The door stands in the middle of its tile.
+      const cx = tx * CELL, cz = tz * CELL;
+      const d = hangsAcross(level, tz * level.width + tx) ? (cz - z) / dz : (cx - x) / dx;
+      if (d > 0) return Math.min(most, d);
+    }
   }
   return most;
 }

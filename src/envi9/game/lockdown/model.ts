@@ -1,5 +1,6 @@
+import { doorAt, doorInWay, hangDoors, stepDoors, toggleDoor } from "./doors.ts";
 import { command as commandHarley, stepHarley } from "./escort.ts";
-import { keepApart, lureBatman, placeBatman, stepBatman, stepCamera, stepOrderly } from "./guards.ts";
+import { keepApart, lureBatman, makeNoise, placeBatman, stepBatman, stepCamera, stepOrderly } from "./guards.ts";
 import type { Contract, Level, Task, TaskKind } from "./level.ts";
 import { movePlayer, peekSide, type Input } from "./movement.ts";
 import { blockedAt, findRoute, flood, settle, sightClear, type Way } from "./nav.ts";
@@ -7,7 +8,7 @@ import { levelFor } from "./nights.ts";
 import { limitFor } from "./score.ts";
 import { NOISE, soundRange } from "./senses.ts";
 import { at, distance, forward, heading, nextRandom, tileOf, wrapAngle, type Point } from "./space.ts";
-import { passage, roomOf, say, stopOf, tell, type Run } from "./state.ts";
+import { footpath, passage, roomOf, say, stopOf, tell, type Run } from "./state.ts";
 
 export { CELL, clamp, distance, heading, wrapAngle, type Point } from "./space.ts";
 export { levelFor, NIGHTS } from "./nights.ts";
@@ -45,7 +46,7 @@ export function makeRun(contract: Contract = "story", night: number | Level = 1,
   const run: Run = {
     level, phase: "playing", contract, time: 0, limit: limitFor(level, contract), random: { seed },
     player: { ...level.start }, yaw: 0, pitch: 0, velocity: { x: 0, z: 0 }, motion: 0, sprint: false, crouched: false, stance: 0, lean: 0, paces: 0, light: false,
-    key: false, power: false, camerasOff: false, rescued: false, used: new Set(), cards: 0, shut: new Set(), checkpoint: null, assisted: false,
+    key: false, power: false, camerasOff: false, rescued: false, used: new Set(), cards: 0, doors: [], shut: new Set(), sealed: new Set(), pushing: 0, checkpoint: null, assisted: false,
     alert: 0, peak: 0, visible: false, spotted: false, reason: null, heardUntil: 0, spottings: 0, exposed: 0,
     bat: { ...level.start, ...walker, loop: 0, beat: 0 }, mood: "patrol", moodSince: 0, focus: null, spots: [], waitUntil: 0,
     staff: (level.orderlies ?? []).map((loop, i) => ({ ...at(...loop[0]), ...walker, loop: i, beat: 1 % loop.length, ...calm, state: "patrol" as const, until: 0, focus: null })),
@@ -56,6 +57,7 @@ export function makeRun(contract: Contract = "story", night: number | Level = 1,
     puff: null, puffUntil: 0, smoke: null, smokeUntil: 0,
     message: "", messageUntil: 0, cue: { who: "", text: "", id: 0, until: 0 },
   };
+  hangDoors(run);
   placeBatman(run);
   return run;
 }
@@ -67,7 +69,7 @@ export function restartRun(previous: Run, fresh: boolean) {
   Object.assign(run, { key: saved.key, power: saved.power, camerasOff: saved.camerasOff, cards: saved.cards, yaw: saved.yaw, assisted: true, checkpoint: saved });
   run.used = new Set(saved.used);
   run.player = { ...saved.player };
-  settle(run.level, run.player, .32, false);
+  settle(run.level, run.player, .32, passage(run));
   if (saved.used.some(id => id === stopOf(run, "G")?.id)) { run.rescued = true; closeShutters(run); }
   placeBatman(run);
   tell(run, `Checkpoint · ${nextObjective(run).task}.`);
@@ -119,7 +121,7 @@ export function targetAt(run: Run) {
 export function interact(run: Run) {
   if (run.phase !== "playing") return;
   const task = targetAt(run);
-  if (!task) return;
+  if (!task) return workDoor(run);
   const { kind } = task;
   if (kind === "F" && !run.key) return tell(run, `The relay is locked. Find the Cell 09 key in ${roomOf(run, "K")}.`);
   if (kind === "S" && !run.key) return tell(run, `The console is locked. Find the Cell 09 key in ${roomOf(run, "K")}.`);
@@ -158,6 +160,30 @@ export function interact(run: Run) {
     player: { ...run.player }, yaw: run.yaw, used: [...run.used], key: run.key, power: run.power, camerasOff: run.camerasOff, cards: run.cards,
   };
 }
+/** Opens or closes the door in front. Crouching does it without a sound. */
+function workDoor(run: Run) {
+  const id = doorAt(run);
+  if (id < 0) return;
+  const carry = toggleDoor(run, id, run.crouched);
+  if (!carry) return tell(run, "Someone is standing in the doorway.");
+  makeNoise(run, run.level.doors[id], carry);
+}
+/** What pressing Interact would do right now, in words. */
+export function promptFor(run: Run) {
+  const target = targetAt(run);
+  if (target) return target.kind === "G" && nextObjective(run).kind !== "G" ? "Inspect Cell 09" : (target.kind === "F" || target.kind === "S") && !run.key ? `Inspect the locked ${target.kind === "F" ? "relay" : "console"}` : target.name;
+  const id = doorAt(run);
+  return id < 0 ? "" : `${run.doors[id].open ? "Close" : "Open"} the door${run.crouched ? " quietly" : ""}`;
+}
+/** Walking into a closed door shoves it open, with the noise that makes. */
+function shoulder(run: Run, input: Input, dt: number) {
+  const dir = forward(run.yaw), dx = dir.x * input.forward - dir.z * input.strafe, dz = dir.z * input.forward + dir.x * input.strafe;
+  const id = Math.hypot(dx, dz) > .3 ? doorInWay(run, run.player, dx, dz, .52) : -1;
+  run.pushing = id < 0 ? 0 : run.pushing + dt;
+  if (run.pushing < .22) return;
+  run.pushing = 0;
+  makeNoise(run, run.level.doors[id], toggleDoor(run, id, run.crouched) * (run.sprint ? 2 : 1));
+}
 function callBatman(run: Run) {
   if (!run.key) return tell(run, `Find the Cell 09 key in ${roomOf(run, "K")} before making the call.`);
   if (run.untilLured > run.time && run.lure === run.level.call) return tell(run, "Batman is already checking the false call.");
@@ -178,12 +204,12 @@ export function closeShutters(run: Run) {
   while (left.length && closed < most) {
     const [x, z] = left.splice(Math.floor(nextRandom(run.random) * left.length), 1)[0];
     const tile = z * level.width + x;
-    if (run.shut.has(tile) || bodies.some(p => tileOf(p.x) === x && tileOf(p.z) === z)) continue;
-    run.shut.add(tile);
-    const steps = flood(level, stopOf(run, "X")!, passage(run));
+    if (run.sealed.has(tile) || bodies.some(p => tileOf(p.x) === x && tileOf(p.z) === z)) continue;
+    run.sealed.add(tile);
+    const steps = flood(level, stopOf(run, "X")!, footpath(run));
     const open = level.regions.every(region => region.doorway || region.tiles.some(t => steps[t] >= 0)) &&
-      bodies.every(p => findRoute(level, p, stopOf(run, "X")!, passage(run)).length > 0);
-    if (open) closed++; else run.shut.delete(tile);
+      bodies.every(p => findRoute(level, p, stopOf(run, "X")!, footpath(run)).length > 0);
+    if (open) { closed++; run.shut.add(tile); } else run.sealed.delete(tile);
   }
   return closed;
 }
@@ -233,6 +259,8 @@ export function step(run: Run, input: Input, dt: number) {
   if (run.time >= run.limit) { run.phase = "timeout"; return; }
   run.light = !!input.light;
   movePlayer(run, input, passage(run), dt);
+  shoulder(run, input, dt);
+  stepDoors(run, dt);
   stepBatman(run, dt);
   // Read afresh: Batman may just have ended the run.
   if ((run as Run).phase !== "playing") return;

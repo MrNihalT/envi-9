@@ -2,6 +2,7 @@ import * as T from "three";
 import { distance, eyeHeight, gateOpen, heading, nextObjective, passage, tasksOf, wrapAngle, type Mood, type Run } from "./model";
 import { createBeam } from "./beams";
 import { CAMERA, ORDERLY } from "./guards";
+import { createDoorways } from "./doorways";
 import type { Level } from "./level";
 import { headOf } from "./movement";
 import { sightClear } from "./nav";
@@ -16,11 +17,11 @@ import { createCamera, createCard, createCellGate, createConsole, createExit, cr
 /** How each of Batman's moods stands. */
 const POSTURE = { patrol: "calm", return: "calm", curious: "search", investigate: "alert", chase: "alert", search: "search" } as const satisfies Record<Mood, string>;
 /** Past this distance a figure is drawn with its simpler model. The gap keeps it from flicking between the two. */
-const FAR = { on: 10.5, off: 9.5 };
+const FAR = { fine: 10.5, light: 6.5, gap: 1 };
 type Figure = ReturnType<typeof createFigure>;
 
 /** One character: a detailed model, and a plain one that takes over when it is far away. */
-function createActor(near: Workshop, coarse: Workshop, scene: T.Object3D, role: Role) {
+function createActor(near: Workshop, coarse: Workshop, scene: T.Object3D, role: Role, reach: number) {
   const root = new T.Group();
   scene.add(root);
   const models: Figure[] = [createFigure(near, root, role), createFigure(coarse, root, role)];
@@ -34,7 +35,7 @@ function createActor(near: Workshop, coarse: Workshop, scene: T.Object3D, role: 
     show(visible: boolean, range: number, light: number) {
       root.visible = visible;
       if (!visible) return;
-      far = range > (far ? FAR.off : FAR.on);
+      far = range > (far ? reach - FAR.gap : reach);
       models[0].root.visible = !far; models[1].root.visible = far;
       models[far ? 1 : 0].paint.color.setScalar(light);
     },
@@ -52,7 +53,7 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
   const camera = new T.PerspectiveCamera(61, 1, .075, 58);
   camera.rotation.order = "YXZ";
   scene.add(camera);
-  const rooms = createRooms(level, renderer);
+  const rooms = createRooms(level, renderer, phone);
   scene.add(rooms.group);
 
   const glowMap = shop.texture(64, 64, ctx => {
@@ -70,6 +71,7 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
   scene.add(hemi, global);
 
   const gate = createCellGate(shop, scene, level);
+  const doorways = createDoorways(shop, scene, level);
   const items = level.stops.map(task => {
     const root = new T.Group(); root.position.set(task.x, 0, task.z);
     const { kind } = task;
@@ -84,9 +86,10 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
     return { root, beacon, task, item, relay, intercom, region: regionOf(level, task) };
   });
 
-  const batman = createActor(shop, plainShop, scene, "batman");
-  const harley = createActor(shop, plainShop, scene, "harley");
-  const staff = (level.orderlies ?? []).map(() => ({ actor: createActor(shop, plainShop, scene, "orderly"), beam: createBeam(shop, scene) }));
+  const reach = phone ? FAR.light : FAR.fine;
+  const batman = createActor(shop, plainShop, scene, "batman", reach);
+  const harley = createActor(shop, plainShop, scene, "harley", reach);
+  const staff = (level.orderlies ?? []).map(() => ({ actor: createActor(shop, plainShop, scene, "orderly", phone ? 4 : reach), beam: createBeam(shop, scene) }));
   const cameras = level.cameraSpots.map(spot => {
     const model = createCamera(shop, scene);
     model.root.position.set(spot.x, 2.75, spot.z); model.root.rotation.y = spot.base;
@@ -231,6 +234,7 @@ export function createWorld(renderer: T.WebGLRenderer, level: Level, phone = fal
       const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect)) + Math.abs(camera.rotation.x) * .8 + .06;
       const visible = visibleRegions(level, camera.position, camera.rotation.y, half, run.shut);
       rooms.draw(visible, run.time, reduced, room => roomLight(run, room));
+      doorways.draw(run, visible, dt, reduced);
       const batRange = distance(run.player, run.bat);
       batman.show(capture !== undefined || inSight(visible, run.bat.x, run.bat.z, run.shut), batRange, lightAt(run, run.bat));
       if (batman.root.visible && capture === undefined) batman.pose({

@@ -30,7 +30,7 @@ function replay(night, seed, fps, recording) {
   return run;
 }
 /** Everything the rules know, except the level tables they all share. */
-const facts = ({ level, ...run }) => { assert.ok(level); return JSON.stringify({ ...run, used: [...run.used], shut: [...run.shut] }); };
+const facts = ({ level, ...run }) => { assert.ok(level); return JSON.stringify({ ...run, used: [...run.used], shut: [...run.shut], sealed: [...run.sealed] }); };
 
 test("One level, seed and recording give the same result at 30, 60 and 144 frames a second", () => {
   for (const { night } of NIGHTS) for (const seed of [3, 77]) {

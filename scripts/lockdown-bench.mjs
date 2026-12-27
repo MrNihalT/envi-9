@@ -34,7 +34,7 @@ async function measure(device, night) {
   const page = await browser.newPage(DEVICES[device]);
   await page.addInitScript(level => {
     const { localStorage } = window;
-    try { localStorage.setItem("envi9-lockdown-night", String(level)); localStorage.setItem("envi9-lockdown-muted", "1"); } catch { /* Defaults apply. */ }
+    try { localStorage.setItem("envi9-lockdown-progress", JSON.stringify({ unlocked: 6, night: level })); localStorage.setItem("envi9-lockdown-muted", "1"); } catch { /* Defaults apply. */ }
   }, night);
   await page.goto(url);
   await page.getByRole("button", { name: /^Play/ }).last().click();

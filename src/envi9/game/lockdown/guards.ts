@@ -1,9 +1,10 @@
+import { openAhead } from "./doors.ts";
 import type { Contract, Level } from "./level.ts";
 import { headOf } from "./movement.ts";
 import { findRoute, flood, settle, sightClear } from "./nav.ts";
 import { look, NOISE, soundRange, type Eye, type Sight } from "./senses.ts";
 import { at, CELL, clamp, distance, heading, nextRandom, tileOf, wrapAngle, type Point } from "./space.ts";
-import { litAt, passage, roomAt, say, stopOf, type Camera, type Guard, type Mood, type Orderly, type Run, type Walker, type Watch } from "./state.ts";
+import { footpath, litAt, passage, roomAt, say, stopOf, type Camera, type Guard, type Mood, type Orderly, type Run, type Walker, type Watch } from "./state.ts";
 
 /** Batman, the orderlies and the cameras. Pure rules, stepped 60 times a second. */
 type Nature = Sight & { walk: number; hurry: number; chase: number; hearing: number };
@@ -41,13 +42,14 @@ export const stepLength = (speed: number) => .66 + Math.max(0, speed - 2) * .21;
 export function walk(run: Run, actor: Walker, goal: Point, speed: number, dt: number) {
   if (run.time >= actor.replansAt && (!actor.goal || distance(actor.goal, goal) > .8 || !actor.path.length)) {
     actor.goal = { x: goal.x, z: goal.z };
-    actor.path = findRoute(run.level, actor, goal, passage(run));
+    actor.path = findRoute(run.level, actor, goal, footpath(run));
     actor.replansAt = run.time + .35;
   }
   while (actor.path.length && distance(actor, actor.path[0]) < .095) actor.path.shift();
   if (!actor.path.length) return 0;
   const target = actor.path[0], d = distance(actor, target);
   face(actor, heading(actor, target), 10, dt);
+  if (openAhead(run, actor, target)) return 0;
   const step = Math.min(d, speed * dt);
   actor.x += (target.x - actor.x) * step / d;
   actor.z += (target.z - actor.z) * step / d;
@@ -120,7 +122,7 @@ function hidingPlaces(level: Level) {
 }
 /** Two likely hiding places near where the Joker was last known to be, away from the exit and the cell. */
 function nearbySpots(run: Run, from: Point) {
-  const { level } = run, steps = flood(level, from, passage(run), 7);
+  const { level } = run, steps = flood(level, from, footpath(run), 7);
   const doors = [stopOf(run, "X"), stopOf(run, "G")];
   const near = hidingPlaces(level).filter(p => {
     const d = steps[tileOf(p.z) * level.width + tileOf(p.x)];
@@ -137,6 +139,16 @@ function setMood(run: Run, mood: Mood) {
   if (LINES[mood]) say(run, "Batman", LINES[mood]);
 }
 const beatOf = (guard: Guard, loops: Level["patrols"]) => { const loop = loops[guard.loop]; return at(...loop[guard.beat % loop.length]); };
+/** A sudden sound: guards close enough to make it out go and see, and the rest only turn their heads. */
+export function makeNoise(run: Run, from: Point, carry: number) {
+  const heard = (guard: Point) => 1 - soundRange(run.level, from, guard, passage(run), carry) / carry;
+  const loud = heard(run.bat);
+  if (loud > 0 && !run.visible && run.mood !== "chase") {
+    if (loud > .3) dispatch(run, from);
+    else if (run.mood === "patrol" || run.mood === "return") { run.focus = { x: from.x, z: from.z }; setMood(run, "curious"); run.waitUntil = run.time + 1.4; }
+  }
+  for (const guard of run.staff) if (guard.state === "patrol" && heard(guard) > 0) { guard.state = "curious"; guard.focus = { x: from.x, z: from.z }; guard.until = run.time + 3; }
+}
 /** Sends Batman to a place. Louder news replaces quieter news. */
 export function dispatch(run: Run, to: Point) {
   run.focus = { x: to.x, z: to.z };

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { ArrowLeftRight, ArrowDownToLine, ArrowRight, ClipboardList, CloudFog, Crosshair, Flashlight, Footprints, Hand, LogOut, Map as MapIcon, Pause, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { launch, view, type Game, type Hud } from "./engine";
-import { KIT, makeRun, type Contract } from "./model";
+import { KIT, levelFor, makeRun, tasksOf, type Contract } from "./model";
+import type { Lesson } from "./lessons";
 import { createStore, useFields, type Store } from "./store";
-import FloorPlan from "./FloorPlan";
+import FloorPlan, { MiniMap, type MapHandle } from "./FloorPlan";
 import ObjectivePointer from "./ObjectivePointer";
 import { CAPTURE_DURATION_MS } from "./captureTiming";
 import { createControls, type Controls, type ControlState } from "./controls";
@@ -12,10 +13,6 @@ import SettingsPanel from "./SettingsPanel";
 import bustedArt from "./busted-art.webp";
 
 const format = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-const recordKey = (contract: Contract) => `envi9-lockdown-best-${contract}`;
-function readBest(contract: Contract) {
-  try { return Number(localStorage.getItem(recordKey(contract))) || 0; } catch { return 0; }
-}
 
 type HudStore = { store: Store<Hud> };
 function Timer({ store }: HudStore) {
@@ -51,13 +48,27 @@ function Sense({ store }: HudStore) {
   const { direction } = useFields(store, "direction");
   return <div className="ld-sense" aria-hidden="true" data-direction={direction ?? "unknown"}><i /><i /><i /><i /></div>;
 }
-function Objectives({ store }: HudStore) {
-  const { key, power, rescued, contract } = useFields(store, "key", "power", "rescued", "contract");
-  const item = (done: boolean, name: string) => <li data-done={done || undefined}>{done ? "✓" : "◇"} {name}</li>;
+const TASK_LABEL = { K: "Key", F: "Power", S: "Cameras", G: "Harley", X: "Garage" } as const;
+function Objectives({ store, night }: HudStore & { night: number }) {
+  const { contract, done } = useFields(store, "contract", "done");
   return <ol className="ld-objectives" aria-label="Objectives">
-    {item(key, "Key")}{contract === "blackout" && item(power, "Power")}{item(rescued, "Harley")}{item(false, "Garage")}
+    {tasksOf({ level: levelFor(night), contract }).map((kind, i) => <li key={kind} data-done={i < done || undefined} data-now={i === done || undefined}>{i < done ? "✓" : "◇"} {TASK_LABEL[kind as keyof typeof TASK_LABEL]}</li>)}
   </ol>;
 }
+/** Names each room as the player walks in. */
+function RoomName({ store }: HudStore) {
+  const { place } = useFields(store, "place");
+  return place ? <p className="ld-place" role="status" key={place}>{place}</p> : null;
+}
+/** Night 1 explains itself, one line at a time. */
+const LESSONS: Record<Lesson, ReactNode> = {
+  walk: <><span className="ld-key-copy">WASD to walk, and click the scene to look around.</span><span className="ld-touch-copy">Left thumb walks. Drag anywhere else to look.</span></>,
+  follow: <>Follow the arrow to the key. <span className="ld-key-copy">M opens</span><span className="ld-touch-copy">Map shows</span> the whole floor.</>,
+  hide: <>Batman is close. Stay out of his sight, and <span className="ld-key-copy">press C to</span><span className="ld-touch-copy">tap Crouch to</span> move silently.</>,
+  gadget: <><span className="ld-key-copy">Q fires</span><span className="ld-touch-copy">Decoy fires</span> your flag gun. Batman goes to look at the noise.</>,
+  call: <>That intercom can send Batman to the other end of the building.</>,
+  harley: <>Harley follows you. <span className="ld-key-copy">G asks</span><span className="ld-touch-copy">Wait here asks</span> her to wait. Leave together through the garage.</>,
+};
 function NextTask({ store }: HudStore) {
   const { room, task } = useFields(store, "room", "task");
   return <p role="status"><span>{room}</span>{task}</p>;
@@ -73,14 +84,14 @@ function Fog({ store }: HudStore) {
   return concealment > 0 && !seen ? <p className="ld-gear-status">Fog deployed</p> : null;
 }
 function Feedback({ store, open }: HudStore & { open: boolean }) {
-  const { prompt, seen, message, gadgetReady, kit, reason, watcher } = useFields(store, "prompt", "seen", "message", "gadgetReady", "kit", "reason", "watcher");
+  const { prompt, seen, message, gadgetReady, kit, reason, watcher, lesson } = useFields(store, "lesson", "prompt", "seen", "message", "gadgetReady", "kit", "reason", "watcher");
   return <>
     {!open && <div className="ld-crosshair" aria-hidden="true" data-ready={!!prompt || undefined} />}
     <div className="ld-feedback">
       {prompt && <p className="ld-target"><kbd>E</kbd>{prompt}</p>}
       {seen ? <p className="ld-message ld-warning" role="status">
         <b>{watcher} sees you: {reason}</b><span>{gadgetReady ? (kit === "fog" ? "Use fog or turn a corner." : "Send a decoy down another hall.") : "Turn a corner to break Batman’s line of sight."}</span>
-      </p> : message && <p className="ld-message" role="status">{message}</p>}
+      </p> : message ? <p className="ld-message" role="status">{message}</p> : lesson && <p className="ld-message ld-lesson" role="status">{LESSONS[lesson]}</p>}
     </div>
   </>;
 }
@@ -139,22 +150,22 @@ function UseButton({ store, onClick }: Press) {
 }
 
 type ResultsProps = HudStore & {
-  error: boolean; best: number; audio: boolean; settings: Settings; primary: RefObject<HTMLButtonElement>;
+  error: boolean; best: number; night: number; onNext: (() => void) | null; audio: boolean; settings: Settings; primary: RefObject<HTMLButtonElement>;
   onSettings: (settings: Settings) => void; onSound: () => void; onBriefing: () => void; onResume: () => void; onRestart: (fresh?: boolean) => void;
 };
 /** The curtain over the scene: pause, win, capture, timeout and the no-WebGL message. */
-function Results({ store, error, best, audio, settings, primary, onSettings, onSound, onBriefing, onResume, onRestart }: ResultsProps) {
-  const hud = useFields(store, "phase", "contract", "key", "elapsed", "assisted", "score", "cards");
+function Results({ store, error, best, night, onNext, audio, settings, primary, onSettings, onSound, onBriefing, onResume, onRestart }: ResultsProps) {
+  const hud = useFields(store, "phase", "contract", "done", "room", "task", "elapsed", "assisted", "score", "cards");
   const { contract } = hud;
   const won = hud.phase === "won", caught = hud.phase === "caught" && !error;
-  const checkpoint = contract === "story" && hud.key && (caught || hud.phase === "timeout");
+  const checkpoint = contract === "story" && hud.done > 0 && (caught || hud.phase === "timeout");
   return <div className="ld-curtain" data-caught={caught || undefined}>
         <section className="ld-panel" aria-labelledby="ld-result">
           {caught && <div className="ld-result-art"><img src={bustedArt} width="960" height="540" alt="The Joker grins from behind the bars of an Arkham cell while Batman watches from outside" /></div>}
           <div className="ld-result-copy">
-            <p className="ld-eyebrow">{contract === "story" ? "Arkham / Standard" : "Arkham / Blackout"}</p>
+            <p className="ld-eyebrow">Night {night} / {levelFor(night).title} / {contract === "story" ? "Standard" : "Blackout"}</p>
             <h1 id="ld-result">{error ? "Scene unavailable" : hud.phase === "paused" ? "Intermission." : won ? "Sweet escape." : hud.phase === "timeout" ? "Lockdown sealed." : "Joker busted."}</h1>
-            <p className="ld-result-message">{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}${hud.assisted ? " from the key checkpoint" : ""}.` : checkpoint ? "Your key is secured. Retry from Records and unlock Cell 09 in Holding." : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Use a decoy to move him or fog to break his line of sight.`}</p>
+            <p className="ld-result-message">{error ? "The 3D view could not start. Return to the briefing and retry." : hud.phase === "paused" ? "The timer and patrol are paused." : won ? `You got Harley out in ${format(hud.elapsed)}${hud.assisted ? " from a checkpoint" : ""}.${onNext ? ` Night ${night + 1} is open.` : " That was the last night. Arkham will never live it down."}` : checkpoint ? `Your finished tasks are safe. Next: ${hud.task.toLowerCase().replace("cell 09", "Cell 09").replace("harley", "Harley")} in ${hud.room}.` : hud.phase === "timeout" ? "The garage sealed before you reached it. Check Map for the quickest way to each objective." : `Batman caught you at ${format(hud.elapsed)}. Use a decoy to move him or fog to break his line of sight.`}</p>
             {won && <dl className="ld-score">
               <div><dt>{hud.assisted ? "Checkpoint score" : "Score"}</dt><dd>{hud.score}</dd></div>
               <div><dt>Calling cards</dt><dd>{hud.cards}/3</dd></div>
@@ -163,19 +174,21 @@ function Results({ store, error, best, audio, settings, primary, onSettings, onS
             {hud.phase === "paused" && !error && <ul className="ld-pause-help">
               <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Push the stick fully forward to sprint, or tap Sprint.</li>
               <li className="ld-key-copy">WASD moves. Click the scene to look with the mouse; dragging and the arrow keys work too.</li>
-              <li>Use the key at the front of Cell 09. The intercom outside Records can buy you time by sending Batman west.</li>
+              <li>Use the key at the front of Cell 09. The intercom sends Batman to the West Ward, twice at most.</li>
+              <li>Doors block sight and muffle sound. Crouch to open or close one without a noise; walking into one shoves it open.</li>
               <li className="ld-touch-copy">Tap the gadget name to switch between the flag gun and pocket fog.</li>
               <li>Crouch to move almost silently and hide behind low cover. Lean to look round a corner with only your head showing.</li>
               <li className="ld-key-copy">Q uses your gadget. R switches between the flag gun and pocket fog.</li>
               <li>Harley follows you. <span className="ld-key-copy">Press G</span><span className="ld-touch-copy">Tap Wait here</span> to leave her somewhere safe, and again to call her. She can’t be caught.</li>
-              <li>Use Map for directions. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>
+              <li>Use Map for directions, and drag or zoom it to look around. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>
             </ul>}
-            <button type="button" className="ld-primary" ref={primary} onClick={error ? onBriefing : hud.phase === "paused" ? onResume : () => onRestart()}>
-              {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? "Play again" : checkpoint ? "Retry from Records" : "Retry rescue"}
+            <button type="button" className="ld-primary" ref={primary} onClick={error ? onBriefing : hud.phase === "paused" ? onResume : won && onNext ? onNext : () => onRestart()}>
+              {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? onNext ? `Play Night ${night + 1}` : "Play again" : checkpoint ? "Retry from checkpoint" : "Retry rescue"}
               {caught && <ArrowRight aria-hidden="true" size={22} />}
             </button>
             {hud.phase === "paused" && !error && <SettingsPanel settings={settings} onChange={onSettings} />}
             <div className="ld-panel-options">
+              {won && onNext && <button type="button" onClick={() => onRestart()}><span>Play again</span></button>}
               {!error && <button type="button" onClick={onBriefing}>{caught && <ClipboardList aria-hidden="true" size={16} />}<span>Briefing</span></button>}
               {checkpoint && <button type="button" onClick={() => onRestart(true)}>{caught && <RotateCcw aria-hidden="true" size={16} />}<span>Restart from the beginning</span></button>}
               {!error && <button type="button" aria-pressed={audio} onClick={onSound}>
@@ -189,7 +202,10 @@ function Results({ store, error, best, audio, settings, primary, onSettings, onS
       </div>;
 }
 
-export default function Mission({ contract, night, audioContext, onBriefing }: { contract: Contract; night: number; audioContext: AudioContext | null; onBriefing: () => void }) {
+export default function Mission({ contract, night, audioContext, best, onBriefing, onWin, onNext }: {
+  contract: Contract; night: number; audioContext: AudioContext | null; best: number;
+  onBriefing: () => void; onWin: (score: number, assisted: boolean) => void; onNext: (() => void) | null;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null), stage = useRef<HTMLDivElement>(null), ui = useRef<HTMLDivElement>(null);
   const skipCapture = useRef<HTMLButtonElement>(null), primaryAction = useRef<HTMLButtonElement>(null);
   const stick = useRef<HTMLDivElement>(null);
@@ -211,7 +227,9 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
   const [sprinting, setSprinting] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const preferences = useRef(settings);
-  const [best, setBest] = useState(() => readBest(contract));
+  const planView = useRef<MapHandle>(null);
+  // Hints are for someone who has never finished the first night.
+  const [teach] = useState(night === 1 && !best);
   const active = phase === "playing" && ready && !error;
   const won = phase === "won";
   const capturing = shooting && !error;
@@ -223,13 +241,13 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
     const element = canvas.current!;
     let engine: ReturnType<typeof launch> | undefined;
     try {
-      engine = launch(element, { contract, night, audio: audioContext }, { onHud: store.set, onReady: () => setReady(true), onLost: () => setError(true) });
+      engine = launch(element, { contract, night, teach, audio: audioContext }, { onHud: store.set, onReady: () => setReady(true), onLost: () => setError(true) });
       engine.configure(preferences.current);
       game.current = engine;
     } catch { setError(true); }
     const input = createControls(element, {
       game: () => game.current, state: () => state.current, settings: () => preferences.current,
-      toggleMap: () => setOpenMap(value => !value), onLock: setLocked, onSprint: setSprinting, onCrouch: () => undefined,
+      toggleMap: () => setOpenMap(value => !value), zoomMap: way => planView.current?.zoom(way), onLock: setLocked, onSprint: setSprinting, onCrouch: () => undefined,
     });
     controls.current = input;
     return () => {
@@ -238,7 +256,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
       if (game.current === engine) game.current = null;
       engine?.dispose();
     };
-  }, [contract, night, audioContext, store]);
+  }, [contract, night, teach, audioContext, store]);
   useEffect(() => {
     if (ui.current) ui.current.inert = !active;
     if (active) stage.current?.focus({ preventScroll: true });
@@ -255,12 +273,10 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
   }, [active, capturing]);
   useEffect(() => {
     const { assisted, score } = store.get();
-    if (!won || assisted || written.current) return;
+    if (!won || written.current) return;
     written.current = true;
-    const top = Math.max(readBest(contract), score);
-    try { localStorage.setItem(recordKey(contract), String(top)); } catch { /* Session score still works. */ }
-    setBest(top);
-  }, [won, contract, store]);
+    onWin(score, assisted);
+  }, [won, onWin, store]);
 
   function change(next: Settings) {
     preferences.current = next;
@@ -307,7 +323,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
   }
   return (
     <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-caught={caught || undefined} data-handed={settings.leftHanded ? "left" : undefined}>
-      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, Shift sprints, C crouches, Z and X lean, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, G tells Harley to wait or follow, M opens the map.">
+      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, Shift sprints, C crouches, Z and X lean, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, G tells Harley to wait or follow, M opens the map, plus and minus zoom it.">
         <canvas className="ld-canvas" ref={canvas}
           onPointerDown={event => {
             if (!active || event.button !== 0) return;
@@ -341,7 +357,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
             <button type="button" onClick={() => game.current?.pause()} aria-label="Pause game"><Pause aria-hidden="true" size={18}/><span>Pause</span></button>
           </div>
         </header>
-        <Objectives store={store} />
+        <Objectives store={store} night={night} />
         <div className="ld-next">
           {contract === "story" && <ObjectivePointer store={store} game={live} />}
           <NextTask store={store} />
@@ -349,7 +365,8 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
         {alert > 0 && <Threat store={store} alert={alert} sprinting={sprinting} />}
         <Fog store={store} />
         <Caption store={store} />
-        {openMap && <FloorPlan store={store} game={live} />}
+        <RoomName store={store} />
+        {openMap ? <FloorPlan store={store} game={live} handle={planView} /> : <MiniMap store={store} game={live} />}
         <Feedback store={store} open={openMap} />
         <footer className="ld-input">
           <Stick store={store} stick={stick}
@@ -399,7 +416,7 @@ export default function Mission({ contract, night, audioContext, onBriefing }: {
         <button className="ld-capture-skip" type="button" ref={skipCapture} onClick={() => game.current?.skipCapture()}>Skip to results <span aria-hidden="true">↗</span></button>
       </section>}
       {!ready && !error && <div className="ld-loading"><p role="status">Opening Arkham’s doors…</p></div>}
-      {(ready || error) && !active && !capturing && <Results store={store} error={error} best={best} audio={audio} primary={primaryAction}
+      {(ready || error) && !active && !capturing && <Results store={store} error={error} best={best} night={night} onNext={onNext} audio={audio} primary={primaryAction}
         settings={settings} onSettings={change} onSound={toggleSound} onBriefing={onBriefing} onResume={resume} onRestart={restart} />}
     </main>
   );
