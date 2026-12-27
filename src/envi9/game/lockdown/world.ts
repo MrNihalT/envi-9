@@ -425,7 +425,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
   }
   const dust = new T.Points(g(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(dustBuffer, 3))), m(new T.PointsMaterial({ map: glowMap, color: 0xbcebd7, size: .075, opacity: .39, transparent: true, depthWrite: false })));
   scene.add(dust);
-  let width = 0, height = 0, resolution = 1;
+  let width = 0, height = 0, resolution = 1, view = 0;
 
   function poseCapture(run: Run, time: number) {
     const blend = T.MathUtils.smoothstep;
@@ -455,18 +455,20 @@ export function createWorld(renderer: T.WebGLRenderer) {
   }
 
   return {
-    resize(w: number, h: number, quality: number) {
-      if (width === w && height === h && resolution === quality) return;
+    resize(w: number, h: number, quality: number, fov = 61) {
+      if (width === w && height === h && resolution === quality && view === fov) return;
+      view = fov;
       width = w; height = h; resolution = quality;
       renderer.setPixelRatio(quality);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
-      camera.fov = camera.aspect < .82 ? 74 : 61;
+      // Upright screens need a taller view to keep the walls beside the player visible.
+      camera.fov = camera.aspect < .82 ? Math.min(98, fov * 74 / 61) : fov;
       camera.updateProjectionMatrix();
       viewModel.resize(camera.aspect);
     },
-    draw(run: Run, reduced: boolean, dt: number, eye: boolean, capture?: number) {
-      const bob = reduced ? 0 : Math.sin(run.time * (run.sprint ? 13 : 9)) * Math.min(.035, run.motion * .011);
+    draw(run: Run, reduced: boolean, bobbing: boolean, dt: number, eye: boolean, capture?: number) {
+      const bob = reduced || !bobbing ? 0 : Math.sin(run.time * (run.sprint ? 13 : 9)) * Math.min(.035, run.motion * .011);
       camera.position.set(run.player.x, 1.68 + bob, run.player.z);
       camera.rotation.set(run.pitch, run.yaw, 0);
       torch.intensity = eye ? 45 : 0;
@@ -519,7 +521,7 @@ export function createWorld(renderer: T.WebGLRenderer) {
       renderer.render(scene, camera);
       if (capture === undefined || capture < .33) viewModel.draw({
         time: run.time, motion: run.motion, sprint: run.sprint, sinceFire: pulse,
-        sinceSwap: run.time - run.equippedAt, kit: run.kit, lastGadget: run.lastGadget, reduced,
+        sinceSwap: run.time - run.equippedAt, kit: run.kit, lastGadget: run.lastGadget, reduced, bobbing,
       });
     },
     dispose() {

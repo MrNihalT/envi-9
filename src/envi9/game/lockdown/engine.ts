@@ -4,6 +4,7 @@ import { createWorld } from "./world";
 import { CAPTURE_CELL_MS, CAPTURE_DURATION_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
 import { createCell } from "./cell";
 import { createSound } from "./sound";
+import { DEFAULTS, type Settings } from "./settings";
 
 export function view(run: Run, torch = true, capturing = false, captureStage: "hall" | "cell" | null = null) {
   const sense = patrolSense(run);
@@ -30,6 +31,7 @@ const idle: Input = { forward: 0, strafe: 0, sprint: false };
 
 export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hud: Hud) => void, onLost: () => void, audio: AudioContext | null) {
   const phone = matchMedia("(pointer: coarse)").matches || innerWidth < 720;
+  let settings: Settings = DEFAULTS;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const renderer = new WebGLRenderer({ canvas, antialias: !phone, powerPreference: "low-power" });
   renderer.outputColorSpace = SRGBColorSpace;
@@ -53,15 +55,16 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       cell!.draw((captureElapsed - CAPTURE_DURATION_MS) / CAPTURE_CELL_MS, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)));
       return;
     }
-    world.draw(run, reduced.matches, dt, torch, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
+    world.draw(run, reduced.matches, settings.bob, dt, torch, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
   };
   const cellShot = () => cell !== null && captureElapsed >= CAPTURE_DURATION_MS;
   const emit = () => onHud(view(run, torch, capturing, capturing ? (cellShot() ? "cell" : "hall") : null));
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(devicePixelRatio || 1, phone ? 1.25 : 1.65) * dynScale;
-    world.resize(w, h, Math.min(dpr, Math.sqrt(1_700_000 / (w * h))));
+    const cap = settings.quality === "low" ? .85 : settings.quality === "high" ? 2 : phone ? 1.25 : 1.65;
+    const dpr = Math.min(devicePixelRatio || 1, cap) * (settings.quality === "auto" ? dynScale : 1);
+    world.resize(w, h, Math.min(dpr, Math.sqrt((settings.quality === "high" ? 2_800_000 : 1_700_000) / (w * h))), settings.fov);
     redraw(0);
   }
   function stop() {
@@ -168,17 +171,21 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
   canvas.addEventListener("webglcontextlost", lost);
   resize(); emit();
   frame = requestAnimationFrame(loop);
+  // Development only: browser tests read and arrange the run through this.
+  if (import.meta.env.DEV) Object.assign(window, { __lockdown: { run: () => run, settings: () => settings } });
   return {
+    configure(next: Settings) { settings = next; resize(); },
     move(next: Input) { input = next; },
     aim(dx: number, dy: number, touch = false) {
       if (run.phase !== "playing") return;
+      const tilt = settings.invert ? -1 : 1;
       if (touch) {
-        const gain = 2.35 / Math.max(308, Math.min(canvas.clientWidth, canvas.clientHeight));
+        const gain = 2.35 * settings.touch / Math.max(308, Math.min(canvas.clientWidth, canvas.clientHeight));
         touchYaw = clamp(touchYaw - dx * gain, -.36, .36);
-        touchPitch = clamp(touchPitch - dy * gain * .76, -.26, .26);
+        touchPitch = clamp(touchPitch - dy * gain * .76 * tilt, -.26, .26);
         return;
       }
-      run.yaw = wrapAngle(run.yaw - dx * .0031); run.pitch = clamp(run.pitch - dy * .0031, -1.15, 1.15);
+      run.yaw = wrapAngle(run.yaw - dx * .0031 * settings.mouse); run.pitch = clamp(run.pitch - dy * .0031 * settings.mouse * tilt, -1.15, 1.15);
     },
     turn(x: number, y: number) { lookX = x; lookY = y; },
     use() {

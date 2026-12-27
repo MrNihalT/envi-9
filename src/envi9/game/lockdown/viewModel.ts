@@ -11,6 +11,7 @@ type Frame = {
   kit: Gadget;
   lastGadget: Gadget;
   reduced: boolean;
+  bobbing: boolean;
 };
 
 function paintedLabel(shop: Workshop, width: number, height: number, draw: (canvas: CanvasRenderingContext2D) => void) {
@@ -237,11 +238,11 @@ export function createViewModel(renderer: T.WebGLRenderer) {
       camera.updateProjectionMatrix();
     },
     draw(frame: Frame) {
-      const { kit, lastGadget, reduced, motion, sprint, time, sinceFire, sinceSwap } = frame;
+      const { kit, lastGadget, reduced, bobbing, motion, sprint, time, sinceFire, sinceSwap } = frame;
       const portrait = camera.aspect < .85;
       const scale = T.MathUtils.clamp(camera.aspect / .74, .54, .92);
       const cycle = time * (sprint ? 13 : 8.6);
-      const sway = reduced ? 0 : Math.min(.016, motion * .0042);
+      const sway = reduced || !bobbing ? 0 : Math.min(.016, motion * .0042);
       const nudge = reduced ? 0 : Math.max(0, 1 - sinceFire / .34);
       const swap = reduced || sinceSwap >= .32 ? 0 : (1 - sinceSwap / .32) ** 2;
       const flagOut = lastGadget === "pop" && sinceFire < .62 && kit === "pop";

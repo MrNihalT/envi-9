@@ -1,0 +1,154 @@
+import { expect, test, type Page } from "@playwright/test";
+
+type Run = { phase: string; time: number; yaw: number; pitch: number; sprint: boolean; kit: string; player: { x: number; z: number }; bat: { x: number; z: number; replansAt: number } };
+type Hook = { __lockdown: { run(): Run; settings(): Record<string, unknown> } };
+const read = <T>(page: Page, pick: (run: Run) => T) => page.evaluate(`(${pick})(window.__lockdown.run())`) as Promise<T>;
+
+async function play(page: Page) {
+  await page.goto("/play.html");
+  await page.getByRole("button", { name: /Play game/ }).click();
+  await page.waitForFunction(() => (window as unknown as Hook).__lockdown?.run().time > .1, undefined, { timeout: 60_000 });
+  // Keep the patrol away, so a slow software renderer cannot end the run mid-test.
+  await page.evaluate(() => { const { bat } = (window as unknown as Hook).__lockdown.run(); bat.replansAt = 1e9; });
+}
+async function walks(page: Page) {
+  const before = await read(page, run => run.player);
+  await page.keyboard.down("w");
+  await expect.poll(async () => {
+    const now = await read(page, run => run.player);
+    return Math.hypot(now.x - before.x, now.z - before.z);
+  }, { timeout: 15_000 }).toBeGreaterThan(.2);
+  await page.keyboard.up("w");
+}
+
+test.describe("desktop", () => {
+  test.use({ viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: .5 });
+
+  test("game keys keep working after any on-screen button is clicked", async ({ page }) => {
+    await play(page);
+    for (const name of [/Use Flag gun/, /Interact/, /Floor plan/, /Flashlight/, /game sound/]) {
+      await page.getByRole("button", { name }).click({ force: true });
+      await page.keyboard.press("r");
+    }
+    // Focus on nothing at all is the case that used to swallow every key.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await walks(page);
+    await page.keyboard.press("m");
+    await expect(page.getByLabel("Arkham floor plan")).toBeHidden();
+    await page.keyboard.press("p");
+    await expect(page.getByRole("heading", { name: "Intermission." })).toBeVisible();
+    await page.keyboard.press("p");
+    await expect(page.getByRole("heading", { name: "Intermission." })).toBeHidden();
+  });
+
+  test("clicking the scene captures the mouse and losing it pauses", async ({ page }) => {
+    await play(page);
+    await page.mouse.click(640, 300);
+    await page.waitForFunction(() => document.pointerLockElement?.tagName === "CANVAS");
+    const yaw = await read(page, run => run.yaw);
+    await page.mouse.move(700, 300);
+    await expect.poll(() => read(page, run => run.yaw)).not.toBe(yaw);
+    await page.evaluate(() => document.exitPointerLock());
+    await expect(page.getByRole("heading", { name: "Intermission." })).toBeVisible();
+  });
+
+  test("dragging looks around when the browser refuses capture", async ({ page }) => {
+    await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new Error("refused")); });
+    await play(page);
+    const yaw = await read(page, run => run.yaw);
+    await page.mouse.move(640, 300);
+    await page.mouse.down();
+    await page.mouse.move(760, 300, { steps: 4 });
+    await page.mouse.up();
+    expect(await read(page, run => run.yaw)).toBeLessThan(yaw);
+    expect(await read(page, run => run.phase)).toBe("playing");
+  });
+
+  test("the open map leaves prompts and warnings visible", async ({ page }) => {
+    await play(page);
+    await page.keyboard.press("m");
+    await expect(page.getByLabel("Arkham floor plan")).toBeVisible();
+    await page.keyboard.press("q");
+    await expect(page.locator(".ld-message")).toBeVisible();
+  });
+
+  test("settings are applied, saved and restored", async ({ page }) => {
+    await play(page);
+    await page.keyboard.press("p");
+    await page.getByText("Settings", { exact: true }).click();
+    await page.getByLabel("Invert vertical look").check();
+    await page.getByLabel("Left-handed layout").check();
+    await page.getByLabel("Field of view").fill("75");
+    await page.getByRole("button", { name: "Low", exact: true }).click();
+    expect(await page.evaluate(() => (window as unknown as Hook).__lockdown.settings())).toMatchObject({ invert: true, leftHanded: true, fov: 75, quality: "low" });
+    await play(page);
+    expect(await page.evaluate(() => (window as unknown as Hook).__lockdown.settings())).toMatchObject({ invert: true, leftHanded: true, fov: 75, quality: "low" });
+  });
+
+  test("a standard gamepad moves, looks, swaps and pauses", async ({ page }) => {
+    await page.addInitScript(() => {
+      const pad = { connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      Object.assign(window, { pad });
+      navigator.getGamepads = () => [pad as unknown as Gamepad];
+    });
+    await play(page);
+    const set = (axes: number[], button = -1) => page.evaluate(([a, b]) => {
+      const { pad } = window as unknown as { pad: { axes: number[]; buttons: { pressed: boolean }[] } };
+      pad.axes = a as number[];
+      pad.buttons.forEach((item, i) => { item.pressed = i === b; });
+    }, [axes, button] as const);
+    const before = await read(page, run => ({ ...run.player, yaw: run.yaw }));
+    await set([0, -1, 0, 0]);
+    await expect.poll(() => read(page, run => run.player.z)).toBeLessThan(before.z - .1);
+    await set([0, 0, 1, 0]);
+    await expect.poll(() => read(page, run => run.yaw)).toBeLessThan(before.yaw - .05);
+    await set([0, 0, 0, 0], 3);
+    await expect.poll(() => read(page, run => run.kit)).toBe("fog");
+    await set([0, 0, 0, 0], 9);
+    await expect(page.getByRole("heading", { name: "Intermission." })).toBeVisible();
+  });
+});
+
+for (const [width, height] of [[844, 390], [390, 844]]) {
+  test.describe(`phone ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+
+    test("controls clear the middle of the screen and each other", async ({ page }) => {
+      await play(page);
+      for (const handed of ["", "left"]) {
+        const boxes = await page.evaluate(side => {
+          document.querySelector(".ld-game")!.setAttribute("data-handed", side);
+          return [...document.querySelectorAll(".ld-ui button, .ld-stick")].map(node => {
+            const { left, top, right, bottom } = node.getBoundingClientRect();
+            return { name: node.className || node.getAttribute("aria-label"), left, top, right, bottom };
+          }).filter(box => box.right > box.left);
+        }, handed);
+        expect(boxes.length).toBeGreaterThan(6);
+        const middle = { name: "middle", left: width / 2 - 45, right: width / 2 + 45, top: height / 2 - 45, bottom: height / 2 + 45 };
+        for (const a of boxes) {
+          expect(a.left >= 0 && a.top >= 0 && a.right <= width && a.bottom <= height, `${a.name} is on screen`).toBe(true);
+          for (const b of [middle, ...boxes]) {
+            if (a === b) continue;
+            const apart = a.right <= b.left + .5 || b.right <= a.left + .5 || a.bottom <= b.top + .5 || b.bottom <= a.top + .5;
+            expect(apart, `${a.name} and ${b.name} are apart`).toBe(true);
+          }
+        }
+      }
+    });
+
+    test("a full forward push on the stick sprints, a gentle one walks", async ({ page }) => {
+      await play(page);
+      const box = (await page.locator(".ld-stick").boundingBox())!;
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type: string, dy: number) => cdp.send("Input.dispatchTouchEvent", { type: type as "touchMove", touchPoints: type === "touchEnd" ? [] : [{ x, y: y + dy }] });
+      await touch("touchStart", 0);
+      await touch("touchMove", -20);
+      await expect.poll(() => read(page, run => run.sprint)).toBe(false);
+      await touch("touchMove", -60);
+      await expect.poll(() => read(page, run => run.sprint)).toBe(true);
+      await touch("touchEnd", 0);
+      await expect.poll(() => read(page, run => run.sprint)).toBe(false);
+    });
+  });
+}

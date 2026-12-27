@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { ArrowLeftRight, ArrowRight, ClipboardList, CloudFog, Crosshair, Flashlight, Footprints, Hand, LogOut, Map as MapIcon, Pause, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { launch, view } from "./engine";
 import { KIT, makeRun, nextObjective, type Contract } from "./model";
 import FloorPlan from "./FloorPlan";
 import ObjectivePointer from "./ObjectivePointer";
 import { CAPTURE_DURATION_MS } from "./captureTiming";
+import { createControls, type Controls, type ControlState } from "./controls";
+import { loadSettings, saveSettings, type Settings } from "./settings";
+import SettingsPanel from "./SettingsPanel";
 import bustedArt from "./busted-art.webp";
 
-const clearInput = { forward: 0, strafe: 0, sprint: false };
-const KEYS = new Set(["w", "a", "s", "d", "shift", "arrowleft", "arrowright", "arrowup", "arrowdown"]);
 const format = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const recordKey = (contract: Contract) => `envi9-lockdown-best-${contract}`;
 function readBest(contract: Contract) {
@@ -20,17 +21,20 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
   const skipCapture = useRef<HTMLButtonElement>(null), primaryAction = useRef<HTMLButtonElement>(null);
   const stick = useRef<HTMLDivElement>(null);
   const game = useRef<ReturnType<typeof launch> | null>(null);
-  const controls = useRef(new Set<string>());
-  const movement = useRef({ id: -1, x: 0, y: 0, originX: 0, originY: 0, radius: 36 });
+  const controls = useRef<Controls | null>(null);
+  const state = useRef<ControlState>("playing");
+  const movement = useRef({ id: -1, originX: 0, originY: 0, radius: 36 });
   const drag = useRef({ id: -1, x: 0, y: 0 });
-  const quick = useRef(false);
   const written = useRef(false);
+  const mouseUsed = useRef(false);
   const [hud, setHud] = useState(() => view(makeRun(contract)));
   const [error, setError] = useState(false);
   const [openMap, setOpenMap] = useState(false);
   const [audio, setAudio] = useState(!!audioContext);
   const [locked, setLocked] = useState(false);
   const [sprinting, setSprinting] = useState(false);
+  const [settings, setSettings] = useState(loadSettings);
+  const preferences = useRef(settings);
   const [best, setBest] = useState(() => readBest(contract));
   const active = hud.phase === "playing" && !error;
   const won = hud.phase === "won";
@@ -40,21 +44,23 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
   const alert = active && !hud.distraction ? (danger ? 3 : hud.threat) : 0;
   const checkpoint = contract === "story" && hud.key && (caught || hud.phase === "timeout");
   const tool = KIT[hud.kit];
+  state.current = active ? "playing" : capturing ? "capture" : hud.phase === "paused" && !error ? "paused" : "over";
   useEffect(() => {
     const element = canvas.current!;
     let engine: ReturnType<typeof launch> | undefined;
-    try { engine = launch(element, contract, setHud, () => setError(true), audioContext); game.current = engine; }
-    catch { setError(true); }
-    function pointerLock() { setLocked(document.pointerLockElement === element); }
-    function aim(event: MouseEvent) {
-      if (document.pointerLockElement === element) engine?.aim(event.movementX, event.movementY);
-    }
-    document.addEventListener("pointerlockchange", pointerLock);
-    document.addEventListener("mousemove", aim);
+    try {
+      engine = launch(element, contract, setHud, () => setError(true), audioContext);
+      engine.configure(preferences.current);
+      game.current = engine;
+    } catch { setError(true); }
+    const input = createControls(element, {
+      game: () => game.current, state: () => state.current, settings: () => preferences.current,
+      toggleMap: () => setOpenMap(value => !value), onLock: setLocked, onSprint: setSprinting,
+    });
+    controls.current = input;
     return () => {
-      document.removeEventListener("pointerlockchange", pointerLock);
-      document.removeEventListener("mousemove", aim);
-      if (document.pointerLockElement === element) document.exitPointerLock?.();
+      input.dispose();
+      controls.current = null;
       if (game.current === engine) game.current = null;
       engine?.dispose();
     };
@@ -63,19 +69,13 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
     if (ui.current) ui.current.inert = !active;
     if (active) stage.current?.focus({ preventScroll: true });
     else {
-      if (document.pointerLockElement === canvas.current) document.exitPointerLock?.();
-      controls.current.clear();
+      controls.current?.uncapture();
+      controls.current?.release();
       movement.current.id = -1;
-      movement.current.x = 0;
-      movement.current.y = 0;
       stick.current?.removeAttribute("data-dragging");
       stick.current?.style.removeProperty("--dx");
       stick.current?.style.removeProperty("--dy");
       drag.current.id = -1;
-      quick.current = false;
-      setSprinting(false);
-      game.current?.move(clearInput);
-      game.current?.turn(0, 0);
       (capturing ? skipCapture.current : primaryAction.current)?.focus({ preventScroll: true });
     }
   }, [active, capturing]);
@@ -87,35 +87,16 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
     setBest(score);
   }, [won, hud.assisted, hud.score.total, contract]);
 
-  function applyControls() {
-    const keys = controls.current;
-    const x = movement.current.x + Number(keys.has("d")) - Number(keys.has("a"));
-    const y = movement.current.y + Number(keys.has("w")) - Number(keys.has("s"));
-    game.current?.move({ forward: Math.max(-1, Math.min(1, y)), strafe: Math.max(-1, Math.min(1, x)), sprint: quick.current || keys.has("shift") });
-    game.current?.turn((Number(keys.has("arrowleft")) - Number(keys.has("arrowright"))) * 1.85,
-      (Number(keys.has("arrowup")) - Number(keys.has("arrowdown"))) * 1.18);
+  function change(next: Settings) {
+    preferences.current = next;
+    setSettings(next);
+    saveSettings(next);
+    game.current?.configure(next);
   }
-  function keyDown(event: KeyboardEvent) {
-    const key = event.key.toLowerCase();
-    if (key === "escape" || key === "p") {
-      event.preventDefault();
-      if (event.repeat || error) return;
-      if (capturing) game.current?.skipCapture();
-      else if (active) game.current?.pause();
-      else if (hud.phase === "paused") game.current?.resume();
-      return;
-    }
-    if (!active || event.altKey || event.metaKey || event.ctrlKey) return;
-    if (KEYS.has(key)) { event.preventDefault(); controls.current.add(key); applyControls(); }
-    if (event.repeat) return;
-    if (key === "e") game.current?.use();
-    if (key === "q") game.current?.fire();
-    if (key === "r") game.current?.swap();
-    if (key === "f") game.current?.flashlight();
-    if (key === "m") setOpenMap(value => !value);
-  }
-  function keyUp(event: KeyboardEvent) {
-    if (controls.current.delete(event.key.toLowerCase())) applyControls();
+  function resume() {
+    // A click on Resume may take the mouse straight back; the browser can refuse, and dragging still works.
+    if (mouseUsed.current) controls.current?.capture();
+    game.current?.resume();
   }
   function steer(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerId !== movement.current.id) return;
@@ -124,30 +105,18 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
     const d = Math.hypot(x, y);
     const deadZone = 5;
     const amount = d > deadZone ? Math.min(1, (d - deadZone) / (radius - deadZone)) : 0;
-    movement.current.x = d ? x / d * amount : 0;
-    movement.current.y = d ? -y / d * amount : 0;
-    event.currentTarget.style.setProperty("--dx", `${movement.current.x * radius}px`);
-    event.currentTarget.style.setProperty("--dy", `${-movement.current.y * radius}px`);
-    applyControls();
+    const dx = d ? x / d * amount : 0, dy = d ? y / d * amount : 0;
+    event.currentTarget.style.setProperty("--dx", `${dx * radius}px`);
+    event.currentTarget.style.setProperty("--dy", `${dy * radius}px`);
+    controls.current?.thumb(dx, -dy);
   }
   function stopSteer(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerId !== movement.current.id) return;
     movement.current.id = -1;
-    movement.current.x = 0;
-    movement.current.y = 0;
     event.currentTarget.removeAttribute("data-dragging");
     event.currentTarget.style.removeProperty("--dx");
     event.currentTarget.style.removeProperty("--dy");
-    applyControls();
-  }
-  function bindMouse() {
-    try { void Promise.resolve(canvas.current?.requestPointerLock?.()).catch(() => undefined); }
-    catch { /* Mouse drag and keyboard turning work without pointer lock. */ }
-  }
-  function toggleSprint() {
-    quick.current = !quick.current;
-    setSprinting(quick.current);
-    applyControls();
+    controls.current?.thumb(0, 0);
   }
   function toggleSound() {
     const enabled = game.current?.sound(!audio) ?? false;
@@ -157,8 +126,7 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
   function restart(fresh = false) {
     written.current = false;
     setOpenMap(false);
-    quick.current = false;
-    setSprinting(false);
+    controls.current?.setSprint(false);
     game.current?.restart(fresh);
   }
   const next = nextObjective(hud);
@@ -166,13 +134,14 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
   const threatAdvice = alert === 2 ? "Get behind cover" : sprinting || hud.running ? "Stop sprinting" : "Walk quietly";
 
   return (
-    <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-caught={caught || undefined} onKeyDown={keyDown} onKeyUp={keyUp}>
-      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, M opens the map.">
+    <main className="ld-game" data-alert={danger || undefined} data-threat={alert || undefined} data-caught={caught || undefined} data-handed={settings.leftHanded ? "left" : undefined}>
+      <div className="ld-stage" ref={stage} tabIndex={active ? 0 : -1} aria-label="First-person game. W A S D moves, Shift sprints, arrow keys look, E interacts, Q uses the active gadget, R swaps gadgets, F toggles the flashlight, M opens the map.">
         <canvas className="ld-canvas" ref={canvas}
           onPointerDown={event => {
             if (!active || event.button !== 0) return;
             if (locked) { game.current?.fire(); return; }
             if (drag.current.id !== -1) return;
+            if (event.pointerType === "mouse") { mouseUsed.current = true; controls.current?.capture(); }
             drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
@@ -237,7 +206,7 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
               const padding = Math.min(31, rect.width * .24);
               const x = Math.max(padding, Math.min(rect.width - padding, event.clientX - rect.left));
               const y = Math.max(padding, Math.min(rect.height - padding, event.clientY - rect.top));
-              movement.current = { id: event.pointerId, x: 0, y: 0, originX: rect.left + x, originY: rect.top + y, radius: Math.min(40, rect.width * .31) };
+              movement.current = { id: event.pointerId, originX: rect.left + x, originY: rect.top + y, radius: Math.min(40, rect.width * .31) };
               event.currentTarget.style.setProperty("--origin-x", `${x}px`);
               event.currentTarget.style.setProperty("--origin-y", `${y}px`);
               event.currentTarget.setAttribute("data-dragging", "");
@@ -249,8 +218,8 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
             <small>{hud.running ? "RUNNING" : "MOVE"}</small>
           </div>
           <div className="ld-desktop">
-            <button type="button" onClick={bindMouse} disabled={locked}>{locked ? "Mouse captured" : "Capture mouse"}</button>
-            <span>WASD move · Shift sprint · Drag or use arrows to look</span>
+            <span><b>{locked ? "Mouse captured · Esc pauses" : "Click the scene to look with the mouse"}</b></span>
+            <span>WASD move · Shift sprint · Arrows or drag also look</span>
           </div>
           <div className="ld-actions" aria-label="Game actions">
             <button className="ld-swap" type="button" onClick={() => game.current?.swap()} aria-label={hud.kit === "pop" ? "Equip pocket fog" : "Equip flag gun"}>
@@ -261,23 +230,23 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
               onPointerDown={event => {
                 if (event.button !== 0) return;
                 event.preventDefault();
-                toggleSprint();
+                controls.current?.toggleSprint();
               }}
               onClick={event => {
                 // Keyboard and assistive activation also work. Pointer taps run on contact, independently of the joystick.
-                if (event.detail === 0) toggleSprint();
+                if (event.detail === 0) controls.current?.toggleSprint();
               }}>
               <Footprints aria-hidden="true" size={17}/><span>{sprinting ? "Sprint on" : "Sprint"}</span>
             </button>
             <button className="ld-light ld-secondary-action" type="button" onClick={() => game.current?.flashlight()} aria-pressed={hud.torch} aria-label="Flashlight">
               <Flashlight aria-hidden="true" size={17}/><span>Light</span><kbd>F</kbd>
             </button>
-            <button className="ld-pop" type="button" onClick={() => game.current?.fire()} disabled={!hud.gadgetReady} data-kit={hud.kit}
+            <button className="ld-pop" type="button" onClick={() => game.current?.fire()} aria-disabled={!hud.gadgetReady} data-kit={hud.kit}
               aria-label={`Use ${tool.name}, ${hud.charges} remaining`}>
               {hud.kit === "fog" ? <CloudFog aria-hidden="true" size={23} /> : <Crosshair aria-hidden="true" size={23} />}
               <span>{!hud.gadgetReady && hud.charges > 0 ? "Resetting" : tool.action}</span><small>{hud.charges}</small><kbd>Q</kbd>
             </button>
-            <button className="ld-use" type="button" onClick={() => game.current?.use()} disabled={!hud.prompt}>
+            <button className="ld-use" type="button" onClick={() => game.current?.use()} aria-disabled={!hud.prompt}>
               <Hand aria-hidden="true" size={21}/><span>{hud.prompt === "Unlock Cell 09" ? "Unlock" : "Interact"}</span><kbd>E</kbd>
             </button>
           </div>
@@ -299,17 +268,18 @@ export default function Mission({ contract, audioContext, onBriefing }: { contra
               {!hud.assisted && <div><dt>Local best</dt><dd>{best}</dd></div>}
             </dl>}
             {hud.phase === "paused" && !error && <ul className="ld-pause-help">
-              <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Tap Sprint to toggle running.</li>
-              <li className="ld-key-copy">WASD moves. Drag the scene or use the arrow keys to look.</li>
+              <li className="ld-touch-copy">Left thumb moves. Drag the scene with your right thumb to look. Push the stick fully forward to sprint, or tap Sprint.</li>
+              <li className="ld-key-copy">WASD moves. Click the scene to look with the mouse; dragging and the arrow keys work too.</li>
               <li>Use the key at the front of Cell 09. The intercom outside Records can buy you time by sending Batman west.</li>
               <li className="ld-touch-copy">Tap the gadget name to switch between the flag gun and pocket fog.</li>
               <li className="ld-key-copy">Q uses your gadget. R switches between the flag gun and pocket fog.</li>
               <li>Use Map for directions. When Batman gets close, send a decoy down another hall or drop fog and move around a corner.</li>
             </ul>}
-            <button type="button" className="ld-primary" ref={primaryAction} onClick={error ? onBriefing : hud.phase === "paused" ? () => game.current?.resume() : () => restart()}>
+            <button type="button" className="ld-primary" ref={primaryAction} onClick={error ? onBriefing : hud.phase === "paused" ? resume : () => restart()}>
               {error ? "Back to briefing" : hud.phase === "paused" ? "Resume" : won ? "Play again" : checkpoint ? "Retry from Records" : "Retry rescue"}
               {caught && <ArrowRight aria-hidden="true" size={22} />}
             </button>
+            {hud.phase === "paused" && !error && <SettingsPanel settings={settings} onChange={change} />}
             <div className="ld-panel-options">
               {!error && <button type="button" onClick={onBriefing}>{caught && <ClipboardList aria-hidden="true" size={16} />}<span>Briefing</span></button>}
               {checkpoint && <button type="button" onClick={() => restart(true)}>{caught && <RotateCcw aria-hidden="true" size={16} />}<span>Restart from the beginning</span></button>}
