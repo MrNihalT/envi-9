@@ -143,6 +143,44 @@ test.describe("desktop", () => {
     await expect.poll(zoom).toBeGreaterThan(2.4);
   });
 
+  test("switching tabs pauses the game and stops the timer", async ({ page }) => {
+    await play(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect(page.getByRole("heading", { name: "Intermission." })).toBeVisible();
+    const stopped = await read(page, run => run.time);
+    await page.evaluate(() => {
+      for (const key of ["hidden", "visibilityState"]) delete (document as unknown as Record<string, unknown>)[key];
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(1200);
+    expect(await read(page, run => run.time)).toBe(stopped);
+    await page.getByRole("button", { name: "Resume" }).click();
+    await expect.poll(() => read(page, run => run.time)).toBeGreaterThan(stopped);
+  });
+
+  test("the only network requests are for the page's own files", async ({ page, baseURL }) => {
+    const other: string[] = [];
+    page.on("request", request => {
+      const { origin, protocol, pathname } = new URL(request.url());
+      if (["blob:", "data:"].includes(protocol)) return;
+      if (request.method() !== "GET" || origin !== new URL(baseURL!).origin || pathname.startsWith("/api")) other.push(`${request.method()} ${request.url()}`);
+    });
+    await play(page);
+    // Being caught is the busiest path: it plays the capture scene and shows the result.
+    await page.evaluate(() => {
+      const run = (window as unknown as { __lockdown: { run(): Run & { alert: number; mood: string } } }).__lockdown.run();
+      Object.assign(run.bat, { x: run.player.x, z: run.player.z - .9, yaw: Math.PI, look: 0 }); run.alert = 1; run.mood = "chase";
+    });
+    await expect.poll(() => read(page, run => run.phase)).toBe("caught");
+    await page.keyboard.press("p");
+    await expect(page.getByRole("heading", { name: "Joker busted." })).toBeVisible({ timeout: 20_000 });
+    expect(other).toEqual([]);
+  });
+
   test("settings are applied, saved and restored", async ({ page }) => {
     await play(page);
     await page.keyboard.press("p");

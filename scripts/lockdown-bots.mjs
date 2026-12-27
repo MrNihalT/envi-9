@@ -28,7 +28,7 @@ export const PLAYERS = {
 };
 export const CHEAP = ["still", "walker", "sprinter", "caller"];
 
-export function play(kind, night, contract, seed) {
+export function play(kind, night, contract, seed, watch = () => {}) {
   const run = makeRun(contract, night, seed), dice = { seed: seed * 7919 + 13 }, chance = p => nextRandom(dice) < p;
   const cheap = CHEAP.includes(kind), who = PLAYERS[kind] ?? PLAYERS.careless, { level } = run;
   const guards = () => [run.bat, ...run.staff];
@@ -189,7 +189,7 @@ export function play(kind, night, contract, seed) {
       if (stuck > 12) { replan = 0; path = []; stuck = 0; if (card) skipped.add(card.id); if (mode === "back") mode = "go"; }
     }
     input = drive();
-    step(run, input, STEP);
+    step(run, input, STEP); watch(run);
   }
   const { total, grade } = getScore(run);
   return { won: run.phase === "won", caught: run.phase === "caught", time: run.time, spotted: run.spottings, score: run.phase === "won" ? total : 0, grade, cards: run.cards, done: nextObjective(run).kind, goal };

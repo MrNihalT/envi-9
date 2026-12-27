@@ -1,6 +1,6 @@
 import { doorAt, doorInWay, hangDoors, stepDoors, toggleDoor } from "./doors.ts";
 import { command as commandHarley, stepHarley } from "./escort.ts";
-import { keepApart, lureBatman, makeNoise, placeBatman, stepBatman, stepCamera, stepOrderly } from "./guards.ts";
+import { keepApart, lureBatman, makeNoise, natureOf, placeBatman, stepBatman, stepCamera, stepOrderly } from "./guards.ts";
 import type { Contract, Level, Task, TaskKind } from "./level.ts";
 import { movePlayer, peekSide, type Input } from "./movement.ts";
 import { blockedAt, findRoute, flood, settle, sightClear, type Way } from "./nav.ts";
@@ -93,12 +93,25 @@ export function nextObjective(run: Pick<Run, "level" | "contract" | "power" | "k
 /** Which side a lean would help on right now, for the touch button. */
 export const cornerSide = (run: Run) => peekSide(run, passage(run));
 
+/** Whether the wall or door between the two is about to stop hiding them, within the next second or so. */
+function aboutToMeet({ level, player, velocity, bat }: Run, way: Way) {
+  const ahead = (from: Point, x: number, z: number) => {
+    const to = { x: from.x + x, z: from.z + z };
+    return blockedAt(level, to.x, to.z, way) ? from : to;
+  };
+  const f = forward(bat.yaw), step = bat.speed * 1.1;
+  const his = [bat, ahead(bat, f.x * step / 2, f.z * step / 2), ahead(bat, f.x * step, f.z * step), ...bat.path.slice(0, 2).filter(p => distance(p, bat) < 3.2)];
+  const mine = [player, ahead(player, velocity.x * .3, velocity.z * .3), ahead(player, velocity.x * .6, velocity.z * .6), ahead(player, velocity.x * 1.1, velocity.z * 1.1)];
+  return his.some(a => mine.some(b => sightClear(level, a, b, way)));
+}
 export function patrolSense(run: Run) {
   const range = distance(run.player, run.bat);
-  const open = range < 14 && sightClear(run.level, run.player, run.bat, passage(run));
+  // The warning always reaches further than his eyes do, whatever the night, the mode or his mood.
+  const reach = natureOf(run).range + 2, way = passage(run);
+  const open = range < Math.max(14, reach) && sightClear(run.level, run.player, run.bat, way);
   const bearing = wrapAngle(run.yaw - heading(run.player, run.bat));
   const close = range < (open ? 5.5 : 3.1);
-  const near = range < (open ? 10.5 : 6.4);
+  const near = range < (open ? Math.max(10.5, reach) : 6.4) || !open && range < reach + 2 && aboutToMeet(run, footpath(run));
   const direction = !open ? null : Math.abs(bearing) < Math.PI / 4 ? "ahead" :
     Math.abs(bearing) > 3 * Math.PI / 4 ? "behind" : bearing > 0 ? "right" : "left";
   return { range, open, bearing, direction, strength: close ? 2 : near ? 1 : 0 };
@@ -235,11 +248,12 @@ export function gadget(run: Run) {
     tell(run, "Fog breaks sight. Use it to slip around the next corner.");
     return true;
   }
-  const dir = forward(run.yaw);
+  const dir = forward(run.yaw), way = passage(run);
   const spot = { ...run.player };
   for (let d = .35; d < 6; d += .35) {
     const x = run.player.x + dir.x * d, z = run.player.z + dir.z * d;
-    if (blockedAt(run.level, x, z, passage(run))) break;
+    // A closed door is thinner than a step, so the way to the spot has to be clear too.
+    if (blockedAt(run.level, x, z, way) || !sightClear(run.level, run.player, { x, z }, way)) break;
     spot.x = x; spot.z = z;
   }
   run.charges--;
