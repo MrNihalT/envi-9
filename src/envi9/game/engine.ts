@@ -12,7 +12,7 @@ import { createBlender, createLoop, STEP } from "./loop";
 import { createPlayer } from "./player";
 import { createProjectiles } from "./projectiles";
 import { createResolutionGovernor, detectQuality } from "./quality";
-import { addScore, results } from "./score";
+import { results, scoreStreet } from "./score";
 import { Game, pick, type GameCallbacks, type Phase } from "./state";
 import { buildWorld } from "./world";
 
@@ -108,6 +108,8 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
     g.down = g.spawned = g.lane = g.x = g.peek = g.duck = g.exposeUntil = 0;
     g.hiding = false;
     g.peekHeld = [];
+    g.early = null;
+    Object.assign(g.streetFrom, { lives: g.lives, pulls: g.pulls, pullsLanded: g.pullsLanded });
     g.z = streetZ(g.index);
     g.world.joker.root.position.set(g.x, 0, g.z);
     g.world.joker.root.rotation.y = 0;
@@ -141,7 +143,7 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
   };
   function clearStreet() {
     projectiles.clear();
-    addScore(g, C.clearBonus);
+    g.clearLine = scoreStreet(g);
     g.runAt = g.jokerAnim.cheerT = g.clock;
     g.runX = g.x;
     g.hiding = false;
@@ -163,7 +165,10 @@ export function createJokerGame(canvas: HTMLCanvasElement, callbacks: GameCallba
       enemies.enter();
       if (projectiles.stepBolts()) finish();
       if (g.active) projectiles.stepGrenades(combat.blowGrenade);
-      if (g.active) g.arsenal.step(g.clock, combat.fireRound);
+      if (g.active) {
+        g.arsenal.step(g.clock, combat.fireRound);
+        combat.stepEarly();
+      }
       if (g.active && g.down === g.encounter.roster.length) clearStreet();
       else if (g.active && outOfAmmo()) finish();
     }

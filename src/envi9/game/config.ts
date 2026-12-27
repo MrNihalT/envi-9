@@ -26,10 +26,6 @@ export const GAME_CONFIG = {
   moveSpeed: 5,
   sprintSpeed: 8,
   peekDuration: 540,
-  hitPoints: 100,
-  perfectBonus: 75,
-  multiBonus: 150,
-  clearBonus: 500,
   rewardEvery: 5,
   precision: 0.21,
   shieldScale: 0.5,
@@ -39,8 +35,14 @@ export const GAME_CONFIG = {
 };
 /** The simulation runs at a fixed rate. `jump`: a larger move than this in one step is a cut, not a movement. */
 export const LOOP = { rate: 60, maxSteps: 6, jump: 1 };
-/** The leaderboard locks above this. */
-export const SCORE = { max: 1_000_000 };
+/**
+ * Points. Damage pays `perHp` for each hit point really taken off, times the combo multiplier; the rest are flat.
+ * `extra` is for each further enemy in one shot. The last three are for clearing a street: always, without losing a
+ * life, and with at least `sharpAt` of trigger pulls landing. The leaderboard locks above `max`.
+ */
+export const SCORE = { perHp: 50, bullseye: 75, extra: 150, clear: 500, unhurt: 250, sharp: 250, sharpAt: 0.8, max: 1_000_000 };
+/** A fire, reload or weapon press that comes this early (ms) is remembered and done as soon as it can be. */
+export const INPUT = { buffer: 150 };
 /** Police take this much longer than civilians to react: the wait before a shot and the "!" both stretch. */
 export const OFFICER = { reaction: 1.4 };
 /** A leg wound keeps a goon down on one knee this long before they get up, limping, and fight on. */

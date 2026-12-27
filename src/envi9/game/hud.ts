@@ -8,9 +8,9 @@ export function createHud(g: Game, incoming: () => boolean) {
     const warning = g.enemies.find((e) => e.state === "warn" || e.state === "salvo");
     const banner =
       g.runAt >= 0
-        ? g.index === 1
+        ? g.index === 1 && g.clock - g.runAt > C.run / 2
           ? "Police inbound!"
-          : "Street clear  +" + C.clearBonus
+          : g.clearLine
         : g.clock - g.since < C.opening
           ? "Wave " + String(g.index + 1).padStart(2, "0") + " · " + g.encounter.title
           : "";

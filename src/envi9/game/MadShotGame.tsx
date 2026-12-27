@@ -392,7 +392,7 @@ export function MadShotGame({ onExit }: { onExit(): void }) {
             <button
               type="button"
               className="jg-weapon"
-              disabled={!!hud.reload || hud.running}
+              disabled={hud.running}
               onClick={() => engineRef.current?.toggleWeapon()}
               aria-label={"Switch weapon, " + WEAPONS[hud.weapon].name}
             >

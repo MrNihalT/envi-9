@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { AIM, BURST_WORDS, DECOR, GAME_CONFIG as C, GRENADE, order, SHOTGUN, WEAPONS, WOUND, type Weapon } from "./config";
+import { AIM, BURST_WORDS, DECOR, GAME_CONFIG as C, GRENADE, INPUT, order, SHOTGUN, WEAPONS, WOUND, type Weapon } from "./config";
 import type { Effects } from "./effects";
 import type { Enemies } from "./enemies";
 import type { Projectiles } from "./projectiles";
@@ -160,11 +160,16 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
    * Lands hits on each target in order: damage, combo, score, popups and knock-downs. `pierce` (the Long Laugh and
    * grenade blasts) ignores a riot shield.
    */
-  function strike(targets: Target[], damage: number, { big = false, aimed = false, wild = false, pierce = false } = {}) {
+  function strike(targets: Target[], damage: number, { big = false, aimed = false, wild = false, pierce = false, struck = g.struck } = {}) {
     targets.forEach(({ enemy: e, point, real }, i) => {
       const local = e.rig.hitbox.worldToLocal(point.clone());
-      const precise = i === 0 && aimed && Math.abs(local.x) < C.precision && Math.abs(local.y) < C.precision;
       const guarded = e.rig.kind === "shield" && local.y < 0.1 && e.state !== "warn" && !pierce;
+      const again = struck.has(e);
+      struck.add(e);
+      // One bullseye for each enemy and trigger pull, and none for the middle of a riot shield.
+      const precise =
+        i === 0 && aimed && !guarded && !again && Math.abs(local.x) < C.precision && Math.abs(local.y) < C.precision;
+      const health = e.hp;
       // A bullet that really landed on the legs (not a Jester arc or a blast centre).
       const leg = real && !(wild && i > 0) && e.rig.body.worldToLocal(point.clone()).y < 1.2;
       if (wild && (e.state === "warn" || e.state === "salvo")) {
@@ -178,7 +183,7 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
       if (wound) {
         // The first leg shot never drops them: down on one knee (any volley is spoiled), then a limp.
         e.wounds.leg = true;
-        e.hp = Math.max(1, e.hp - damage);
+        e.hp = Math.max(Math.min(1, e.hp), e.hp - damage);
         g.wounded++;
         e.stunUntil = g.clock + WOUND.stun;
         e.until = Math.max(e.until, g.clock) + WOUND.stun;
@@ -190,7 +195,7 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
         if (e.state === "track" && g.shoots(e)) e.until = e.stunUntil;
         e.rig.alert.visible = false;
       } else e.hp -= (wild && i > 0 ? C.chainDamage : damage) * (guarded ? C.shieldScale : 1);
-      const gain = scoreHit(g, { precise, extra: i > 0 });
+      const gain = scoreHit(g, { damage: health - Math.max(0, e.hp), bullseye: precise, extra: i > 0, again });
       e.flash = g.clock + 165;
       const screen = g.toScreen(point);
       g.callbacks.onFeedback({ type: "popup", ...screen, text: (precise ? "Bullseye " : wound ? "Leg hit " : "") + "+" + gain });
@@ -235,10 +240,16 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
       return;
     }
     g.landed++;
-    strike(targets, WEAPONS.grenade.damage, { big: true, pierce: true });
+    g.pullsLanded++;
+    strike(targets, WEAPONS.grenade.damage, { big: true, pierce: true, struck: new Set() });
   }
 
   /* ---------------------------------------------------------------- trigger, weapons, reloading */
+  /** Counts the first round of a trigger pull that hits an enemy or a post. */
+  const landed = () => {
+    if (!g.pullLanded) g.pullsLanded++;
+    g.pullLanded = g.volleyLanded = true;
+  };
   function fireRound() {
     const shotgun = g.weapon === "shotgun",
       sniper = g.weapon === "sniper";
@@ -277,7 +288,7 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
     effects.drawTracers(from, ends);
     if (post) {
       damagePost(post, impact.point);
-      g.volleyLanded = true;
+      landed();
       if (!targets.length) {
         g.landed++;
         return;
@@ -303,7 +314,7 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
       return;
     }
     g.landed++;
-    g.volleyLanded = true;
+    landed();
     const wild = g.weapon === "burst" && g.charged;
     if (wild) {
       g.charged = false;
@@ -311,39 +322,68 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
     }
     strike(targets, g.arsenal.spec.damage, { big: shotgun || sniper, aimed: !shotgun, wild, pierce: sniper });
   }
+  /** Remembers a press that can't be done yet; `stepEarly` tries it again for a moment. */
+  const keep = (press: "fire" | "reload" | Weapon) => {
+    g.early = { press, until: g.clock + INPUT.buffer, letGo: false };
+  };
+  const cooling = () => g.arsenal.queued > 0 || g.arsenal.reloadAt > 0 || g.clock < g.arsenal.ready;
   const shoot = () => {
     if (!g.active) return;
-    if (!g.arsenal.ammo.loaded) {
+    const { ammo, reloadAt } = g.arsenal;
+    if (!ammo.loaded && !(reloadAt && reloadAt - g.clock <= INPUT.buffer)) {
       g.play("empty");
-      g.quip(g.arsenal.ammo.reserve ? "Reload!" : "Switch weapons!");
+      g.quip(ammo.reserve ? "Reload!" : "Switch weapons!");
       return;
     }
+    if (cooling()) return keep("fire");
     if (g.arsenal.trigger(g.clock, g.duck > 0.1 ? 215 : 0)) {
       g.charged = g.weapon === "burst";
-      g.volleyLanded = false;
+      g.volleyLanded = g.pullLanded = false;
+      g.pulls++;
+      g.struck.clear();
       if (g.hiding) g.exposeUntil = g.clock + C.peekDuration;
       g.arsenal.step(g.clock, fireRound);
     }
   };
   /** Trigger down. The Long Laugh scopes (slow motion) and waits for the release; every other gun fires now. */
   const pressTrigger = () => {
-    if (g.weapon !== "sniper" || !g.arsenal.ammo.loaded) return shoot();
-    if (!g.active || g.scoped || g.arsenal.queued || g.arsenal.reloadAt || g.clock < g.arsenal.ready) return;
+    if (g.weapon !== "sniper" || !g.arsenal.ammo.loaded || cooling()) return shoot();
+    if (!g.active || g.scoped) return;
     g.scoped = true;
     g.play("step");
   };
   /** Trigger up: a scoped Long Laugh fires (an empty focus meter releases it too). */
   const releaseTrigger = () => {
+    if (g.early) g.early.letGo = true;
     if (!g.scoped) return;
     g.scoped = false;
     shoot();
+  };
+  /** Does a remembered press as soon as nothing is in its way, or forgets it. */
+  const stepEarly = () => {
+    const { early } = g;
+    if (!early) return;
+    if (g.clock > early.until) {
+      g.early = null;
+      return;
+    }
+    if (early.press === "fire" ? cooling() : g.arsenal.queued) return;
+    g.early = null;
+    if (early.press === "fire") {
+      pressTrigger();
+      if (early.letGo) releaseTrigger();
+    } else if (early.press === "reload") reload();
+    else setWeapon(early.press);
   };
   const heldGun = () => {
     const j = g.world.joker;
     return { pistol: j.gun, shotgun: j.shotgun, burst: j.burst, sniper: j.sniper, grenade: j.launcher }[g.weapon];
   };
+  /** Changing guns drops a reload in progress: no rounds are gained. */
   function setWeapon(next: Weapon) {
-    if (!g.active || g.arsenal.queued || g.arsenal.reloadAt) return;
+    if (!g.active) return;
+    if (g.arsenal.queued) return keep(next);
+    if (next !== g.weapon) g.arsenal.reloadAt = 0;
     g.arsenal.weapon = g.weapon = next;
     g.world.joker.gun.visible = next === "pistol";
     g.world.joker.shotgun.visible = next === "shotgun";
@@ -353,9 +393,14 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
     g.scoped = false;
     g.play("button");
   }
-  const toggleWeapon = () => setWeapon(order[(order.indexOf(g.weapon) + 1) % order.length]);
+  const toggleWeapon = () => {
+    const waiting = g.early && order.find((key) => key === g.early!.press);
+    setWeapon(order[(order.indexOf(waiting || g.weapon) + 1) % order.length]);
+  };
   const reload = () => {
-    if (g.active && g.arsenal.reload(g.clock)) g.play("reload");
+    if (!g.active) return;
+    if (g.arsenal.queued) keep("reload");
+    else if (g.arsenal.reload(g.clock)) g.play("reload");
   };
   return {
     shotAt,
@@ -375,6 +420,7 @@ export function createCombat(g: Game, effects: Effects, projectiles: Projectiles
     setWeapon,
     toggleWeapon,
     reload,
+    stepEarly,
   };
 }
 export type Combat = ReturnType<typeof createCombat>;

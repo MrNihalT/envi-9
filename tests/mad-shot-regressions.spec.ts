@@ -46,8 +46,9 @@ test("A Jester Burst that lands keeps the combo when its last rounds hit nothing
     g.debugAdvance(450);
     return { combos, streak, wasted: g.debug().combo };
   });
-  expect(result.combos).toEqual([2, 4, 6]);
-  expect(result.streak).toBe(2);
+  // One trigger pull raises the combo once for each enemy, however many of its rounds hit him.
+  expect(result.combos).toEqual([1, 2, 3]);
+  expect(result.streak).toBe(1);
   expect(result.wasted).toBe(0);
 });
 

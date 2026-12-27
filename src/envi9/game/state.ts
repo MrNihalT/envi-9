@@ -188,8 +188,20 @@ export class Game {
   /** The Long Laugh is up: time runs slow, and `focus` (real ms) drains until it fires. */
   scoped = false;
   focus: number = SNIPER.hold;
+  /** Enemies the current trigger pull has already hit. */
+  struck = new Set<Enemy>();
+  /** Trigger pulls, and those that hit an enemy or a police post. A volley is one pull. */
+  pulls = 0;
+  pullsLanded = 0;
+  /** Lives and trigger pulls when this street began, for its bonuses, and the banner once it is clear. */
+  readonly streetFrom = { lives: 0, pulls: 0, pullsLanded: 0 };
+  clearLine = "";
+  /** A press that came too early, kept for a moment. `letGo`: the trigger was released again while it waited. */
+  early: { press: "fire" | "reload" | Weapon; until: number; letGo: boolean } | null = null;
   /** The current trigger pull has hit something that protects a combo (an enemy, a police post or scenery). */
   volleyLanded = false;
+  /** It has hit an enemy or a police post, so it counts towards the street's accuracy. */
+  pullLanded = false;
   /** The next hit of this Jester volley can arc to other enemies. */
   charged = false;
   /** Camera kick, 0-1. */
@@ -239,6 +251,9 @@ export class Game {
     this.escaped = this.wounded = this.smashed = this.blocked = this.chains = 0;
     this.immune = this.nextAttack = this.nextStep = this.ambient = this.kick = 0;
     this.lives = C.startingLives;
+    this.pulls = this.pullsLanded = 0;
+    this.early = null;
+    this.struck.clear();
     this.focus = SNIPER.hold;
     this.scoped = this.coverHeld = this.sprint = this.charged = this.volleyLanded = false;
     this.arsenal = new Arsenal();

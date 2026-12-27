@@ -228,7 +228,7 @@
   position:absolute; left:50%; transform:translateX(-50%) rotate(-2deg); top:calc(var(--jg-top) + 5rem);
   padding:.45rem 1rem; box-shadow:4px 4px var(--jg-ink); color:var(--jg-ink); background:var(--jg-neon);
   font:400 clamp(1.25rem,4vmin,2.4rem)/1.05 var(--jg-display); letter-spacing:.04em;
-  width:max-content; max-width:94%; animation:jg-signal .22s ease-out;
+  width:max-content; max-width:94%; text-align:center; text-wrap:balance; animation:jg-signal .22s ease-out;
 }
 .jg-banner[data-threat=true] { background:var(--jg-red); color:var(--jg-white); }
 @keyframes jg-signal { from { opacity:0; transform:translateX(-50%) scale(.85); } }
