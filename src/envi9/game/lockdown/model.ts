@@ -1,7 +1,7 @@
 import { levelFor } from "./nights.ts";
-import type { Contract, Level, Task } from "./level.ts";
+import type { Contract, Level, Task, TaskKind } from "./level.ts";
 import { blockedAt, findRoute, settle, sightClear, type Way } from "./nav.ts";
-import { CELL, clamp, distance, forward, heading, wrapAngle, type Point } from "./space.ts";
+import { CELL, clamp, distance, forward, heading, nextRandom, wrapAngle, type Point } from "./space.ts";
 
 export { CELL, clamp, distance, heading, wrapAngle, type Point } from "./space.ts";
 export { levelFor, NIGHTS } from "./nights.ts";
@@ -34,16 +34,20 @@ export type Run = {
   level: Level; phase: Phase; contract: Contract; time: number; limit: number; player: Point; yaw: number; pitch: number;
   motion: number; sprint: boolean; power: boolean; key: boolean; rescued: boolean;
   alert: number; peak: number; visible: boolean; cards: number; used: Set<number>;
-  bat: Walker; harley: Walker; patrolIndex: number; investigate: Point | null; investigateUntil: number;
+  bat: Walker; harley: Walker;
+  /** The one source of chance in a run. The same seed and input always play out the same way. */
+  random: { seed: number };
+  patrol: number; patrolIndex: number; investigate: Point | null; investigateUntil: number;
   batTravel: number;
   tricked: boolean; untilLured: number; lureDuration: number; lure: Point | null; assisted: boolean; escort: number;
   kit: Gadget; lastGadget: Gadget; equippedAt: number; charges: number; fogCharges: number;
   puff: Point | null; puffUntil: number; smoke: Point | null; smokeUntil: number;
   gadgetTime: number; message: string; messageUntil: number;
 };
-export function makeRun(contract: Contract = "story", night = 1): Run {
-  const level = levelFor(night);
-  const [first] = level.patrols[0];
+export function makeRun(contract: Contract = "story", night: number | Level = 1, seed = 7): Run {
+  const level = typeof night === "number" ? levelFor(night) : night, random = { seed };
+  const patrol = Math.floor(nextRandom(random) * level.patrols.length);
+  const [first] = level.patrols[patrol];
   const settings = CONTRACTS[contract];
   return {
     level, phase: "playing", contract, limit: settings.limit, time: 0, player: { ...level.start },
@@ -51,15 +55,16 @@ export function makeRun(contract: Contract = "story", night = 1): Run {
     alert: 0, peak: 0, visible: false, cards: 0, used: new Set(),
     bat: { x: first[0] * CELL, z: first[1] * CELL, yaw: 0, path: [], goal: null, replansAt: 0 },
     harley: { ...level.cell, yaw: Math.PI, path: [], goal: null, replansAt: 0 },
-    patrolIndex: 1, investigate: null, investigateUntil: 0, batTravel: 0,
+    random, patrol, patrolIndex: 1, investigate: null, investigateUntil: 0, batTravel: 0,
     tricked: false, untilLured: 0, lureDuration: 1, lure: null, assisted: false, escort: 0,
     kit: "pop", lastGadget: "pop", equippedAt: -5, charges: settings.charges, fogCharges: settings.fog,
     puff: null, puffUntil: 0, smoke: null, smokeUntil: 0, gadgetTime: -5,
     message: "", messageUntil: 0,
   };
 }
+/** A retry gets a new seed, drawn from the last one, so Batman does not repeat himself. */
 export function restartRun(previous: Run, fresh: boolean) {
-  const run = makeRun(previous.contract, previous.level.night);
+  const run = makeRun(previous.contract, previous.level, Math.floor(nextRandom(previous.random) * 2 ** 31));
   if (fresh || previous.contract !== "story" || !previous.key || previous.phase === "won") return run;
   const key = previous.level.stops.find(task => task.kind === "K")!;
   run.player = { x: key.x - 1.2, z: key.z };
@@ -68,15 +73,25 @@ export function restartRun(previous: Run, fresh: boolean) {
   run.key = true;
   run.assisted = true;
   run.used.add(key.id);
-  tell(run, "Checkpoint · Key kept. Unlock Cell 09 in Holding.");
+  tell(run, `Checkpoint · Key kept. Unlock Cell 09 in ${roomOf(run, "G")}.`);
   return run;
 }
 export const gateOpen = ({ rescued }: Pick<Run, "rescued">) => rescued;
-export function nextObjective(run: Pick<Run, "contract" | "power" | "key" | "rescued">) {
-  if (!run.key) return { kind: "K", room: "Records", task: "Find the Cell 09 key" };
-  if (run.contract === "blackout" && !run.power) return { kind: "F", room: "Maintenance", task: "Restore the power relay" };
-  if (!run.rescued) return { kind: "G", room: "Holding", task: "Unlock Cell 09 and free Harley" };
-  return { kind: "X", room: "Garage", task: "Get Harley to the exit" };
+const stopOf = (run: Pick<Run, "level">, kind: TaskKind) => run.level.stops.find(stop => stop.kind === kind);
+const roomOf = (run: Pick<Run, "level">, kind: TaskKind) => stopOf(run, kind)?.room ?? "";
+const OBJECTIVES: Record<string, string> = {
+  K: "Find the Cell 09 key", F: "Restore the power relay", S: "Switch off the cameras", G: "Unlock Cell 09 and free Harley", X: "Get Harley to the exit",
+};
+/** Tonight's main tasks in order. Blackout always needs the relay before the cell opens. */
+export function tasksOf({ level, contract }: Pick<Run, "level" | "contract">) {
+  const list: TaskKind[] = [...level.tasks];
+  if (contract === "blackout" && !list.includes("F")) list.splice(list.indexOf("G"), 0, "F");
+  return list;
+}
+export function nextObjective(run: Pick<Run, "level" | "contract" | "power" | "key" | "rescued">) {
+  const done: Partial<Record<TaskKind, boolean>> = { K: run.key, F: run.power, G: run.rescued };
+  const kind = tasksOf(run).find(task => !done[task]) ?? "X";
+  return { kind, room: roomOf(run, kind), task: OBJECTIVES[kind] };
 }
 function movePlayer(run: Run, input: Input, dt: number) {
   const f = forward(run.yaw);
@@ -140,17 +155,17 @@ export function interact(run: Run) {
   if (run.phase !== "playing") return;
   const task = targetAt(run);
   if (!task) return;
-  if (task.kind === "F" && !run.key) return tell(run, "The relay is locked. Find the Cell 09 key in Records.");
+  if (task.kind === "F" && !run.key) return tell(run, `The relay is locked. Find the Cell 09 key in ${roomOf(run, "K")}.`);
   if (task.kind === "L") {
-    if (!run.key) return tell(run, "Find the Cell 09 key in Records before making the call.");
-    if (run.untilLured > run.time && run.lure === run.level.call) return tell(run, "Batman is already checking West Ward.");
+    if (!run.key) return tell(run, `Find the Cell 09 key in ${roomOf(run, "K")} before making the call.`);
+    if (run.untilLured > run.time && run.lure === run.level.call) return tell(run, "Batman is already checking the false call.");
     run.tricked = true;
     lureGuard(run, run.level.call, run.contract === "story" ? 18 : 13);
     return tell(run, "Batman’s heading west. Use the key at the Cell 09 gate.");
   }
   if (task.kind === "G") {
-    if (!run.key) return tell(run, "Cell 09 is locked. The key is in Records.");
-    if (run.contract === "blackout" && !run.power) return tell(run, "You have the key. Restore gate power in Maintenance.");
+    if (!run.key) return tell(run, `Cell 09 is locked. The key is in ${roomOf(run, "K")}.`);
+    if (run.contract === "blackout" && !run.power) return tell(run, `You have the key. Restore gate power in ${roomOf(run, "F")}.`);
   }
   if (task.kind === "X") {
     if (!run.rescued) return tell(run, "Harley is still in the holding cell.");
@@ -162,10 +177,10 @@ export function interact(run: Run) {
     return;
   }
   run.used.add(task.id);
-  if (task.kind === "F") { run.power = true; tell(run, "Power restored. Use the key at Cell 09 in Holding."); }
+  if (task.kind === "F") { run.power = true; tell(run, `Power restored. Use the key at Cell 09 in ${roomOf(run, "G")}.`); }
   if (task.kind === "K") {
     run.key = true;
-    tell(run, run.contract === "story" ? "Key secured. Use it on the Cell 09 gate in Holding." : "Cell key secured. Restore the relay in Maintenance.");
+    tell(run, `Key secured. Next: ${roomOf(run, nextObjective(run).kind)}.`);
   }
   if (task.kind === "G") {
     run.rescued = true;
@@ -246,10 +261,16 @@ export function step(run: Run, input: Input, dt: number) {
   run.peak = Math.max(run.peak, run.alert);
   if ((run.visible && (range < .65 || run.alert >= 1)) || (lure && range < .52 && sight)) { run.phase = "caught"; return; }
   const tracking = run.investigate && run.time < run.investigateUntil;
-  const loop = run.level.patrols[0];
+  let loop = run.level.patrols[run.patrol];
   const point = ([x, z]: readonly [number, number]) => ({ x: x * CELL, z: z * CELL });
   const beat = point(loop[run.patrolIndex]);
-  if (!tracking && !lure && distance(run.bat, beat) < .22) run.patrolIndex = (run.patrolIndex + 1) % loop.length;
+  if (!tracking && !lure && distance(run.bat, beat) < .22 && ++run.patrolIndex >= loop.length) {
+    // A finished round is never followed by the same one, unless the level has only one.
+    const others = run.level.patrols.length - 1;
+    if (others) run.patrol = (run.patrol + 1 + Math.floor(nextRandom(run.random) * others)) % (others + 1);
+    run.patrolIndex = 0;
+    loop = run.level.patrols[run.patrol];
+  }
   const goal = lure ?? (tracking ? run.investigate! : point(loop[run.patrolIndex]));
   const speed = lure ? 2.85 : blackout ? 2.45 : 1.94;
   if (distance(run.bat, goal) > .12) run.batTravel += walk(run, run.bat, goal, speed * (run.visible ? 1.33 : 1), dt);

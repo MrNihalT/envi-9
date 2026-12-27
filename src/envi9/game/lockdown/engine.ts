@@ -4,6 +4,7 @@ import { createWorld } from "./world";
 import { CAPTURE_CELL_MS, CAPTURE_DURATION_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
 import { createCell } from "./cell";
 import { createSound } from "./sound";
+import { createClock } from "./clock";
 import { createPace } from "./pace";
 import { DEFAULTS, type Settings } from "./settings";
 
@@ -32,6 +33,7 @@ export function view(run: Run, torch = true, capturing = false, captureStage: "h
 export type Hud = ReturnType<typeof view>;
 export type Setup = { contract: Contract; night: number; audio: AudioContext | null };
 export type Hooks = { onHud(hud: Hud): void; onReady(): void; onLost(): void };
+const freshSeed = () => Math.floor(Math.random() * 2 ** 31);
 const idle: Input = { forward: 0, strafe: 0, sprint: false };
 
 export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Setup, hooks: Hooks) {
@@ -42,15 +44,16 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.32;
-  let run = makeRun(contract, night), input = idle, torch = true;
+  let run = makeRun(contract, night, freshSeed()), input = idle, torch = true;
   let world: ReturnType<typeof createWorld> | null = null;
   let cell: ReturnType<typeof createCell> | null = null;
   let captureStart = 0, captureElapsed = 0, captureFrame = -1, capturing = false;
-  let frame = 0, last = 0, debt = 0, lastDraw = 0, lastHud = 0, disposed = false, ready = false;
+  let frame = 0, last = 0, lastDraw = 0, lastHud = 0, disposed = false, ready = false;
   let lookX = 0, lookY = 0, nextStep = 0;
   let lastBoot = 0, pulseAt = 0;
   let touchYaw = 0, touchPitch = 0;
-  const pace = createPace();
+  const pace = createPace(), clock = createClock();
+  const nextInput = () => input;
   const sound = createSound(audio);
   const { tone } = sound;
   const redraw = (dt: number) => {
@@ -59,7 +62,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
       cell!.draw((captureElapsed - CAPTURE_DURATION_MS) / CAPTURE_CELL_MS, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)));
       return;
     }
-    world.draw(run, reduced.matches, settings.bob, dt, torch, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
+    world.draw(clock.view(run), reduced.matches, settings.bob, dt, torch, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
   };
   const cellShot = () => cell !== null && captureElapsed >= CAPTURE_DURATION_MS;
   const emit = () => hooks.onHud(view(run, torch, capturing, capturing ? (cellShot() ? "cell" : "hall") : null));
@@ -73,7 +76,7 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
   }
   function stop() {
     cancelAnimationFrame(frame);
-    frame = 0; last = 0; debt = 0; input = idle; lookX = 0; lookY = 0; touchYaw = 0; touchPitch = 0;
+    frame = 0; last = 0; input = idle; lookX = 0; lookY = 0; touchYaw = 0; touchPitch = 0;
   }
   function start() {
     if (ready && !frame && run.phase === "playing") frame = requestAnimationFrame(loop);
@@ -122,17 +125,14 @@ export function launch(canvas: HTMLCanvasElement, { contract, night, audio }: Se
     const raw = last ? now - last : 0;
     const dt = Math.min(.1, raw / 1000);
     if (settings.quality === "auto" && pace.frame(raw)) resize();
-    last = now; debt += dt;
+    last = now;
     const settle = 1 - Math.exp(-44 * dt);
     const yawStep = touchYaw * settle, pitchStep = touchPitch * settle;
     touchYaw -= yawStep; touchPitch -= pitchStep;
     run.yaw = wrapAngle(run.yaw + lookX * dt + yawStep);
     run.pitch = clamp(run.pitch + lookY * dt + pitchStep, -1.15, 1.15);
     const wasSeen = run.visible;
-    while (debt >= 1 / 60) {
-      step(run, input, 1 / 60);
-      debt -= 1 / 60;
-    }
+    clock.advance(run, dt, nextInput);
     if (run.phase !== "playing") { finishRun(); return; }
     if (!wasSeen && run.visible) tone(135, 58, .11, .32);
     const boot = Math.floor(run.batTravel / .86);
