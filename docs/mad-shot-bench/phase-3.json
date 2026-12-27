@@ -1,0 +1,119 @@
+[
+ {
+  "tier": "high",
+  "programsAtStart": 40,
+  "rows": [
+   {
+    "wave": 1,
+    "calls": {
+     "min": 53,
+     "mean": 56,
+     "max": 56
+    },
+    "triangles": 121659,
+    "programs": 40,
+    "logicMs": 0.045,
+    "renderMs": 0.9,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "enemy": 4,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1
+    }
+   },
+   {
+    "wave": 3,
+    "calls": {
+     "min": 53,
+     "mean": 58,
+     "max": 60
+    },
+    "triangles": 149252,
+    "programs": 40,
+    "logicMs": 0.07,
+    "renderMs": 1.4,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "enemy": 9,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1
+    }
+   },
+   {
+    "wave": 4,
+    "calls": {
+     "min": 53,
+     "mean": 60,
+     "max": 63
+    },
+    "triangles": 183849,
+    "programs": 40,
+    "logicMs": 0.085,
+    "renderMs": 1.4,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "LineSegments": 1,
+     "enemy": 13,
+     "joker": 4,
+     "Mesh": 1,
+     "Points": 1
+    }
+   },
+   {
+    "wave": 6,
+    "calls": {
+     "min": 53,
+     "mean": 61,
+     "max": 64
+    },
+    "triangles": 214241,
+    "programs": 40,
+    "logicMs": 0.039,
+    "renderMs": 1,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "enemy": 13,
+     "joker": 5,
+     "Mesh": 1,
+     "Points": 1
+    }
+   },
+   {
+    "wave": 12,
+    "calls": {
+     "min": 53,
+     "mean": 61,
+     "max": 64
+    },
+    "triangles": 217365,
+    "programs": 40,
+    "logicMs": 0.04,
+    "renderMs": 0.9,
+    "parts": {
+     "backdrop": 4,
+     "ground": 1,
+     "street": 52,
+     "cover": 40,
+     "enemy": 13,
+     "joker": 5,
+     "Mesh": 1,
+     "Points": 1
+    }
+   }
+  ]
+ }
+]

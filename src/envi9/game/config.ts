@@ -34,7 +34,27 @@ export const GAME_CONFIG = {
   precision: 0.21,
   shieldScale: 0.5,
   comboSteps: [3, 5, 8],
+  /** How far the Joker turns into a sidestep, in radians per unit of speed. */
+  turnIntoMove: 0.033,
 };
+/** The simulation runs at a fixed rate. `jump`: a larger move than this in one step is a cut, not a movement. */
+export const LOOP = { rate: 60, maxSteps: 6, jump: 1 };
+/** The leaderboard locks above this. */
+export const SCORE = { max: 1_000_000 };
+/** Police take this much longer than civilians to react: the wait before a shot and the "!" both stretch. */
+export const OFFICER = { reaction: 1.4 };
+/** A leg wound keeps a goon down on one knee this long before they get up, limping, and fight on. */
+export const WOUND = { stun: 1500 };
+/** Scenery shot to pieces. */
+export const DECOR = {
+  points: 50,
+  words: { banner: ["RIP!", "SHRED!"], shutter: ["CLANG!", "CRASH!"], neon: ["ZZT!", "FIZZ!"] },
+} as const;
+/**
+ * Where the reticle may go (0-1): clear of the HUD strip and the screen edges. Touch shots reach `touchReach` CSS px
+ * further (cover still blocks them), and a drag moves the reticle a little faster than the finger.
+ */
+export const AIM = { x: [0.03, 0.97], y: [0.1, 0.93], touchReach: 16, dragGain: 1.15 } as const;
 export const WEAPONS = {
   pistol: {
     name: "Trick Revolver",
@@ -64,7 +84,7 @@ export const WEAPONS = {
 };
 /** Slow motion spends a focus meter of `hold` real ms; it refills at `refill` ms per ms of play out of the scope. */
 export const SNIPER = { hold: 3000, timeScale: 0.25, refill: 0.5 };
-export const GRENADE = { fuse: 3000, flight: 520, radius: 2.4, maxKills: 5 };
+export const GRENADE = { fuse: 3000, flight: 520, spin: 15, radius: 2.4, maxKills: 5 };
 export const SHOTGUN = { maxKills: 3, radius: 1.75, range: 11 };
 export const VOLLEY = { rounds: 3, interval: 88 };
 export type Weapon = keyof typeof WEAPONS;

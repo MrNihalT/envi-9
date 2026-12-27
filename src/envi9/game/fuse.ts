@@ -158,7 +158,7 @@ export function createFuser(o: { tier: Tier; anisotropy: number; figure: { map: 
   // pixels hidden behind whatever is nearer.
   const [streetMaterial, cutoutMaterial] = ["street", "cutout"].map((kind) => {
     const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
-    material.defines.FUSE_SIZE = `vec2( ${tall / 2}.0, ${tall}.0 )`;
+    material.defines = { ...material.defines, FUSE_SIZE: `vec2( ${tall / 2}.0, ${tall}.0 )` };
     patch(material, `envi9-fused-${kind}-4`, street.uniforms, (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <envmap_physical_pars_fragment>", THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll("envMapIntensity", "( envMapIntensity * vFuseFinish.z )"))
