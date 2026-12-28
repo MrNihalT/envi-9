@@ -2,15 +2,20 @@ import * as T from "three";
 import { workshop, type Workshop, type Vec } from "./meshWorkshop";
 import type { Gadget } from "./model";
 
+/** What the free hand is doing: pushing a door, throwing a switch or taking something. */
+export type ReachKind = "push" | "switch" | "take";
+const REACH_SECONDS = .52;
 type Frame = {
-  time: number;
+  reach: { since: number; kind: ReachKind };
   motion: number;
-  sprint: boolean;
+  paces: number;
+  stance: number;
   sinceFire: number;
   sinceSwap: number;
   kit: Gadget;
   lastGadget: Gadget;
   reduced: boolean;
+  bobbing: boolean;
 };
 
 function paintedLabel(shop: Workshop, width: number, height: number, draw: (canvas: CanvasRenderingContext2D) => void) {
@@ -20,13 +25,11 @@ function paintedLabel(shop: Workshop, width: number, height: number, draw: (canv
 }
 
 function makeWrist(shop: Workshop, parent: T.Group) {
-  const cloth = shop.finishTexture("cloth");
-  const pores = shop.finishTexture("skin");
-  const jacket = shop.surface(0x523660, .77, 0, { bumpMap: cloth, bumpScale: .003 });
+  const jacket = shop.surface(0x523660, .77);
   const stitching = shop.surface(0x947499, .84);
   const lining = shop.surface(0x201b2a, .81);
-  const shirt = shop.surface(0xa6a362, .8, 0, { bumpMap: cloth, bumpScale: .001 });
-  const pale = shop.surface(0xd2b8a8, .74, 0, { bumpMap: pores, bumpScale: .001 });
+  const shirt = shop.surface(0xa6a362, .8);
+  const pale = shop.surface(0xd2b8a8, .74);
   const pink = shop.surface(0xba9289, .83);
   const nail = shop.surface(0xa28a82, .49);
   const brass = shop.surface(0x9a773c, .47, .23);
@@ -90,8 +93,7 @@ function makeWrist(shop: Workshop, parent: T.Group) {
 }
 
 function makeFlagGun(shop: Workshop, parent: T.Group) {
-  const grain = shop.finishTexture("steel");
-  const blued = shop.surface(0x342e47, .47, .31, { bumpMap: grain, bumpScale: .002 });
+  const blued = shop.surface(0x342e47, .47, .31);
   const beveled = shop.surface(0x565066, .45, .27);
   const handBlack = shop.surface(0x1f1822, .70);
   const etched = shop.surface(0xa08048, .47, .29);
@@ -217,14 +219,18 @@ function makeFogProp(shop: Workshop, parent: T.Group) {
   return body;
 }
 
-export function createViewModel(renderer: T.WebGLRenderer) {
-  const shop = workshop();
+export function createViewModel(renderer: T.WebGLRenderer, phone = false) {
+  const shop = workshop(phone ? "light" : "fine");
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(49, 1, .025, 4);
   const rig = shop.joint(scene);
   const hand = makeWrist(shop, rig);
   const flagGun = makeFlagGun(shop, rig);
   const fogProp = makeFogProp(shop, rig);
+  // The free hand is the same model, mirrored. It is only drawn while it reaches for something.
+  const reacher = shop.joint(scene);
+  for (const part of [hand.hand, hand.forearm]) reacher.add(part.clone(true));
+  reacher.visible = false;
   const fill = new T.HemisphereLight(0xc7dbdf, 0x68566b, 1.47);
   const warm = new T.DirectionalLight(0xffe3c1, 2.12);
   warm.position.set(-.8, 1.6, 1);
@@ -237,18 +243,18 @@ export function createViewModel(renderer: T.WebGLRenderer) {
       camera.updateProjectionMatrix();
     },
     draw(frame: Frame) {
-      const { kit, lastGadget, reduced, motion, sprint, time, sinceFire, sinceSwap } = frame;
+      const { kit, lastGadget, reduced, bobbing, motion, paces, stance, sinceFire, sinceSwap } = frame;
       const portrait = camera.aspect < .85;
       const scale = T.MathUtils.clamp(camera.aspect / .74, .54, .92);
-      const cycle = time * (sprint ? 13 : 8.6);
-      const sway = reduced ? 0 : Math.min(.016, motion * .0042);
+      const cycle = paces * Math.PI;
+      const sway = reduced || !bobbing ? 0 : Math.min(.016, motion * .0042);
       const nudge = reduced ? 0 : Math.max(0, 1 - sinceFire / .34);
       const swap = reduced || sinceSwap >= .32 ? 0 : (1 - sinceSwap / .32) ** 2;
       const flagOut = lastGadget === "pop" && sinceFire < .62 && kit === "pop";
       rig.scale.setScalar(scale);
       rig.position.set(
         (portrait ? camera.aspect * .047 : .208) + Math.sin(cycle) * sway * .66,
-        (portrait ? -.134 : -.225) + Math.abs(Math.cos(cycle)) * sway + nudge * .019 - swap * .12,
+        (portrait ? -.134 : -.225) + Math.abs(Math.cos(cycle)) * sway + nudge * .019 - stance * .018 - swap * .12,
         -.70 + nudge * .032,
       );
       rig.rotation.set(-.046 + nudge * .12 - swap * .38, -.31 + Math.sin(cycle) * sway * 2, -.108 + nudge * .09);
@@ -264,10 +270,28 @@ export function createViewModel(renderer: T.WebGLRenderer) {
         flagGun.banner.rotation.y = reduced ? 0 : Math.sin(sinceFire * 28) * .32 * (1 - sinceFire / .7);
         flagGun.flag.rotation.x = reduced ? 0 : Math.sin(sinceFire * 38) * .20;
       }
+      const { since, kind: action } = frame.reach;
+      reacher.visible = !reduced && since >= 0 && since < REACH_SECONDS;
+      if (reacher.visible) {
+        const t = since / REACH_SECONDS, out = Math.sin(Math.min(1, t * 1.15) * Math.PI) ** .8;
+        const across = portrait ? camera.aspect * .3 : .36;
+        reacher.scale.set(-scale * 1.12, scale * 1.12, scale * 1.12);
+        reacher.position.set(-across + out * across * (action === "push" ? .62 : .8), -.40 + out * (action === "switch" ? .30 : .24) - (action === "switch" ? Math.max(0, t - .45) * .16 : 0), -.42 - out * .30 + (action === "take" ? Math.max(0, t - .5) * .2 : 0));
+        reacher.rotation.set(.5 - out * .5, .42 - out * .2, action === "switch" ? .5 - t * .5 : .12);
+      }
       renderer.clearDepth();
       renderer.autoClear = false;
       renderer.render(scene, camera);
       renderer.autoClear = true;
+    },
+    warm() {
+      const hidden: T.Object3D[] = [];
+      scene.traverse(node => { if (!node.visible) { node.visible = true; hidden.push(node); } });
+      renderer.compile(scene, camera);
+      renderer.autoClear = false;
+      renderer.render(scene, camera);
+      renderer.autoClear = true;
+      hidden.forEach(node => { node.visible = false; });
     },
     dispose() {
       shop.dispose();

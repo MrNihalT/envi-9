@@ -1,104 +1,13 @@
 import * as T from "three";
-import { CELL, falseCall, type Run } from "./model";
+import type { Level } from "./level";
+import { CELL } from "./space";
+import type { Run } from "./model";
 import type { Vec, Workshop } from "./meshWorkshop";
 
-type Place = (x: number, y: number, z: number, width: number, height: number, depth: number, color: number) => void;
-type Glow = (x: number, z: number, color: number, size: number) => void;
 const steel = 0x485454;
-const rivet = 0x736f64;
 const moss = 0x455851;
-const shadow = 0x272e34;
 const brass = 0x9b7848;
 const iron = 0x1e272d;
-const paint = 0x9c9a76;
-
-/** Wall fixtures sit behind the collision footprint or against the outside of the walking lanes. */
-export function dressWard(place: Place, glow: Glow) {
-  const x = 7 * CELL;
-  // Holding reaches the occupied cell through two stone ribs and an emergency-light alcove.
-  for (const zIndex of [3.0, 4.54, 5.7]) {
-    const z = zIndex * CELL;
-    for (const side of [-1, 1]) {
-      place(x + side * 1.21, 1.18, z, .18, 2.34, .33, moss);
-      place(x + side * 1.145, 2.04, z, .29, .15, .43, steel);
-      place(x + side * 1.13, .13, z, .32, .26, .49, iron);
-      place(x + side * 1.30, .22, z, .05, .06, .53, brass);
-    }
-    for (let i = 0; i < 6; i++) {
-      place(x - .75 + i * .30, .015, z + .18, .135, .02, .42, i % 2 ? iron : paint);
-    }
-  }
-  const hallWall = 6.5 * CELL;
-  for (const zIndex of [5, 7, 8]) {
-    const z = zIndex * CELL;
-    place(hallWall + .063, 1.97, z, .114, 1.44, 1.28, iron);
-    place(hallWall + .119, 1.97, z, .027, 1.33, 1.13, steel);
-    place(hallWall + .140, 1.97, z, .029, 1.14, .986, shadow);
-    for (const i of [-2, -1, 0, 1, 2]) place(hallWall + .17, 1.97, z + i * .181, .052, 1.08, .054, iron);
-    for (const y of [1.49, 2.45]) place(hallWall + .205, y, z, .04, .067, 1.04, rivet);
-    for (const sign of [-1, 1]) place(hallWall + .174, 2.21, z + sign * .45, .046, .032, .032, brass);
-  }
-
-  // Rails, service conduit and ventilation boxes run along the upper walls.
-  for (const side of [-1, 1]) {
-    for (const zIndex of [5, 6, 7, 8, 9, 10, 11, 12]) {
-      const z = zIndex * CELL;
-      const wall = x + side * 1.24;
-      for (const layer of [0, 1]) {
-        const sy = 2.96 + layer * .14;
-        place(wall, sy, z, .087, .085, CELL, layer === 0 ? moss : steel);
-        place(wall, sy, z - .72, .145, .146, .106, iron);
-      }
-      if (zIndex % 2 === 0) {
-        place(wall, 2.83, z + .22, .12, .28, .29, 0x3c4946);
-        place(wall - side * .071, 2.82, z + .22, .021, .18, .20, shadow);
-      }
-    }
-  }
-  const north = .5 * CELL;
-  place(x, .48, north + .49, 1.81, .19, .73, shadow);
-  place(x, .594, north + .49, 1.75, .11, .71, moss);
-  place(x - .53, .68, north + .43, .55, .064, .53, 0x797576);
-  place(x + .26, .655, north + .51, .68, .026, .57, 0x5d6556);
-  for (const side of [-1, 1]) {
-    place(x + side * .76, .24, north + .49, .13, .48, .62, iron);
-    place(x + side * .265, .26, north + .50, .054, .52, .62, shadow);
-  }
-  // Restraint rings and a small barred window can be seen beyond the gate.
-  place(x, 2.377, north + .048, 1.78, .992, .087, iron);
-  place(x, 2.37, north + .097, 1.62, .83, .022, 0x536c71);
-  for (let i = 0; i < 9; i++) {
-    const px = x + (i - 4) * .177;
-    place(px, 2.37, north + .138, .038, .84, .034, shadow);
-    place(px + .019, 2.37, north + .157, .013, .80, .018, steel);
-  }
-  for (const y of [2.12, 2.62]) place(x, y, north + .175, 1.68, .044, .045, moss);
-  for (const side of [-1, 1]) {
-    const px = x + side * 1.75;
-    place(px, 1.37, north + .073, .31, .58, .13, steel);
-    for (const y of [.87, 1.22, 1.47]) place(px, y, north + .15, .095, .15, .063, shadow);
-    place(px, 1.501, north + .176, .075, .065, .052, brass);
-  }
-  glow(x, 1.45 * CELL, 0x4baab0, 4.4);
-  glow(x, 3.75 * CELL, 0x884e7a, 3.8);
-
-  // A separate red call light gives the decoy destination its own visual signature.
-  place(falseCall.x - .81, 2.35, falseCall.z - .92, .43, .51, .31, iron);
-  place(falseCall.x - .81, 2.36, falseCall.z - .73, .31, .36, .11, 0x914c54);
-  for (const lower of [-.12, .12]) place(falseCall.x - .81, 2.35 + lower, falseCall.z - .66, .34, .035, .07, steel);
-  glow(falseCall.x, falseCall.z, 0x764953, 4.3);
-
-  // Floor drains, chipped metal and a garaged exit sign break up the repeated tiles.
-  for (const [wx, wz] of [[x - .77, 4.64 * CELL], [x + .73, 7.85 * CELL], [12.2 * CELL, 4.62 * CELL], [2 * CELL, 13 * CELL]]) {
-    place(wx, .02, wz, .46, .024, .40, iron);
-    for (let i = 0; i < 6; i++) place(wx + (i - 2.5) * .064, .034, wz, .025, .012, .36, steel);
-  }
-  place(1.5 * CELL, 2.25, 13.48 * CELL, 2.32, .20, .08, shadow);
-  for (const width of [-.78, .78]) {
-    place(CELL + width, .41, 13.23 * CELL, .13, .12, .20, brass);
-    place(CELL + width, .29, 13.23 * CELL, .17, .12, .22, steel);
-  }
-}
 
 function gateArch(shop: Workshop, parent: T.Object3D, x: number, z: number) {
   const group = shop.joint(parent, [x, 0, z]);
@@ -127,11 +36,12 @@ function gateArch(shop: Workshop, parent: T.Object3D, x: number, z: number) {
   ledge.build();
 }
 
-export function createCellGate(shop: Workshop, parent: T.Object3D) {
-  const x = 7 * CELL;
-  gateArch(shop, parent, x, 3.0 * CELL + .11);
-  gateArch(shop, parent, x, 5.71 * CELL);
-  const gate = shop.joint(parent, [x, 0, 3.0 * CELL]);
+export function createCellGate(shop: Workshop, parent: T.Object3D, level: Level) {
+  const task = level.stops.find(stop => stop.kind === "G")!;
+  const x = task.x, z = Math.floor(task.id / level.width) * CELL;
+  const still = shop.joint(parent);
+  gateArch(shop, still, x, z + .11);
+  const gate = shop.joint(still, [x, 0, z]);
   const ironFinish = shop.surface(iron, .67, .15);
   const highlight = shop.surface(steel, .63, .17);
   const brassFinish = shop.surface(brass, .52, .27);
@@ -160,6 +70,7 @@ export function createCellGate(shop: Workshop, parent: T.Object3D) {
   gate.add(indicator);
   cross.build();
   return {
+    root: still,
     draw(unlocked: boolean, dt: number, reduced: boolean) {
       gate.position.y = T.MathUtils.lerp(gate.position.y, unlocked ? 3.12 : 0, reduced ? 1 : 1 - Math.exp(-6.2 * dt));
       indicator.material = unlocked ? open : locked;
@@ -174,7 +85,7 @@ export function createKey(shop: Workshop, parent: T.Object3D) {
   const green = shop.surface(0x526052, .79);
   const velvet = shop.surface(0x59364e, .85);
   const gold = shop.surface(0xd7ae65, .36, .27);
-  const bevel = shop.surface(0xffd680, .38, .23, { emissive: 0x6f3c11, emissiveIntensity: .54 });
+  const bevel = shop.surface(0xffd680, .38, .23, .22);
   const board = shop.parts(display);
   board.add(shop.rounded, green, [0, .432, 0], [.69, .864, .65]);
   board.add(shop.rounded, ironFinish, [0, .82, .00], [.88, .17, .65]);
@@ -233,5 +144,88 @@ export function createIntercom(shop: Workshop, parent: T.Object3D) {
   housing.add(lamp);
   return { draw(run: Run) {
     lamp.material = run.tricked ? greenLight : warm;
+  } };
+}
+
+/** The fuse cabinet that feeds the cell gate and the dark wings. */
+export function createRelay(shop: Workshop, parent: T.Object3D) {
+  const root = shop.joint(parent), dark = shop.surface(0x141823), green = shop.surface(0x59766b), gold = shop.surface(0x9c744a, .5, .2);
+  const lit = shop.surface(0xecba73, .5, 0, 1.6);
+  const body = shop.parts(root);
+  body.add(shop.rounded, dark, [0, .52, 0], [.84, 1.04, .77]);
+  body.add(shop.rounded, green, [0, .99, .05], [.83, .18, .70], [.23, 0, 0]);
+  body.add(shop.cube, lit, [0, 1.1, .17], [.42, .05, .22], [.23, 0, 0]);
+  for (const x of [-.22, .22]) body.add(shop.barrel, gold, [x, 1.16, -.14], [.07, .17, .07]);
+  for (const x of [-.3, 0, .3]) body.add(shop.rounded, gold, [x, .6, .39], [.2, .5, .03]);
+  body.build();
+  const lever = shop.joint(root, [.3, 1.05, .1]);
+  const arm = shop.parts(lever);
+  arm.link(shop.barrel, gold, [0, 0, 0], [0, .3, 0], .025);
+  arm.add(shop.orb, shop.surface(0xb0473f, .5), [0, .33, 0], [.06, .06, .06]);
+  arm.build();
+  return { draw(on: boolean) { lever.rotation.x = on ? 1.0 : -.6; } };
+}
+/** The master switch for the cameras in the Security Office. */
+export function createConsole(shop: Workshop, parent: T.Object3D) {
+  const root = shop.joint(parent), dark = shop.surface(0x1d2731), blue = shop.surface(0x3c546d), screen = shop.surface(0x9ccaff, .4, 0, 1.5);
+  const body = shop.parts(root);
+  body.add(shop.rounded, blue, [0, .45, 0], [1.2, .9, .68]);
+  body.add(shop.rounded, dark, [0, .95, .05], [1.16, .12, .6], [.3, 0, 0]);
+  body.add(shop.rounded, dark, [0, 1.3, -.2], [.98, .56, .1]);
+  body.add(shop.cube, screen, [0, 1.3, -.145], [.86, .44, .01]);
+  for (let i = 0; i < 5; i++) body.add(shop.bead, i % 2 ? screen : shop.surface(0xd98452, .4, 0, 1.2), [-.4 + i * .2, 1.01, .16], [.035, .02, .035]);
+  body.build();
+  const on = shop.flat(0xff8d7a), off = shop.flat(0xb4f0a0);
+  const lamp = new T.Mesh(shop.bead, on);
+  lamp.scale.set(.05, .05, .05); lamp.position.set(.42, 1.64, -.2); root.add(lamp);
+  return { draw(done: boolean) { lamp.material = done ? off : on; } };
+}
+/** A camera on a bracket. The head turns; its light is green while it is off, red when it has seen someone. */
+export function createCamera(shop: Workshop, parent: T.Object3D) {
+  const root = shop.joint(parent), dark = shop.surface(0x20272f, .6, .2), pale = shop.surface(0x8b979c, .5, .2), glass = shop.surface(0x101820, .2, .3);
+  const mount = shop.parts(root);
+  mount.add(shop.rounded, dark, [0, .05, .26], [.2, .28, .06]);
+  mount.link(shop.barrel, dark, [0, .05, .25], [0, 0, 0], .03);
+  mount.build();
+  const head = shop.joint(root);
+  head.rotation.order = "YXZ";
+  const body = shop.parts(head);
+  body.add(shop.rounded, pale, [0, 0, -.06], [.17, .15, .36]);
+  body.add(shop.rounded, dark, [0, .085, -.09], [.2, .025, .42]);
+  body.link(shop.barrel, glass, [0, 0, -.23], [0, 0, -.29], .058);
+  body.build();
+  const lights = { calm: shop.flat(0x7cc9ff), seen: shop.flat(0xff5b4a), off: shop.flat(0x3b4a45) };
+  const lamp = new T.Mesh(shop.bead, lights.calm);
+  lamp.scale.set(.022, .022, .022); lamp.position.set(.06, .04, -.245); head.add(lamp);
+  return {
+    root,
+    draw(turn: number, state: keyof typeof lights) { head.rotation.set(-.38, turn, 0); lamp.material = lights[state]; },
+  };
+}
+/** The garage shutter: it glows green once both are allowed through. */
+export function createExit(shop: Workshop, parent: T.Object3D, turn: number) {
+  const root = shop.joint(parent, [Math.sin(turn) * .6, 0, Math.cos(turn) * .6]), frame = shop.surface(0x8ce7d3, .5, 0, 1.3), slab = shop.surface(0x354d52, .8, .1), rib = shop.surface(0x27393d, .8, .1);
+  root.rotation.y = turn;
+  const body = shop.parts(root);
+  for (const x of [-.84, .84]) body.add(shop.cube, frame, [x, 1.27, .52], [.125, 2.54, .15]);
+  body.add(shop.cube, frame, [0, 2.55, .52], [1.77, .14, .15]);
+  body.add(shop.cube, slab, [0, 1.25, .63], [1.51, 2.49, .12]);
+  for (let i = 0; i < 7; i++) body.add(shop.cube, rib, [0, .25 + i * .34, .56], [1.5, .05, .03]);
+  body.build();
+}
+export function createCard(shop: Workshop, parent: T.Object3D) {
+  const root = shop.joint(parent), dark = shop.surface(0x232a33), gold = shop.surface(0x9c744a, .5, .2);
+  const stand = shop.parts(root);
+  stand.add(shop.rounded, dark, [0, .43, 0], [.61, .85, .62]);
+  stand.add(shop.rounded, gold, [0, .86, 0], [.70, .075, .64]);
+  stand.build();
+  const card = shop.joint(root, [0, 1.16, 0]);
+  const face = shop.parts(card);
+  face.add(shop.cube, shop.surface(0xf3c9ff, .6, 0, .9), [0, 0, 0], [.29, .43, .03]);
+  for (const side of [-1, 1]) face.add(shop.cube, shop.surface(0x5f3979), [0, 0, side * .017], [.13, .13, .01], [0, 0, Math.PI / 4]);
+  face.build();
+  return { draw(time: number, reduced: boolean, taken: boolean) {
+    card.visible = !taken;
+    card.rotation.set(0, reduced ? 0 : time * .9, -.21);
   } };
 }

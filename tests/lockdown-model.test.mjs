@@ -36,6 +36,8 @@ test("Standard can be won with ordinary movement and the optional intercom", () 
   use("K");
   walkThrough([[9, 4]]);
   use("L");
+  // The call no longer blinds Batman, so let him cross Holding first.
+  settle(run, 4);
   walkThrough([[7, 4], [7, 3.64]]);
   use("G");
   walkThrough([[7, 13], [1, 13]]);
@@ -183,6 +185,8 @@ test("Story retry keeps only the key and restores a safe route through Records",
 test("sprint speeds up existing joystick input and can be turned off again", () => {
   const run = makeRun();
   const tick = (sprint) => {
+    // Speed now builds up and fades over about .12 s, so measure once it is steady.
+    for (let i = 0; i < 12; i++) step(run, { forward: .68, strafe: 0, sprint }, 1 / 60);
     const start = { ...run.player };
     for (let i = 0; i < 15; i++) step(run, { forward: .68, strafe: 0, sprint }, 1 / 60);
     return distance(run.player, start);
@@ -190,7 +194,7 @@ test("sprint speeds up existing joystick input and can be turned off again", () 
   const walking = tick(false);
   assert.ok(tick(true) > walking * 1.5);
   assert.ok(Math.abs(tick(false) - walking) < .001);
-  assert.ok(run.batTravel > 0);
+  assert.ok(run.bat.paces > 0);
 });
 
 test("the nearby patrol cue arrives before detection and walls reduce its strength", () => {

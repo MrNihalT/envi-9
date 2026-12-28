@@ -1,72 +1,126 @@
 import { WebGLRenderer, SRGBColorSpace, ACESFilmicToneMapping } from "three";
-import { chargesLeft, clamp, equipNext, getScore, gadget, gadgetReady, interact, makeRun, patrolSense, restartRun, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
+import { chargesLeft, clamp, command, cornerSide, equipNext, getScore, gadget, gadgetReady, interact, lineClear, makeRun, nextObjective, patrolSense, promptFor, REASONS, restartRun, route, step, targetAt, wrapAngle, type Contract, type Input, type Run } from "./model";
 import { createWorld } from "./world";
 import { CAPTURE_CELL_MS, CAPTURE_DURATION_MS, CAPTURE_TOTAL_MS } from "./captureTiming";
 import { createCell } from "./cell";
 import { createSound } from "./sound";
+import { AMBIENCE, treadOn } from "./ambience";
+import { LOOKS } from "./rooms";
+import { regionOf } from "./views";
+import { tileOf, type Point } from "./space";
+import type { ReachKind } from "./viewModel";
+import { doorAt } from "./doors";
+import { createClock } from "./clock";
+import { createPace } from "./pace";
+import { DEFAULTS, type Settings } from "./settings";
+import { LESSON_SECONDS, lessonFor, type Lesson } from "./lessons";
+import { roomAt, tasksOf } from "./model";
 
-export function view(run: Run, torch = true, capturing = false, captureStage: "hall" | "cell" | null = null) {
+/** Whoever is closest to raising trouble, for the suspicion meter. */
+function keenest(run: Run) {
+  let best = { who: "Batman", alert: run.alert, visible: run.visible };
+  const others = [...run.staff.map(guard => ({ who: "An orderly", ...guard })), ...run.cams.map(camera => ({ who: "A camera", ...camera }))];
+  for (const { who, alert, visible } of others) if (!best.visible && visible || visible === best.visible && alert > best.alert) best = { who, alert, visible };
+  return best;
+}
+/** What the screen shows. Everything here is a plain value, so unchanged parts of the HUD are left alone. */
+export function view(run: Run, torch = true, capturing = false, captureStage: "hall" | "cell" | null = null, lesson: Lesson | null = null) {
   const sense = patrolSense(run);
-  const target = targetAt(run);
-  const prompt = target?.kind === "G" && (!run.key || run.contract === "blackout" && !run.power) ? "Inspect Cell 09" :
-    target?.kind === "F" && !run.key ? "Inspect the locked relay" : target?.name ?? "";
+  const prompt = promptFor(run);
+  const { total, time, stealth, cards, gadgets, base, grade } = getScore(run), watcher = keenest(run);
   return {
-    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: run.time, capturing, captureStage,
-    alarm: Math.round(run.alert * 100), seen: run.visible, power: run.power, key: run.key,
+    phase: run.phase, contract: run.contract, time: Math.max(0, Math.ceil(run.limit - run.time)), elapsed: Math.floor(run.time), capturing, captureStage,
+    alarm: Math.round(watcher.alert * 100), seen: watcher.visible, watcher: watcher.who, mood: run.mood, alarmed: run.alarmUntil > run.time,
+    cue: run.cue.until > run.time ? run.cue.text : "", speaker: run.cue.who, waiting: run.waiting, power: run.power, key: run.key,
     rescued: run.rescued, cards: run.cards, charges: chargesLeft(run), torch, tricked: run.tricked,
     kit: run.kit, popCharges: run.charges, fogCharges: run.fogCharges, assisted: run.assisted,
     distraction: Math.max(0, Math.ceil(run.untilLured - run.time)),
-    distractionProgress: clamp((run.untilLured - run.time) / run.lureDuration, 0, 1),
+    distractionProgress: Math.round(clamp((run.untilLured - run.time) / run.lureDuration, 0, 1) * 100) / 100,
     concealment: Math.max(0, Math.ceil(run.smokeUntil - run.time)),
-    threat: sense.strength, direction: sense.direction, running: run.sprint && run.motion > 1.5,
+    threat: sense.strength, direction: sense.direction, running: run.sprint && run.motion > 1.5, crouched: run.crouched,
+    reason: run.reason && (watcher.visible || run.alert > 0 || run.heardUntil > run.time) ? REASONS[run.reason] : "", heard: !run.visible && run.reason === "noise" && run.heardUntil > run.time,
+    peek: cornerSide(run),
     gadgetReady: gadgetReady(run),
-    prompt,
+    prompt, lesson, place: roomAt(run.level, run.player), current: nextObjective(run).kind, done: tasksOf(run).indexOf(nextObjective(run).kind),
+    sealed: run.sealed.size,
     message: run.messageUntil > run.time ? run.message : "",
-    score: getScore(run), player: { ...run.player }, yaw: run.yaw,
+    score: total, timePoints: time, stealthPoints: stealth, cardPoints: cards, gadgetPoints: gadgets, basePoints: base, grade,
+    spottings: run.spottings, exposed: Math.floor(run.exposed), room: nextObjective(run).room, task: nextObjective(run).task,
   };
 }
 export type Hud = ReturnType<typeof view>;
+export type Setup = { contract: Contract; night: number; teach?: boolean; audio: AudioContext | null };
+export type Hooks = { onHud(hud: Hud): void; onReady(): void; onLost(): void };
+const freshSeed = () => Math.floor(Math.random() * 2 ** 31);
 const idle: Input = { forward: 0, strafe: 0, sprint: false };
 
-export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hud: Hud) => void, onLost: () => void, audio: AudioContext | null) {
+export function launch(canvas: HTMLCanvasElement, { contract, night, teach, audio }: Setup, hooks: Hooks) {
   const phone = matchMedia("(pointer: coarse)").matches || innerWidth < 720;
+  let settings: Settings = DEFAULTS;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const renderer = new WebGLRenderer({ canvas, antialias: !phone, powerPreference: "low-power" });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.32;
-  const world = createWorld(renderer);
-  // The cell shot loads its models a few seconds into the run, so they are ready for the first capture.
+  let run = makeRun(contract, night, freshSeed()), input = idle, torch = true;
+  let world: ReturnType<typeof createWorld> | null = null;
   let cell: ReturnType<typeof createCell> | null = null;
-  const warmCell = setTimeout(() => { cell ??= createCell(renderer); }, 4000);
   let captureStart = 0, captureElapsed = 0, captureFrame = -1, capturing = false;
-  let run = makeRun(contract), input = idle, torch = true;
-  let frame = 0, last = 0, debt = 0, lastDraw = 0, lastHud = 0, slow = 0, dynScale = 1;
-  let lookX = 0, lookY = 0, nextStep = 0;
-  let lastBoot = 0, pulseAt = 0;
+  let frame = 0, last = 0, lastDraw = 0, lastHud = 0, disposed = false, ready = false;
+  let lookX = 0, lookY = 0;
+  let lastBoot = 0, lastCue = 0, lastSpotted = 0, lastPace = 0, pulseAt = 0;
   let touchYaw = 0, touchPitch = 0;
+  let reach: { at: number; kind: ReachKind } = { at: -9, kind: "take" }, doorsOpen = run.doors.map(door => door.open), handled = -1;
+  const taught = new Set<Lesson>();
+  let lesson: Lesson | null = null, lessonUntil = 0;
+  const pace = createPace(), clock = createClock();
+  const nextInput = () => ({ ...input, light: torch });
   const sound = createSound(audio);
   const { tone } = sound;
   const redraw = (dt: number) => {
-    if (run.phase === "caught" && !capturing) return;
+    if (!world || run.phase === "caught" && !capturing) return;
     if (capturing && cellShot()) {
       cell!.draw((captureElapsed - CAPTURE_DURATION_MS) / CAPTURE_CELL_MS, Math.max(.1, canvas.clientWidth / Math.max(1, canvas.clientHeight)));
       return;
     }
-    world.draw(run, reduced.matches, dt, torch, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
+    world.draw(clock.view(run), reduced.matches, settings.bob, dt, torch, { since: run.time - reach.at, kind: reach.kind }, capturing ? Math.min(1, captureElapsed / CAPTURE_DURATION_MS) : undefined);
   };
   const cellShot = () => cell !== null && captureElapsed >= CAPTURE_DURATION_MS;
-  const emit = () => onHud(view(run, torch, capturing, capturing ? (cellShot() ? "cell" : "hall") : null));
+  const emit = () => hooks.onHud(view(run, torch, capturing, capturing ? (cellShot() ? "cell" : "hall") : null, lesson));
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    const dpr = Math.min(devicePixelRatio || 1, phone ? 1.25 : 1.65) * dynScale;
-    world.resize(w, h, Math.min(dpr, Math.sqrt(1_700_000 / (w * h))));
-    redraw(0);
+    if (!w || !h || !world) return;
+    const cap = settings.quality === "low" ? .85 : settings.quality === "high" ? 2 : phone ? 1.25 : 1.65;
+    const dpr = Math.min(devicePixelRatio || 1, cap) * (settings.quality === "auto" ? pace.scale : 1);
+    world.resize(w, h, Math.min(dpr, Math.sqrt((settings.quality === "high" ? 2_800_000 : 1_700_000) / (w * h))), settings.fov);
+    if (ready) redraw(0);
   }
   function stop() {
     cancelAnimationFrame(frame);
-    frame = 0; last = 0; debt = 0; input = idle; lookX = 0; lookY = 0; touchYaw = 0; touchPitch = 0;
+    frame = 0; last = 0; input = idle; lookX = 0; lookY = 0; touchYaw = 0; touchPitch = 0;
+  }
+  function start() {
+    if (ready && !frame && run.phase === "playing") frame = requestAnimationFrame(loop);
+  }
+  const floorAt = (p: Point) => {
+    const vent = run.level.plan[tileOf(p.z)]?.[tileOf(p.x)] === "v", region = run.level.regions[regionOf(run.level, p)];
+    return treadOn(vent ? "grate" : LOOKS[region?.style ?? "gallery"].floor);
+  };
+  /** Room tone, echo and the doors that moved since the last frame. */
+  function listen() {
+    const { level, player } = run, region = level.regions[regionOf(level, player)];
+    if (region) {
+      const vent = level.plan[tileOf(player.z)][tileOf(player.x)] === "v";
+      sound.room(region.name, reduced.matches ? null : AMBIENCE[region.style], vent ? 4 : region.tiles.length, run.time, vent);
+    }
+    run.doors.forEach((door, i) => {
+      if (door.open === doorsOpen[i]) return;
+      doorsOpen[i] = door.open;
+      const spot = level.doors[i], range = Math.hypot(spot.x - player.x, spot.z - player.z);
+      sound.door(door.open, door.quiet, range, i === handled || lineClear(player, { x: spot.x + (player.x - spot.x) * .2, z: spot.z + (player.z - spot.z) * .2 }, true, level), run.yaw - Math.atan2(player.x - spot.x, player.z - spot.z));
+      if (range < 1.4 && run.motion > .4) reach = { at: run.time, kind: "push" };
+    });
+    handled = -1;
   }
   function finishCapture() {
     if (!capturing) return;
@@ -96,7 +150,6 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     stop();
     sound.silence();
     if (run.phase === "caught" && !reduced.matches) {
-      cell ??= createCell(renderer);
       captureStart = performance.now();
       captureFrame = captureStart;
       captureElapsed = 0;
@@ -108,45 +161,55 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     emit();
   }
   function loop(now: number) {
+    frame = 0;
     if (run.phase !== "playing") return;
-    const raw = last ? (now - last) / 1000 : 0;
-    const dt = Math.min(.1, raw);
-    if (raw > .035) slow++; else slow = Math.max(0, slow - 1);
-    if (slow > 42 && dynScale > .7) { dynScale = Math.max(.7, dynScale - .12); slow = 0; resize(); }
-    last = now; debt += dt;
+    const raw = last ? now - last : 0;
+    const dt = Math.min(.1, raw / 1000);
+    if (settings.quality === "auto" && pace.frame(raw)) resize();
+    last = now;
     const settle = 1 - Math.exp(-44 * dt);
     const yawStep = touchYaw * settle, pitchStep = touchPitch * settle;
     touchYaw -= yawStep; touchPitch -= pitchStep;
     run.yaw = wrapAngle(run.yaw + lookX * dt + yawStep);
     run.pitch = clamp(run.pitch + lookY * dt + pitchStep, -1.15, 1.15);
-    const wasSeen = run.visible;
-    while (debt >= 1 / 60) {
-      step(run, input, 1 / 60);
-      debt -= 1 / 60;
-    }
+    clock.advance(run, dt, nextInput);
     if (run.phase !== "playing") { finishRun(); return; }
-    if (!wasSeen && run.visible) tone(135, 58, .11, .32);
-    const boot = Math.floor(run.batTravel / .86);
+    listen();
+    const { spottings } = run;
+    if (spottings > lastSpotted) tone(135, 58, .11, .32);
+    lastSpotted = spottings;
+    if (run.cue.id !== lastCue) {
+      lastCue = run.cue.id;
+      if (run.cue.until > run.time) sound.voice(run.cue.who, run.mood);
+    }
+    const boot = Math.floor(run.bat.paces);
     if (boot !== lastBoot) {
       lastBoot = boot;
       const { range, open, bearing } = patrolSense(run);
-      sound.bootStep(range, open, bearing, boot);
+      sound.bootStep(range, open, bearing, boot, floorAt(run.bat));
     }
-    if (run.motion > .4 && run.time >= nextStep) {
-      tone(76, 30, run.sprint ? .069 : .036, .09);
-      nextStep = run.time + (run.sprint ? .29 : .43);
+    const paces = Math.floor(run.paces);
+    if (paces !== lastPace) {
+      lastPace = paces;
+      if (run.motion > .4) sound.footstep(floorAt(run.player), run.crouched ? .007 : run.sprint ? .06 : .032, paces);
     }
-    if (now - lastDraw >= (phone || dynScale < .8 ? 30 : 12)) {
+    // Thirty frames a second is the floor for slow devices; everything else draws as often as its screen refreshes.
+    if (now - lastDraw >= (settings.quality === "low" || settings.quality === "auto" && phone && pace.lowest ? 30 : 0)) {
       redraw(lastDraw ? Math.min(.1, (now - lastDraw) / 1000) : dt);
       lastDraw = now;
     }
     if (now - lastHud > 83) {
-      const hud = view(run, torch);
+      if (teach) {
+        if (run.time > lessonUntil) lesson = null;
+        const due = lessonFor(run, taught);
+        if (due && !lesson) { lesson = due; taught.add(due); lessonUntil = run.time + LESSON_SECONDS; }
+      }
+      const hud = view(run, torch, false, null, lesson);
       if (!hud.distraction && hud.threat && run.time >= pulseAt) {
         sound.heartbeat(hud.threat === 2);
         pulseAt = run.time + (hud.threat === 2 ? .72 : 1.23);
       }
-      onHud(hud);
+      hooks.onHud(hud);
       lastHud = now;
     }
     frame = requestAnimationFrame(loop);
@@ -160,32 +223,89 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
     if (capturing) finishCapture();
     else pause();
   }
-  function lost(event: Event) { event.preventDefault(); stop(); sound.silence(); onLost(); }
+  function lost(event: Event) { event.preventDefault(); stop(); sound.silence(); hooks.onLost(); }
+
+  /**
+   * Everything heavy happens here, before the clock starts and in separate tasks: the building, the figures, the
+   * capture scene and every shader. Nothing is left to build while the player is sneaking.
+   */
+  async function prepare() {
+    const breath = () => new Promise(resolve => setTimeout(resolve));
+    await breath();
+    if (disposed) return;
+    world = createWorld(renderer, run.level, phone);
+    await breath();
+    if (disposed) return;
+    cell = createCell(renderer);
+    resize();
+    world.warm(run);
+    await breath();
+    // The capture's models come over the network. Play does not wait long for them.
+    await Promise.race([cell.loaded, new Promise(resolve => setTimeout(resolve, 2500))]);
+    if (disposed) return;
+    cell.warm();
+    await breath();
+    if (disposed) return;
+    ready = true;
+    redraw(0); emit(); hooks.onReady(); start();
+  }
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
   window.addEventListener("blur", pause);
   document.addEventListener("visibilitychange", visibility);
   canvas.addEventListener("webglcontextlost", lost);
-  resize(); emit();
-  frame = requestAnimationFrame(loop);
+  emit();
+  void prepare().catch(() => { if (!disposed) hooks.onLost(); });
+  // Development only: browser tests and the benchmark arrange and measure the run through this.
+  if (import.meta.env.DEV) Object.assign(window, { __lockdown: {
+    run: () => run, settings: () => settings, hold: stop,
+    /** Shows the free hand part-way through a reach. */
+    reach(kind: ReachKind, since: number) { reach = { at: run.time - since, kind }; },
+    /** One simulation step in which nobody can be caught and the clock stands still. */
+    step() { step(run, idle, 1 / 60); run.alert = 0; run.time = Math.min(run.time, 60); run.phase = "playing"; },
+    open: (a: Run["player"], b: Run["player"]) => lineClear(a, b, true, run.level),
+    tour() {
+      let from = run.player;
+      return ["K", "F", "S", "G", "X"].flatMap(kind => run.level.stops.filter(stop => stop.kind === kind)).map(to => {
+        const path = route(from, to, false, run.level);
+        from = to;
+        return path;
+      });
+    },
+    measure() {
+      renderer.info.autoReset = false;
+      renderer.info.reset();
+      const began = performance.now();
+      redraw(1 / 60);
+      renderer.getContext().finish();
+      const { calls, triangles } = renderer.info.render;
+      return { calls, triangles, programs: renderer.info.programs?.length ?? 0, ms: performance.now() - began };
+    },
+  } });
   return {
+    /** Where the player is right now, for the map and the direction arrow. */
+    live: () => run,
+    configure(next: Settings) { settings = next; resize(); },
     move(next: Input) { input = next; },
     aim(dx: number, dy: number, touch = false) {
       if (run.phase !== "playing") return;
+      const tilt = settings.invert ? -1 : 1;
       if (touch) {
-        const gain = 2.35 / Math.max(308, Math.min(canvas.clientWidth, canvas.clientHeight));
+        const gain = 2.35 * settings.touch / Math.max(308, Math.min(canvas.clientWidth, canvas.clientHeight));
         touchYaw = clamp(touchYaw - dx * gain, -.36, .36);
-        touchPitch = clamp(touchPitch - dy * gain * .76, -.26, .26);
+        touchPitch = clamp(touchPitch - dy * gain * .76 * tilt, -.26, .26);
         return;
       }
-      run.yaw = wrapAngle(run.yaw - dx * .0031); run.pitch = clamp(run.pitch - dy * .0031, -1.15, 1.15);
+      run.yaw = wrapAngle(run.yaw - dx * .0031 * settings.mouse); run.pitch = clamp(run.pitch - dy * .0031 * settings.mouse * tilt, -1.15, 1.15);
     },
     turn(x: number, y: number) { lookX = x; lookY = y; },
     use() {
       const before = run.used.size;
       const alreadyFreed = run.rescued;
-      const lureBefore = run.untilLured;
+      const lureBefore = run.untilLured, target = targetAt(run), door = target ? -1 : doorAt(run);
       interact(run);
+      if (target || door >= 0) reach = { at: run.time, kind: door >= 0 ? "push" : target!.kind === "F" || target!.kind === "S" || target!.kind === "L" ? "switch" : "take" };
+      handled = door;
       if (run.rescued && !alreadyFreed) {
         tone(207, 432, .075, .14);
         tone(102, 55, .059, .3, "triangle", .10);
@@ -209,30 +329,38 @@ export function launch(canvas: HTMLCanvasElement, contract: Contract, onHud: (hu
       tone(135, 230, .053, .09, "sine");
       emit();
     },
+    command() {
+      if (command(run)) sound.voice("Harley", run.mood);
+      lastCue = run.cue.id;
+      emit();
+    },
     flashlight() { torch = !torch; redraw(0); emit(); },
     sound: sound.setEnabled,
     pause,
     skipCapture: finishCapture,
     resume() {
       if (run.phase !== "paused") return;
-      run.phase = "playing"; emit(); frame = requestAnimationFrame(loop);
+      run.phase = "playing"; emit(); start();
     },
     restart(fresh = false) {
-      stop(); run = restartRun(run, fresh); nextStep = 0;
+      stop(); run = restartRun(run, fresh); clock.reset();
+      reach.at = -9; doorsOpen = run.doors.map(door => door.open);
       capturing = false;
-      lastBoot = 0; pulseAt = 0;
+      lesson = null; lessonUntil = 0;
+      lastBoot = 0; lastCue = 0; lastSpotted = 0; lastPace = 0; pulseAt = 0;
       sound.silence();
-      redraw(1); emit(); frame = requestAnimationFrame(loop);
+      redraw(1); emit(); start();
     },
     dispose() {
+      disposed = true;
       stop(); ro.disconnect();
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", lost);
       sound.dispose();
-      clearTimeout(warmCell);
       cell?.dispose();
-      world.dispose(); renderer.dispose();
+      world?.dispose(); renderer.dispose();
     },
   };
 }
+export type Game = ReturnType<typeof launch>;
