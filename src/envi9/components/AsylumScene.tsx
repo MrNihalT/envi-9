@@ -17,6 +17,7 @@ import { createHallTour } from "../scene/hallTour";
 import { batchStaticScenery } from "../scene/staticScenery";
 import { FEATURES } from "../scene/features";
 import { hallFloorOcclusion, hallWallOcclusion } from "../scene/ambientOcclusion";
+import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -803,6 +804,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const doorMaskMaps = [1, 2, 3].map(index => textureLoader.load(art(DOOR_MASKS[index - 1], DOOR_MASKS_PHONE[index - 1])));
   doorMaskMaps.forEach(texture => { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = mobile ? 1 : 4; });
   const doorMaskMaterials = doorMaskMaps.map(map => new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: .08, side: THREE.DoubleSide, roughness: .8, metalness: .03, emissive: 0x29231e, emissiveIntensity: .12 }));
+  const cutouts = FEATURES.alphaCutouts;
+  if (cutouts) doorMaskMaterials.forEach(material => makeCutout(material, mobile ? CUTOFF.maskPhone : CUTOFF.mask, !mobile));
   const doorMaskBacking = new THREE.MeshStandardMaterial({ color: 0x292b27, roughness: .96 });
   materials.push(...doorMaskMaterials, doorMaskBacking);
   const wantedMap = wantedTexture(mobile);
@@ -872,6 +875,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   ])) as Record<keyof typeof muralMaps, THREE.MeshBasicMaterial>;
   materials.push(...Object.values(muralMaterials));
   const floorMaskMaterials = floorMaskMaps.map(map => new THREE.MeshBasicMaterial({ map, color: 0xffffff, transparent: true, alphaTest: .06, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  if (cutouts) floorMaskMaterials.forEach(material => makeCutout(material, mobile ? CUTOFF.maskPhone : CUTOFF.mask, !mobile));
   const contactMap = FEATURES.softShadows ? contactShadowTexture() : null;
   const floorMaskShadow = new THREE.MeshBasicMaterial({ color: 0x070a09, transparent: true, opacity: contactMap ? .62 : .34, depthWrite: false, ...(contactMap ? { map: contactMap } : {}) });
   /** Everything below collects while the hall is built and is committed as one draw per surface. */
@@ -930,7 +934,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     frame.add(portrait);
     return frame;
   };
-  const ivyMap = textureLoader.load(art("/images/scene/asylum-ivy-original.webp", "/images/scene/mobile/asylum-ivy-original.webp"));
+  const ivyArt = art("/images/scene/asylum-ivy-original.webp", "/images/scene/mobile/asylum-ivy-original.webp");
+  const ivyMap = cutouts && !mobile ? cutoutTexture(ivyArt, manager, CUTOFF.ivy) : textureLoader.load(ivyArt);
   ivyMap.colorSpace = THREE.SRGBColorSpace;
   ivyMap.anisotropy = mobile ? 1 : 4;
   const crackMap = crackDecalTexture(mobile);
@@ -938,14 +943,30 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const ivyMaterial = new THREE.MeshBasicMaterial({ map: ivyMap, transparent: true, alphaTest: .06, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const crackMaterial = new THREE.MeshBasicMaterial({ map: crackMap, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const windowCrackMaterial = new THREE.MeshBasicMaterial({ map: windowCrackMap, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  if (cutouts) makeCutout(ivyMaterial, mobile ? CUTOFF.ivyPhone : CUTOFF.ivy, !mobile);
   materials.push(ivyMaterial, crackMaterial, windowCrackMaterial);
+  const fullIvy = cutouts && !mobile;
   const vinePatch = (x: number, y: number, z: number, scale: number) => {
-    const geometry = new THREE.PlaneGeometry(3.35 * scale, 5.1 * scale);
+    const geometry = fullIvy ? bowedPlane(3.35 * scale, 5.1 * scale, .1) : new THREE.PlaneGeometry(3.35 * scale, 5.1 * scale);
     geometries.push(geometry);
     const ivy = new THREE.Mesh(geometry, ivyMaterial);
     ivy.position.set(x, y - 2.25 * scale, z + .12);
     ivy.rotation.z = x < 0 ? -.08 : .1;
+    if (cutouts) ivy.renderOrder = CUTOUT_ORDER;
+    ivy.castShadow = fullIvy;
     scene.add(ivy);
+    // The gate walls keep one layer: a second would cover the painted diamonds.
+    if (!fullIvy || z > 0) return;
+    // A second, smaller growth hangs in front, mirrored and turned so the two never line up.
+    const front = bowedPlane(3.35 * scale * .8, 5.1 * scale * .8, .16);
+    geometries.push(front);
+    const layer = new THREE.Mesh(front, ivyMaterial);
+    layer.position.set(x + (x < 0 ? -.34 : .34) * scale, y - 1.78 * scale, z + .27);
+    layer.rotation.z = x < 0 ? .13 : -.11;
+    layer.scale.x = -1;
+    layer.renderOrder = CUTOUT_ORDER;
+    layer.castShadow = true;
+    scene.add(layer);
   };
   const sideVinePatch = (side: number, y: number, z: number, scale: number) => {
     const geometry = new THREE.PlaneGeometry(3.35 * scale, 5.1 * scale);
@@ -954,6 +975,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     ivy.position.set(side * 8.38, y - 2.25 * scale, z);
     ivy.rotation.y = -side * Math.PI / 2;
     ivy.rotation.z = side * .09;
+    if (cutouts) ivy.renderOrder = CUTOUT_ORDER;
     scene.add(ivy);
   };
   const wallDamage = (x: number, y: number, z: number, scale: number) => {
@@ -1161,6 +1183,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     mask.position.set(x, y, -20.68);
     mask.rotation.y = (index - 1) * .09;
     mask.castShadow = !mobile;
+    if (cutouts) mask.renderOrder = CUTOUT_ORDER;
     scene.add(mask);
   }
 
@@ -1354,6 +1377,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   geometries.push(hangingMask.geometry);
   hangingMask.position.set(4.8, 7.55, -59);
   hangingMask.rotation.set(-.14, -.25, .08);
+  if (cutouts) hangingMask.renderOrder = CUTOUT_ORDER;
   scene.add(hangingMask);
   for (const z of [-49, -65, -81]) {
     // Old iron candle rings echo the original asylum's lantern light.
@@ -1815,7 +1839,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       walking ||= walk;
       render();
     };
-    loadingManager.onLoad = () => { texturesLoaded = true; render(); };
+    // Shadows are drawn on request only, and the ivy has no outline to cast until its picture arrives.
+    loadingManager.onLoad = () => { texturesLoaded = true; renderer.shadowMap.needsUpdate = true; render(); };
     let previousExteriorFade = -1;
     const setCamera = (progress: number, walking = false) => {
       // The sky and guided poster view share the scroll camera's progress.

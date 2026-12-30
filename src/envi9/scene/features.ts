@@ -10,6 +10,8 @@ const defaults = {
   farHallShadows: true,
   /** Baked darkening where walls, floor and pillars meet. Replaces the contact shadows under the pillars. */
   ambientOcclusion: true,
+  /** Ivy and masks as true cutouts, with a second, shadow-casting ivy layer on the facade (desktop). */
+  alphaCutouts: true,
 };
 
 export type SceneFeature = keyof typeof defaults;
