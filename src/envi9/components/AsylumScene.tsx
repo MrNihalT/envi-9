@@ -21,6 +21,8 @@ import { addSurfaceDetail, detailTexture } from "../scene/surfaceDetail";
 import { hallFloorRelief, hallWallRelief, stoneHeightTexture, whitePixel, type FlatZone, type WallPiece } from "../scene/hallRelief";
 import { createBeams, doorwayLight, lanternGlows, type GlowSpot } from "../scene/lightBeams";
 import { paneGlowTexture, WINDOW_LEVELS, WINDOW_LOOK, type WindowLevel } from "../scene/emissiveLights";
+import { createAmbientClock } from "../scene/ambientClock";
+import { ENTRANCE, groundMist } from "../scene/groundMist";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
@@ -1270,17 +1272,18 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   // A real wrought-iron gate occupies the foreground and opens during the scroll.
   const leaves: THREE.Group[] = [];
   for (const side of [-1, 1]) {
+    const { gateZ, post, frontWall, endPost, pathWall, buttress } = ENTRANCE;
     // Masonry flanks the gateposts and returns toward the existing facade.
-    box(side * 15.45, 3.25, 11, 15.2, 6.5, 1.5, facade);
+    box(side * frontWall.x, 3.25, gateZ, frontWall.width, 6.5, frontWall.depth, facade);
     box(side * 15.45, 6.6, 11, 15.7, .35, 1.9, stone);
     vinePatch(side * 19.5, 6.3, 11.83, 1.35);
     wallDamage(side * 20.8, 4.8, 11.86, .95);
-    box(side * 22.8, 3.6, 11, 1.25, 7.2, 2, facadeTrim);
+    box(side * endPost.x, 3.6, gateZ, endPost.width, 7.2, endPost.depth, facadeTrim);
     box(side * 22.8, 7.3, 11, 1.6, .45, 2.3, stone);
-    box(side * 7.9, 2.55, -4.75, 1.5, 5.1, 30, facade);
+    box(side * pathWall.x, 2.55, pathWall.z, pathWall.width, 5.1, pathWall.length, facade);
     box(side * 7.9, 5.2, -4.75, 1.8, .3, 30.4, stone);
-    for (const z of [3, -5, -13]) box(side * 7.9, 2.7, z, 1.8, 5.4, 1.1, facadeTrim);
-    box(side * 7.15, 4.15, 11, 1.3, 8.3, 1.4, facade);
+    for (const z of buttress.z) box(side * pathWall.x, 2.7, z, buttress.width, 5.4, buttress.depth, facadeTrim);
+    box(side * post.x, 4.15, gateZ, post.width, 8.3, post.depth, facade);
     box(side * 7.15, 8.55, 11, 1.7, .6, 1.7, trim);
     box(side * 7.15, 9.25, 11, 1.1, .95, 1.1, facade);
     oldLantern(side * 7.15, 5.95, 12.02);
@@ -1630,15 +1633,23 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const doorway = beams && !mobile ? doorwayLight(beams) : null;
   if (glows) scene.add(glows.mesh);
   if (doorway) scene.add(doorway.group);
+  const drifting = FEATURES.groundMist;
+  const driftClock = drifting ? createAmbientClock(mobile) : null;
+  const mist = driftClock && FEATURES.groundMist ? groundMist(scene, driftClock.time, mobile) : null;
+  if (mist) scene.add(mist.mesh);
   /** Per-frame upkeep for the effects that follow the camera. Runs just before each draw. */
   const beforeDraw = (camera: THREE.Camera) => {
     beams?.update();
     doorway?.update(camera.position.z);
+    driftClock?.drawn(performance.now() / 1000);
+    mist?.update(camera);
   };
+  /** Moves the drifting effects on; true when that needs a new frame. */
+  const drift = (time: number) => driftClock?.tick(time, !!mist?.mesh.visible) ?? false;
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, dispose: () => { paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, drift, driftClock, dispose: () => { driftClock?.dispose(); mist?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
@@ -2057,6 +2068,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const tick = (time: number, deltaMs: number) => {
       if (!sceneVisible || document.hidden) return;
       tickClock(time);
+      if (model.drift(time)) render();
       // Flickering wing lights need continuous frames, but only while a wing is on screen (about 30 fps).
       if (inWing() && time - lastWingFrame >= 1 / 30 - .006) {
         lastWingFrame = time;

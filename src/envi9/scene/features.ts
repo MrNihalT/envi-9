@@ -20,6 +20,8 @@ const defaults = {
   lightBeams: true,
   /** Windows at three brightness levels, and lamps that read as light sources. */
   emissiveLights: true,
+  /** Low mist drifting from the gate to the asylum door. */
+  groundMist: true,
 };
 
 export type SceneFeature = keyof typeof defaults;
