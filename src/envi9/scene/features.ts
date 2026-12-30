@@ -12,6 +12,8 @@ const defaults = {
   ambientOcclusion: true,
   /** Ivy and masks as true cutouts, with a second, shadow-casting ivy layer on the facade (desktop). */
   alphaCutouts: true,
+  /** Worn stone, pitted iron, tarnished brass and wet path slabs in place of flat colours. */
+  surfaceDetail: true,
 };
 
 export type SceneFeature = keyof typeof defaults;

@@ -17,6 +17,7 @@ import { createHallTour } from "../scene/hallTour";
 import { batchStaticScenery } from "../scene/staticScenery";
 import { FEATURES } from "../scene/features";
 import { hallFloorOcclusion, hallWallOcclusion } from "../scene/ambientOcclusion";
+import { addSurfaceDetail, detailTexture } from "../scene/surfaceDetail";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
@@ -136,7 +137,17 @@ function stoneTexture(mobile = false) {
   return texture;
 }
 
-function roofTexture(mobile = false) {
+/** A canvas whose red channel is height and green channel is roughness, drawn beside a colour canvas. */
+function reliefCanvas(size: number, base: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = base; ctx.fillRect(0, 0, size, size);
+  return { canvas, ctx };
+}
+
+/** Roof slates. With `relief`, the same courses are also drawn as height and roughness. */
+function roofTexture(mobile = false, relief?: CanvasRenderingContext2D) {
   const canvas = document.createElement("canvas");
   const scale = 1;
   canvas.width = canvas.height = 256 * scale;
@@ -152,6 +163,15 @@ function roofTexture(mobile = false) {
     ctx.fillStyle = "#30453a";
     ctx.fillRect(0, y + 14, 256, 2);
     for (let x = -offset; x < 256; x += 27) ctx.fillRect(x, y, 1, 15);
+    if (relief) {
+      // Each slate rises toward its lower edge, where it overlaps the next course.
+      for (let x = -offset, slate = 0; x < 256; x += 27, slate++) {
+        const lift = 118 + (row * 7 + slate * 13) % 5 * 9, gloss = 150 + (row * 5 + slate * 11) % 7 * 9;
+        const slope = relief.createLinearGradient(0, y, 0, y + 14);
+        slope.addColorStop(0, `rgb(${lift - 40},${gloss},0)`); slope.addColorStop(1, `rgb(${lift + 60},${gloss},0)`);
+        relief.fillStyle = slope; relief.fillRect(x + 1, y, 26, 14);
+      }
+    }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -486,7 +506,7 @@ function mainEventPlaqueTexture() {
 }
 
 /** Deterministic worn plaster: fine grain, limewash stains and hairline cracks. */
-function interiorTexture(floor = false, mobile = false) {
+function interiorTexture(floor = false, mobile = false, relief?: CanvasRenderingContext2D) {
   const canvas = document.createElement("canvas");
   const size = 512;
   const scale = 1;
@@ -503,6 +523,12 @@ function interiorTexture(floor = false, mobile = false) {
       ctx.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
       ctx.strokeStyle = "#b9ad8128";
       ctx.strokeRect(x * 64 + 6, y * 64 + 6, 52, 52);
+      if (relief) {
+        // Raised tile, sunken grout. Height differs a little from tile to tile.
+        const lift = 188 + (x * 5 + y * 3) % 8 * 5, gloss = 120 + (x * 3 + y * 7) % 6 * 8;
+        relief.fillStyle = `rgb(${lift - 40},${gloss + 30},0)`; relief.fillRect(x * 64 + 2, y * 64 + 2, 60, 60);
+        relief.fillStyle = `rgb(${lift},${gloss},0)`; relief.fillRect(x * 64 + 4, y * 64 + 4, 56, 56);
+      }
     }
     for (let i = 0; i < (mobile ? 80 : 170); i++) {
       const x = random() * 512, y = random() * 512, radius = 4 + random() * 28;
@@ -511,12 +537,22 @@ function interiorTexture(floor = false, mobile = false) {
       grime.addColorStop(1, "#191d1300");
       ctx.fillStyle = grime;
       ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      if (relief) {
+        // Grime is dull; it does not change the height.
+        const dull = relief.createRadialGradient(x, y, 0, x, y, radius);
+        dull.addColorStop(0, "rgba(190,235,0,.5)"); dull.addColorStop(1, "rgba(190,235,0,0)");
+        relief.globalCompositeOperation = "lighten";
+        relief.fillStyle = dull; relief.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+        relief.globalCompositeOperation = "source-over";
+      }
     }
     for (let i = 0; i < (mobile ? 45 : 90); i++) {
       const x = random() * 512, y = random() * 512;
       ctx.fillStyle = i % 3 ? "#151d1880" : "#ddd2a34f";
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + random() * 13, y - random() * 5);
-      ctx.lineTo(x + random() * 9, y + random() * 12); ctx.fill();
+      const chip = new Path2D();
+      chip.moveTo(x, y); chip.lineTo(x + random() * 13, y - random() * 5);
+      chip.lineTo(x + random() * 9, y + random() * 12); ctx.fill(chip);
+      if (relief) { relief.fillStyle = "rgb(120,225,0)"; relief.fill(chip); }
     }
   }
   const pixels = ctx.getImageData(0, 0, size, size);
@@ -754,12 +790,26 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   hallStoneMap.wrapS = hallStoneMap.wrapT = THREE.RepeatWrapping;
   hallStoneMap.repeat.set(7, 1);
   hallStoneMap.anisotropy = mobile ? 1 : 4;
-  const roofMap = roofTexture(mobile);
+  const surfaceDetail = FEATURES.surfaceDetail;
+  const detailMap = surfaceDetail ? detailTexture(mobile ? 256 : 512) : null;
+  const roofReliefCanvas = surfaceDetail && !mobile ? reliefCanvas(256, "rgb(40,235,0)") : null;
+  const tileReliefCanvas = surfaceDetail && !mobile ? reliefCanvas(512, "rgb(70,235,0)") : null;
+  const roofMap = roofTexture(mobile, roofReliefCanvas?.ctx);
   const groundMap = stoneTexture(mobile);
   groundMap.repeat.set(24, 24);
   const stone = new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xb6beb5, ...(mobile ? {} : { bumpMap: stoneMap, bumpScale: .14 }), roughness: .99, metalness: .02 });
   const wallMap = interiorTexture(false, mobile);
-  const tileMap = interiorTexture(true, mobile);
+  const tileMap = interiorTexture(true, mobile, tileReliefCanvas?.ctx);
+  /** Height and roughness for a surface, sharing the colour map's tiling. */
+  const reliefMap = (canvas: HTMLCanvasElement, like: THREE.Texture) => {
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.copy(like.repeat);
+    texture.anisotropy = like.anisotropy;
+    return texture;
+  };
+  const roofRelief = roofReliefCanvas ? reliefMap(roofReliefCanvas.canvas, roofMap) : null;
+  const tileRelief = tileReliefCanvas ? reliefMap(tileReliefCanvas.canvas, tileMap) : null;
   const corridorStone = new THREE.MeshStandardMaterial({ map: wallMap, color: 0xaaa496, ...(mobile ? {} : { bumpMap: wallMap, bumpScale: .12 }), roughness: .97 });
   // Pillars stand every 8 m along both walls.
   const pillarDepths = Array.from({ length: 8 }, (_, index) => -37 - index * 8);
@@ -772,7 +822,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const corridorTrim = new THREE.MeshStandardMaterial({ color: 0x605a49, roughness: .86 });
   const panelling = new THREE.MeshStandardMaterial({ map: wallMap, color: 0x29382f, roughness: .65 });
   const brass = new THREE.MeshStandardMaterial({ color: 0x9d7847, roughness: .5, metalness: .65 });
-  const tiles = new THREE.MeshStandardMaterial({ map: tileMap, ...(occlusionMaps ? { aoMap: occlusionMaps.floor } : {}), roughness: .63, metalness: .05 });
+  const tiles = new THREE.MeshStandardMaterial({ map: tileMap, ...(occlusionMaps ? { aoMap: occlusionMaps.floor } : {}), roughness: tileRelief ? 1 : .63, ...(tileRelief ? { bumpMap: tileRelief, bumpScale: .5, roughnessMap: tileRelief } : {}), metalness: .05 });
   const facade = new THREE.MeshStandardMaterial({ map: stoneMap, color: 0xafb9b3, ...(mobile ? {} : { bumpMap: stoneMap, bumpScale: .16 }), roughness: .99 });
   const facadeTrim = new THREE.MeshStandardMaterial({ color: 0x586e60, roughness: .88 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x34433d, roughness: .84, metalness: .08 });
@@ -780,14 +830,23 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const glass = new THREE.MeshStandardMaterial({ color: 0xd0bd87, emissive: 0xffae59, emissiveIntensity: .8, roughness: .24 });
   const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x192620, roughness: .38, metalness: .2 });
   const exteriorGround = new THREE.MeshStandardMaterial({ map: groundMap, color: 0x17251d, roughness: .95 });
-  const roof = new THREE.MeshStandardMaterial({ map: roofMap, color: 0x859c8c, roughness: .82, metalness: .08 });
-  const slate = new THREE.MeshStandardMaterial({ map: roofMap, color: 0x84998d, roughness: .78, metalness: .09 });
+  const roof = new THREE.MeshStandardMaterial({ map: roofMap, color: 0x859c8c, ...(roofRelief ? { bumpMap: roofRelief, bumpScale: 1.6, roughnessMap: roofRelief } : {}), roughness: roofRelief ? 1 : .82, metalness: .08 });
+  const slate = new THREE.MeshStandardMaterial({ map: roofMap, color: 0x84998d, ...(roofRelief ? { bumpMap: roofRelief, bumpScale: 1.6, roughnessMap: roofRelief } : {}), roughness: roofRelief ? 1 : .78, metalness: .09 });
   const clockFace = new THREE.MeshStandardMaterial({ color: 0x121b18, roughness: .55, metalness: .2 });
   const clockRim = new THREE.MeshStandardMaterial({ color: 0xb08c59, emissive: 0x6b451d, emissiveIntensity: .35, metalness: .65, roughness: .4 });
   const posterRim = new THREE.MeshStandardMaterial({ color: 0x617568, metalness: .12, roughness: .8 });
   const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xb87b3b, emissive: 0xff8c2e, emissiveIntensity: .8, roughness: .5 });
   const deadLamp = new THREE.MeshStandardMaterial({ color: 0x36362f, roughness: .85, transparent: true, opacity: .84 });
-  const materials: THREE.Material[] = [corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, hallStoneEast, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, posterRim, lampMaterial, deadLamp];
+  // The gate leaves swing, so their iron carries its texture with them. Everything else is fixed in the world.
+  const gateIron = surfaceDetail ? iron.clone() : iron;
+  if (detailMap) {
+    for (const material of [corridorTrim, facadeTrim, trim]) addSurfaceDetail(material, "stone", detailMap, { mobile });
+    addSurfaceDetail(iron, "iron", detailMap, { mobile });
+    addSurfaceDetail(gateIron, "iron", detailMap, { mobile, local: true });
+    addSurfaceDetail(brass, "brass", detailMap, { mobile });
+    addSurfaceDetail(floorMaterial, "wetStone", detailMap, { mobile });
+  }
+  const materials: THREE.Material[] = [gateIron, corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, hallStoneEast, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, posterRim, lampMaterial, deadLamp];
   const geometries: THREE.BufferGeometry[] = [];
   const posterTextures: THREE.Texture[] = [];
   const muralMaps = {
@@ -1216,14 +1275,14 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     for (let i = 0; i <= 12; i++) {
       const localX = -side * i * .5;
       const h = 5.7 + (1 - Math.abs(i - 6) / 7) * 1.2;
-      cylinder(localX, h / 2, 0, .055, h, iron, leaf);
+      cylinder(localX, h / 2, 0, .055, h, gateIron, leaf);
       const spikeGeometry = new THREE.ConeGeometry(.13, .45, 4);
       geometries.push(spikeGeometry);
-      const spike = new THREE.Mesh(spikeGeometry, iron);
+      const spike = new THREE.Mesh(spikeGeometry, gateIron);
       spike.position.set(localX, h + .1, 0);
       leaf.add(spike);
     }
-    for (const y of [1.1, 3.2, 5.2]) box(-side * 3, y, 0, 6.1, .13, .15, iron, leaf);
+    for (const y of [1.1, 3.2, 5.2]) box(-side * 3, y, 0, 6.1, .13, .15, gateIron, leaf);
   }
   // Exterior notices are mounted to masonry, not floating in the hero UI.
   box(-12.15, 3.4, 11.79, 3.5, 5.35, .11, iron);
@@ -1526,7 +1585,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
