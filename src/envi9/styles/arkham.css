@@ -942,6 +942,12 @@
 .evd-card-front .evd-mirrored-corner { right:.85rem; color:#d8bc91; }
 .evd-card-front :is(.evd-body a,.evd-body button):focus-visible,
 .evd-card-front .evd-card-actions :is(a,button):focus-visible { outline-color:#f0dcaa; }
+.evd-material-link {
+  display:inline-flex; align-items:center; gap:.5rem; width:fit-content; min-height:44px;
+  color:#e8d5af; font-weight:600; text-decoration:underline; text-underline-offset:4px;
+}
+.evd-material-link:hover { color:#fff3db; }
+.evd-material-link:focus-visible { outline:2px solid #f0dcaa; outline-offset:3px; }
 .hall-game-link {
   display: flex;
   align-items: center;

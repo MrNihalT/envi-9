@@ -73,7 +73,8 @@
           "src": "/images/events/posters/full/star-of-envi-poster.webp",
           "label": "Star of ENVI poster",
           "width": 1080,
-          "height": 1350
+          "height": 1350,
+          "previewSrc": "/images/events/posters/star-of-envi.webp"
         },
         {
           "src": "/images/events/posters/full/star-of-envi-rules.webp",
@@ -142,8 +143,15 @@
         {
           "src": "/images/events/posters/full/escape-room-poster.webp",
           "label": "Jester’s Judgement poster",
-          "width": 1131,
-          "height": 1600
+          "width": 1587,
+          "height": 2245,
+          "previewSrc": "/images/events/posters/escape-room.webp"
+        },
+        {
+          "src": "/images/events/posters/full/escape-room-rules.webp",
+          "label": "Jester’s Judgement rules and guidelines",
+          "width": 1080,
+          "height": 1350
         }
       ],
       "comic": {
@@ -194,7 +202,21 @@
         "src": "/images/characters/bane.webp",
         "focus": "48% 30%"
       },
-      "hallPosters": [],
+      "hallPosters": [
+        {
+          "src": "/images/events/posters/full/vibe-coding-poster.webp",
+          "label": "Madsyntax poster",
+          "width": 1080,
+          "height": 1350,
+          "previewSrc": "/images/events/posters/vibe-coding.webp"
+        },
+        {
+          "src": "/images/events/posters/full/vibe-coding-rules.webp",
+          "label": "Madsyntax rules and guidelines",
+          "width": 1080,
+          "height": 1350
+        }
+      ],
       "comic": {
         "art": {
           "src": "/images/characters/bane.webp",
@@ -241,7 +263,21 @@
         "src": "/images/characters/penguin.webp",
         "focus": "48% 28%"
       },
-      "hallPosters": [],
+      "hallPosters": [
+        {
+          "src": "/images/events/posters/full/ad-poster-making-poster.webp",
+          "label": "Glitchvertise poster",
+          "width": 1587,
+          "height": 2245,
+          "previewSrc": "/images/events/posters/ad-poster-making.webp"
+        },
+        {
+          "src": "/images/events/posters/full/ad-poster-making-rules.webp",
+          "label": "Glitchvertise rules and guidelines",
+          "width": 1080,
+          "height": 1350
+        }
+      ],
       "comic": {
         "art": {
           "src": "/images/characters/penguin.webp",
@@ -309,9 +345,16 @@
       "hallPosters": [
         {
           "src": "/images/events/posters/full/debate-poster.webp",
-          "label": "Glitch in Gotham debate poster",
-          "width": 1131,
-          "height": 1600
+          "label": "Glitch in Gotham poster",
+          "width": 1587,
+          "height": 2245,
+          "previewSrc": "/images/events/posters/debate.webp"
+        },
+        {
+          "src": "/images/events/posters/full/debate-rules.webp",
+          "label": "Glitch in Gotham rules and guidelines",
+          "width": 1587,
+          "height": 2245
         }
       ],
       "comic": {
@@ -373,7 +416,21 @@
         "src": "/images/characters/scarecrowArkhamAsylum.webp",
         "focus": "60% 18%"
       },
-      "hallPosters": [],
+      "hallPosters": [
+        {
+          "src": "/images/events/posters/full/ui-ux-design-poster.webp",
+          "label": "Quinnterface poster",
+          "width": 1587,
+          "height": 2245,
+          "previewSrc": "/images/events/posters/ui-ux-design.webp"
+        },
+        {
+          "src": "/images/events/posters/full/ui-ux-design-rules.webp",
+          "label": "Quinnterface rules and guidelines",
+          "width": 1080,
+          "height": 1350
+        }
+      ],
       "comic": {
         "art": {
           "src": "/images/characters/scarecrowArkhamAsylum.webp",
@@ -481,8 +538,9 @@
         {
           "src": "/images/events/posters/full/efootball-poster.webp",
           "label": "Efootball Tournament poster",
-          "width": 1131,
-          "height": 1600
+          "width": 1587,
+          "height": 2245,
+          "previewSrc": "/images/events/posters/efootball.webp"
         }
       ],
       "comic": {
@@ -514,7 +572,8 @@
       "registrationUrl": "https://airtable.com/apprItZ0FLfcaGQow/pagrSkUhhszwWH2C3/form",
       "organizer": "",
       "contact": "",
-      "payment": null
+      "payment": null,
+      "eventPoster": "/images/events/posters/efootball.webp"
     },
     {
       "id": "ctf-last-laugh",
@@ -533,7 +592,21 @@
         "src": "/images/story/joker-cinema.webp",
         "focus": "60% 26%"
       },
-      "hallPosters": [],
+      "hallPosters": [
+        {
+          "src": "/images/events/posters/full/ctf-last-laugh-poster.webp",
+          "label": "The Last Laugh poster",
+          "width": 1587,
+          "height": 2245,
+          "previewSrc": "/images/events/posters/ctf-last-laugh.webp"
+        },
+        {
+          "src": "/images/events/posters/full/ctf-last-laugh-rules.webp",
+          "label": "The Last Laugh rules and guidelines",
+          "width": 1588,
+          "height": 2245
+        }
+      ],
       "comic": {
         "art": {
           "src": "/images/story/joker-cinema.webp",
@@ -573,7 +646,8 @@
           "whatsapp": "https://wa.me/918848021130?text=Hi%20Alfa%2C%20I%20have%20a%20query%20regarding%20The%20Last%20Laugh%20%28CTF%29.%20Could%20you%20please%20help%20me%20with%20it%3F"
         }
       ],
-      "payment": null
+      "payment": null,
+      "eventPoster": "/images/events/posters/ctf-last-laugh.webp"
     }
   ]
 }

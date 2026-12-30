@@ -33,7 +33,7 @@
         "venue": { "type": "string" },
         "fee": { "type": "string", "description": "e.g. \"₹200 per team\", or \"TBA\"." },
         "poster": { "type": "string", "description": "Background art path (served from public/envi9)." },
-        "eventPoster": { "type": "string", "pattern": "^/images/events/posters/[\\w-]+\\.webp$", "description": "900×1200 poster WebP in public/envi9/images/events/posters, with the full poster at images/events/posters/full/<name>-poster.webp. A <name>-top.webp crop must sit beside it while postersConfirmed is false." },
+        "eventPoster": { "type": "string", "pattern": "^/images/events/posters/[\\w-]+\\.webp$", "description": "Poster preview in public/envi9/images/events/posters. Legacy posters without hallPosters use a <name>-top.webp crop while postersConfirmed is false." },
         "card": {
           "type": "object", "required": ["src", "focus"], "additionalProperties": false,
           "description": "Playing-card art on the festival info cards.",
@@ -41,11 +41,12 @@
         },
         "hallPosters": {
           "type": "array",
-          "description": "Full organizer posters (public/envi9/posters) shown on the 3D event hall wall and in the event dialog, first one on the wall. Empty to use the eventPoster crop.",
+          "description": "Organizer artwork: first image is the event poster, subsequent images are guidelines. Empty to use the legacy eventPoster crop.",
           "items": {
             "type": "object", "required": ["src", "label", "width", "height"], "additionalProperties": false,
             "properties": {
               "src": { "type": "string" },
+              "previewSrc": { "type": "string", "description": "Optional lightweight copy with the same aspect ratio for the hall and comic poster panel." },
               "label": { "type": "string", "description": "Alt text and viewer caption." },
               "width": { "type": "integer", "minimum": 1 },
               "height": { "type": "integer", "minimum": 1 },

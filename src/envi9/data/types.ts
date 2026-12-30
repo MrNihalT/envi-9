@@ -10,15 +10,15 @@ export interface Envi9Event {
   venue: string;
   fee: string;
   poster: string;
-  /** Organizer event poster (portrait 3:4 WebP in public/envi9/images/events/posters; full poster in its full/ folder; original SVG in design-source/). */
+  /** Legacy poster preview or lightweight organizer poster in public/envi9/images/events/posters. */
   eventPoster?: string;
   /** true = kept in events.json but not shown anywhere on the site. */
   hidden?: boolean;
   preview?: boolean;
   /** Playing-card art for the festival info cards; focus is a CSS object-position. */
   card?: { src: string; focus: string };
-  /** Full organizer posters for the 3D event hall wall (first one) and the event dialog. */
-  hallPosters?: { src: string; label: string; width: number; height: number; visibleFraction?: number }[];
+  /** Organizer artwork: first image is the event poster, subsequent images are guidelines. */
+  hallPosters?: { src: string; previewSrc?: string; label: string; width: number; height: number; visibleFraction?: number }[];
   /** /comic artwork for event cards, panels and case-file headers; focus is a CSS object-position. */
   comic?: { art?: { src: string; focus: string } };
   rules: string[];

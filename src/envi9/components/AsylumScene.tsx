@@ -453,7 +453,7 @@ function posterTexture(event: Envi9Event, index: number, planeAspect: number, mo
       }
       texture.needsUpdate = true;
     };
-    const source = currentPoster?.src ?? displayPoster(event.eventPoster!);
+    const source = currentPoster?.previewSrc ?? currentPoster?.src ?? displayPoster(event.eventPoster!);
     // The posters hang deep in the hall (their placeholder card shows until they arrive), so they start downloading
     // only once the scene reports ready: before that, the bandwidth goes to the textures the opening view waits for.
     afterSceneReady(() => { image.src = source; });

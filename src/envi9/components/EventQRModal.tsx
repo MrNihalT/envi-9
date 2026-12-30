@@ -1,7 +1,7 @@
 import { useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import { ArrowLeft, ArrowRight, MessageCircle, Phone, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, MessageCircle, Phone, X } from "lucide-react";
 import type { Envi9Event } from "../data/types";
 import { categorySuits, dialogArt, fileNumber, known, type EventDetails } from "../data/eventMeta";
 import { telOf } from "../data/contacts";
@@ -33,7 +33,8 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const art = dialogArt(event.id);
   const suit = categorySuits[event.category];
   const file = fileNumber(event.id);
-  const rules = event.rules.filter(rule => !/will be announced/i.test(rule));
+  const rules = event.rules.filter(rule => !/^Rules will be announced by the organizers\.?$/i.test(rule.trim()));
+  const [poster, ...guidelines] = event.hallPosters ?? [];
   const canPay = !event.preview && Boolean(event.payment?.qrSrc && event.payment.upiId && event.payment.payeeName && event.fee.trim());
   const registrationUrl = canPay ? undefined : details.registrationUrl;
   const teamSize = details.teamSize?.trim();
@@ -148,6 +149,10 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                       </span>
                     </li>)}</ul>
                   </section>}
+                  {poster && !poster.visibleFraction && <a className="evd-material-link" href={poster.src} target="_blank" rel="noopener noreferrer">
+                    View official poster <ExternalLink aria-hidden="true" size={15} />
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>}
                 </div>
               </div>
             </div>
@@ -174,6 +179,10 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
                 <h2>{event.title}</h2>
               </div>
               <div className="evd-back-content">
+                {guidelines.map(guideline => <a key={guideline.src} className="evd-material-link" href={guideline.src} target="_blank" rel="noopener noreferrer">
+                  View official guidelines <ExternalLink aria-hidden="true" size={15} />
+                  <span className="sr-only"> for {event.title} (opens in a new tab)</span>
+                </a>)}
                 {rules.length > 0 ? <section aria-label="Rules">
                   <ol className="evd-list">{rules.map((rule, index) => <li key={event.id + "-rule-" + index}>{rule}</li>)}</ol>
                 </section> : <p>Rules will be announced by the organizers.</p>}

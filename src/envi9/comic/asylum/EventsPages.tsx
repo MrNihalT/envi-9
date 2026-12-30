@@ -268,7 +268,7 @@ export function EventCaseFile({ slug }: { slug: string }) {
   const art = eventArt[file.id];
   // Related experiments page: hidden for now (set SHOW_RELATED to true to bring it back).
   const related = !SHOW_RELATED ? [] : caseFiles.filter(f => f.id !== file.id && f.category === file.category).concat(caseFiles.filter(f => f.id !== file.id && f.category !== file.category)).slice(0, 3);
-  const rules = file.rules.filter(rule => !/will be announced/i.test(rule));
+  const rules = file.rules.filter(rule => !/^Rules will be announced by the organizers\.?$/i.test(rule.trim()));
   const facts: [string, string | null][] = [
     ["Category", file.category],
     ["Format", file.kind],
@@ -282,7 +282,11 @@ export function EventCaseFile({ slug }: { slug: string }) {
     ["Registration deadline", known(file.registrationDeadline)],
   ];
   const chapters = ["The case file", ...(related.length ? ["Related files"] : [])];
-  const poster = eventPoster[file.id];
+  const [suppliedPoster, ...guidelines] = file.hallPosters ?? [];
+  const officialPoster = suppliedPoster?.visibleFraction ? undefined : suppliedPoster;
+  const poster = officialPoster?.previewSrc ?? officialPoster?.src ?? eventPoster[file.id];
+  const posterPreview = officialPoster ? poster : poster ? displayPoster(poster) : undefined;
+  const posterSize = officialPoster ? { width: officialPoster.width, height: officialPoster.height } : displayPosterSize;
   const caseBody = <>
     <p className="cb-narration">{file.preview ? (file.registrationUrl ? "Registration is open. The organizers will announce the format, objectives and rules for this event soon." : "The organizers will announce the format, objectives, rules and registration for this event soon.") : file.description}</p>
     {file.status === "open" && file.registrationUrl
@@ -300,7 +304,11 @@ export function EventCaseFile({ slug }: { slug: string }) {
     case: { title: file.title, tone: "paper", teaser: `${file.category} · ${file.kind}`,
       body: <><p className="cb-dir-code">Case file {file.code} · {file.category} · {file.kind}</p><StatusTag status={file.status} />{caseBody}</> },
     poster: { title: "Exhibit A · the official poster", tone: "ink", image: true, teaser: "",
-      body: !poster ? null : posterDetailsConfirmed
+      body: !poster ? null : officialPoster
+        ? <a href={officialPoster.src} target="_blank" rel="noopener noreferrer" aria-label={`Open full-size ${file.title} poster in a new tab`}>
+            <img className="cb-ev-sheet-img" src={officialPoster.src} alt={officialPoster.label} decoding="async" {...posterSize} />
+          </a>
+        : posterDetailsConfirmed
         ? <img className="cb-ev-sheet-img" src={posterOriginal(poster)} alt={`${file.title} event poster for ${siteConfig.festivalName}`} decoding="async" />
         // Title section only until the poster's printed fee, date, contacts and QR code are confirmed.
         : <><img className="cb-ev-sheet-img" src={displayPoster(poster)} alt={`${file.title} event poster title for ${siteConfig.festivalName}`} decoding="async" {...displayPosterSize} />
@@ -314,7 +322,12 @@ export function EventCaseFile({ slug }: { slug: string }) {
         <p>{file.eligibility ?? <Pending>To be published</Pending>}</p>
       </> },
     rules: { title: "Rules and regulations", tone: "ink", teaser: rules.length ? `${rules.length} rule${rules.length > 1 ? "s" : ""}` : "To be published",
-      body: rules.length ? <ol className="asy-list">{rules.map(r => <li key={r}>{r}</li>)}</ol> : <p><Pending>Rules will be published with the programme</Pending></p> },
+      body: <>
+        {rules.length ? <ol className="asy-list">{rules.map(r => <li key={r}>{r}</li>)}</ol> : <p><Pending>Rules will be published with the programme</Pending></p>}
+        {guidelines.map(guideline => <a key={guideline.src} className="asy-inline-link" href={guideline.src} target="_blank" rel="noopener noreferrer">
+          View official guidelines<span className="asy-sr"> (opens in a new tab)</span>
+        </a>)}
+      </> },
     contact: { title: "Organizer and contact", tone: "paper", teaser: people.length ? `Call ${people.join(" or ")}` : "Festival help desk",
       body: <>
         <dl className="asy-address">
@@ -364,9 +377,7 @@ export function EventCaseFile({ slug }: { slug: string }) {
           <span className="cb-tape cb-poster-tape cb-poster-tape-r" aria-hidden="true" />
         </>}>
         <div className="cb-poster-window">
-          {posterDetailsConfirmed
-            ? <img src={poster} alt={`${file.title} event poster for ${siteConfig.festivalName}`} loading="lazy" decoding="async" width={900} height={1200} />
-            : <img src={displayPoster(poster)} alt={`${file.title} event poster title for ${siteConfig.festivalName}`} loading="lazy" decoding="async" {...displayPosterSize} />}
+          <img src={posterPreview} alt={`${file.title} event poster for ${siteConfig.festivalName}`} loading="lazy" decoding="async" {...posterSize} />
         </div>
         <EvidenceOpen label={sections.poster.title} cue="Zoom" onOpen={openSheet("poster")} />
       </Panel>}
