@@ -1,0 +1,27 @@
+/**
+ * On/off switches for the Arkham scene's added 3D features. Set one to false to see the scene without it.
+ * In the dev server the address bar can flip them without an edit: `/?arkham=-bloom,-groundMist` switches two off,
+ * and `/?arkham=none,+bloom` leaves only one on. Visitors always get the values below.
+ */
+const defaults = {
+  /** Finer moon shadows, plus soft contact shadows under pillars and behind frames. */
+  softShadows: true,
+  /** Stretches the moon's shadow over the whole hall, so moonlight no longer passes through the far roof. Needs softShadows. */
+  farHallShadows: true,
+};
+
+export type SceneFeature = keyof typeof defaults;
+
+function read(): Record<SceneFeature, boolean> {
+  const flags = { ...defaults };
+  if (!import.meta.env.DEV || typeof location === "undefined") return flags;
+  for (const entry of (new URLSearchParams(location.search).get("arkham") ?? "").split(",")) {
+    // A "+" in a query string arrives as a space.
+    const name = entry.replace(/^[-+ ]/, "");
+    if (name === "none") (Object.keys(flags) as SceneFeature[]).forEach(key => { flags[key] = false; });
+    else if (name in flags) flags[name as SceneFeature] = !entry.startsWith("-");
+  }
+  return flags;
+}
+
+export const FEATURES: Readonly<Record<SceneFeature, boolean>> = read();

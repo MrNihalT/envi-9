@@ -15,6 +15,8 @@ import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
 import { DOOR_NORTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
 import { createHallTour } from "../scene/hallTour";
 import { batchStaticScenery } from "../scene/staticScenery";
+import { FEATURES } from "../scene/features";
+import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -862,7 +864,11 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   ])) as Record<keyof typeof muralMaps, THREE.MeshBasicMaterial>;
   materials.push(...Object.values(muralMaterials));
   const floorMaskMaterials = floorMaskMaps.map(map => new THREE.MeshBasicMaterial({ map, color: 0xffffff, transparent: true, alphaTest: .06, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-  const floorMaskShadow = new THREE.MeshBasicMaterial({ color: 0x070a09, transparent: true, opacity: .34, depthWrite: false });
+  const contactMap = FEATURES.softShadows ? contactShadowTexture() : null;
+  const floorMaskShadow = new THREE.MeshBasicMaterial({ color: 0x070a09, transparent: true, opacity: contactMap ? .62 : .34, depthWrite: false, ...(contactMap ? { map: contactMap } : {}) });
+  /** Everything below collects while the hall is built and is committed as one draw per surface. */
+  const floorShadowSpots: ContactSpot[] = [];
+  const wallShadowSpots: ContactSpot[] = [];
   materials.push(...floorMaskMaterials, floorMaskShadow);
   const mountMural = (kind: keyof typeof muralMaps, x: number, y: number, z: number, width: number, height: number, rotation: number) => {
     const geometry = new THREE.PlaneGeometry(width, height);
@@ -882,7 +888,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     geometries.push(shadowGeometry);
     const shadow = new THREE.Mesh(shadowGeometry, floorMaskShadow);
     shadow.rotation.x = -Math.PI / 2;
-    shadow.scale.set(width * .48, height * .48, 1);
+    shadow.scale.set(width * (contactMap ? .56 : .48), height * (contactMap ? .56 : .48), 1);
     shadow.position.y = .133;
     group.add(shadow);
     const geometry = new THREE.PlaneGeometry(width, height);
@@ -1282,6 +1288,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     for (const side of [-1, 1]) {
       box(side * 8, 3.9, z, .55, 7.8, .65, corridorTrim);
       box(side * 8, .3, z, 1.1, .6, 1.1, corridorTrim);
+      floorShadowSpots.push({ position: new THREE.Vector3(side * 7.95, .13, z), width: 2.1, height: 2.1 });
       box(side * 8, .8, z, .8, .4, .85, corridorTrim);
       box(side * 8, 7.7, z, 1.1, .24, 1.1, brass);
       box(side * 8, 7.95, z, 1.3, .3, 1.3, corridorTrim);
@@ -1396,6 +1403,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     frame.position.set(ahead ? 0 : side * 8.36, ahead ? mainFrameY : 4.25, z);
     frame.rotation.y = ahead ? 0 : side === -1 ? Math.PI / 2 : -Math.PI / 2;
     scene.add(frame);
+    // The light comes from the lanterns above, so each frame's shadow hangs slightly below it.
+    if (!ahead) wallShadowSpots.push({ position: new THREE.Vector3(side * 8.41, 4.25 - .12, z), width: outerWidth * 1.42, height: outerHeight * 1.34, wallSide: side });
     box(0, 0, -.15, outerWidth, outerHeight, .2, iron, frame);
     const rimPadding = ahead ? .48 : .18;
     box(0, 0, -.025, planeWidth + rimPadding, planeHeight + rimPadding, .06, posterRim, frame);
@@ -1470,6 +1479,12 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     }
   }
 
+  const contacts = contactMap ? [
+    contactShadows(floorShadowSpots, contactMap, .6),
+    ...(mobile ? [] : [contactShadows(wallShadowSpots, contactMap, .72)]),
+  ] : [];
+  contacts.forEach(contact => scene.add(contact.mesh));
+
   // The records archive and sponsors rotunda extend from the hall doorways.
   const wings = buildWings({
     scene, mobile, geometries, materials, box, cylinder, oldLantern, mountMural, droppedMask, stainMaterial,
@@ -1478,7 +1493,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
@@ -1560,6 +1575,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     moon.shadow.camera.near = 1;
     moon.shadow.camera.far = 110;
     moon.shadow.bias = -.0002;
+    if (FEATURES.softShadows && !mobile) fitMoonShadow(moon, FEATURES.farHallShadows);
     scene.add(moon);
     const facadeLight = new THREE.DirectionalLight(0xffd8aa, 2.2);
     facadeLight.position.set(25, 11, 28);
@@ -1756,6 +1772,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     };
     let renderFrame = 0, cameraDirty = true, walking = false;
     let previousGateAngle = NaN;
+    /** Dev only: a fixed camera for before/after comparisons (see window.__arkham below). */
+    let debugPose: { position: THREE.Vector3; look: THREE.Vector3 } | null = null;
     const draw = () => {
       renderFrame = 0;
       if (disposed || !sceneVisible || document.hidden || !shadersReady) return;
@@ -1763,6 +1781,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         setCamera(state.progress, walking);
         cameraDirty = walking = false;
       }
+      if (debugPose) { camera.position.copy(debugPose.position); camera.lookAt(debugPose.look); }
       if (renderer.shadowMap.enabled && previousGateAngle !== model.leaves[0].rotation.y) {
         previousGateAngle = model.leaves[0].rotation.y;
         renderer.shadowMap.needsUpdate = true;
@@ -2060,6 +2079,16 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       });
     };
     travel.current = contextSafe ? contextSafe(goToWing) : goToWing;
+    if (import.meta.env.DEV) {
+      Object.assign(window, { __arkham: {
+        THREE, scene, camera, renderer, model, draw, features: FEATURES,
+        pose(position: [number, number, number], look: [number, number, number]) {
+          debugPose = { position: new THREE.Vector3(...position), look: new THREE.Vector3(...look) };
+          cameraDirty = true;
+          draw();
+        },
+      } });
+    }
 
     return () => {
       travel.current = undefined;
