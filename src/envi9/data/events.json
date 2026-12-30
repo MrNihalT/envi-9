@@ -20,17 +20,17 @@
       "eventPoster": "/images/events/posters/hackathon.webp",
       "hallPosters": [
         {
-          "src": "/images/events/posters/full/hackathon-poster.webp",
+          "src": "/images/events/posters/full/hackathon-poster.webp?v=2",
           "label": "Hack.Dev Hackathon poster",
-          "width": 1131,
-          "height": 1599,
-          "previewSrc": "/images/events/posters/hackathon.webp"
+          "width": 1080,
+          "height": 1350,
+          "previewSrc": "/images/events/posters/hackathon.webp?v=2"
         },
         {
-          "src": "/images/events/posters/full/hackathon-rules.webp",
+          "src": "/images/events/posters/full/hackathon-rules.webp?v=2",
           "label": "Hack.Dev Hackathon rules and guidelines",
-          "width": 1131,
-          "height": 1599
+          "width": 1080,
+          "height": 1350
         }
       ],
       "comic": {
