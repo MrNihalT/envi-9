@@ -25,6 +25,7 @@ import { createAmbientClock } from "../scene/ambientClock";
 import { ENTRANCE, groundMist } from "../scene/groundMist";
 import { createParticles } from "../scene/particles";
 import { createPuddles, REFLECTED } from "../scene/puddles";
+import { createBloom } from "../scene/bloom";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
@@ -1365,12 +1366,15 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const mainFrameZ = -100.87;
   // With real tiles the plate drops just below the grout and only closes the gaps underneath.
   box(0, relief ? .045 : .06, -62, 18, .12, 80, tiles);
+  /** Raised stones and tiles; each has a plain wall or floor right behind it. */
+  const raised: THREE.Object3D[] = [];
   if (relief) {
     const geometry = hallFloorRelief();
     geometries.push(geometry);
     const tiled = new THREE.Mesh(geometry, tiles);
     tiled.receiveShadow = true;
     scene.add(tiled);
+    raised.push(tiled);
   }
   box(0, 11.2, -68, 18.2, .45, 68, corridorStone);
   box(0, 5.5, -102, 18.2, 11, .6, corridorStone);
@@ -1629,6 +1633,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     const stones = new THREE.Mesh(geometry, side === 1 ? hallStoneEast : hallStone);
     stones.receiveShadow = true;
     scene.add(stones);
+    raised.push(stones);
   }
   const contacts = contactMap ? [
     ...(floorShadowSpots.length ? [contactShadows(floorShadowSpots, contactMap, .6)] : []),
@@ -1643,7 +1648,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   });
   const glows = beams ? lanternGlows([...gateGlows, ...(mobile ? [] : hallGlows), ...candleGlows], beams, mobile ? .3 : .42) : null;
   const doorway = beams && !mobile ? doorwayLight(beams) : null;
-  if (glows) scene.add(glows.mesh);
+  // Bloom draws these halos itself, so the two never double up.
+  if (glows && !(FEATURES.bloom && !mobile)) scene.add(glows.mesh);
   if (doorway) scene.add(doorway.group);
   const drifting = FEATURES.groundMist || FEATURES.particles;
   const driftClock = drifting ? createAmbientClock(mobile) : null;
@@ -1679,13 +1685,21 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     }
     puddles.include(mirrored);
   }
+  const bloom = FEATURES.bloom && !mobile ? createBloom(scene, [
+    ...(paneGlow ? (Object.keys(WINDOW_LOOK) as WindowLevel[]).filter(level => level !== "out").map(level => ({ material: windowGlass[level], color: 0xffb870, strength: level === "bright" ? .8 : .22, map: paneGlow }))
+      : [{ material: glass, color: 0xffae59, strength: .5 }]),
+    { material: lampMaterial, color: 0xffab62, strength: 1.5, map: paneGlow },
+    { material: dialMaterial, color: 0xffd9a0, strength: .16, map: dialMap },
+    ...wings.glowMaterials.map(material => ({ material, color: 0xffb468, strength: 1.5 })),
+  ]) : null;
+  bloom?.begin(raised);
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, drift, driftClock,
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, bloom, drift, driftClock,
     /** Shader versions that the first frame would not ask for by itself. */
-    compile: (renderer: THREE.WebGLRenderer, camera: THREE.Camera) => Promise.all([puddles?.compile(renderer, camera)]),
-    resize: (width: number, height: number) => { puddles?.resize(width, height); },
-    dispose: () => { driftClock?.dispose(); mist?.dispose(); particles?.dispose(); puddles?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+    compile: (renderer: THREE.WebGLRenderer, camera: THREE.Camera) => Promise.all([puddles?.compile(renderer, camera), bloom?.compile(renderer, camera)]),
+    resize: (width: number, height: number) => { puddles?.resize(width, height); bloom?.resize(width, height); },
+    dispose: () => { driftClock?.dispose(); mist?.dispose(); particles?.dispose(); puddles?.dispose(); bloom?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
@@ -1980,6 +1994,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         renderer.shadowMap.needsUpdate = true;
       }
       renderer.render(scene, camera);
+      model.bloom?.render(renderer, camera);
       if (texturesLoaded && !sceneReadySent) {
         sceneReadySent = true;
         // Shown only once textured, so an untextured first draw never flashes; the intro curtain covers the switch.

@@ -576,6 +576,7 @@ export function buildWings(kit: WingKit) {
   return {
     setActive,
     prepare,
+    glowMaterials: [...new Set([warmGlow, pendantGlow])],
     setVisible: (value: boolean) => {
       visible = value;
       archiveExhibit?.setActive(visible && active === "archive");

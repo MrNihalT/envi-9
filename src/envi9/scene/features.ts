@@ -20,6 +20,8 @@ const defaults = {
   lightBeams: true,
   /** Windows at three brightness levels, and lamps that read as light sources. */
   emissiveLights: true,
+  /** Soft halos around lamps, windows, candles and the clock dial only (desktop). Replaces the lantern haze sprites. */
+  bloom: true,
   /** Low mist drifting from the gate to the asylum door. */
   groundMist: true,
   /** Dust in the hall's lantern light, and embers above the gate lanterns (embers on desktop only). */
