@@ -18,6 +18,8 @@ const defaults = {
   hallRelief: true,
   /** Softer light beams in the wings, and hazy glow at the lanterns, candle rings and doorway. */
   lightBeams: true,
+  /** Windows at three brightness levels, and lamps that read as light sources. */
+  emissiveLights: true,
 };
 
 export type SceneFeature = keyof typeof defaults;

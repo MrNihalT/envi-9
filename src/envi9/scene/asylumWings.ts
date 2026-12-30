@@ -111,6 +111,10 @@ export function buildWings(kit: WingKit) {
   const ceilingDark = own(new THREE.MeshStandardMaterial({ color: 0x181d1a, roughness: .95 }));
   const paper = own(new THREE.MeshStandardMaterial({ color: 0xc6b58c, roughness: .9, side: THREE.DoubleSide }));
   const warmGlow = own(new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa94d, emissiveIntensity: 1.4, roughness: .4 }));
+  if (FEATURES.emissiveLights) warmGlow.emissiveIntensity = 2.3;
+  // The pendant lamps get their own copy, because their brightness follows the light each one stands for.
+  const pendantGlow = FEATURES.emissiveLights ? own(warmGlow.clone()) : warmGlow;
+  const pendantBase = pendantGlow.emissiveIntensity;
   const flameMap = track(flameTexture());
   const fireGlow = own(new THREE.MeshBasicMaterial({ map: flameMap, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   const windowMap = track(gothicWindowTexture(mobile));
@@ -351,7 +355,7 @@ export function buildWings(kit: WingKit) {
       const shade = new THREE.Mesh(addGeometry(new THREE.ConeGeometry(.55, .4, 16, 1, true)), own(new THREE.MeshStandardMaterial({ color: 0x1f4a2c, roughness: .5, metalness: .3, side: THREE.DoubleSide })));
       shade.position.set(x, 7.2, lampZ);
       scene.add(shade);
-      box(x, 7.02, lampZ, .18, .18, .18, warmGlow);
+      box(x, 7.02, lampZ, .18, .18, .18, pendantGlow);
       lightShaft(v(x, 7, lampZ), v(x, 1.6, lampZ), .45, 1.3, cellShaft);
     }
     // The memory exhibition is assembled only on first entry to this room.
@@ -564,6 +568,8 @@ export function buildWings(kit: WingKit) {
         light.intensity = preset.intensity * (dropout ? .18 : .95 + .05 * Math.sin(t * 120));
       }
     });
+    // The first archive light is the pool under the pendant lamps: they dim and flare with it.
+    if (FEATURES.emissiveLights && active === "archive" && presets[0]) pendantGlow.emissiveIntensity = pendantBase * pool[0].intensity / presets[0].intensity;
     fireGlow.opacity = .7 + .25 * Math.sin(t * 11) * Math.sin(t * 4.3);
   };
 

@@ -20,6 +20,7 @@ import { hallFloorOcclusion, hallWallOcclusion } from "../scene/ambientOcclusion
 import { addSurfaceDetail, detailTexture } from "../scene/surfaceDetail";
 import { hallFloorRelief, hallWallRelief, stoneHeightTexture, whitePixel, type FlatZone, type WallPiece } from "../scene/hallRelief";
 import { createBeams, doorwayLight, lanternGlows, type GlowSpot } from "../scene/lightBeams";
+import { paneGlowTexture, WINDOW_LEVELS, WINDOW_LOOK, type WindowLevel } from "../scene/emissiveLights";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
@@ -836,14 +837,21 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const trim = new THREE.MeshStandardMaterial({ color: 0x34433d, roughness: .84, metalness: .08 });
   const iron = new THREE.MeshStandardMaterial({ color: 0x111b1a, roughness: .46, metalness: .58 });
   const glass = new THREE.MeshStandardMaterial({ color: 0xd0bd87, emissive: 0xffae59, emissiveIntensity: .8, roughness: .24 });
+  const paneGlow = FEATURES.emissiveLights ? paneGlowTexture() : null;
+  const windowGlass = Object.fromEntries((Object.keys(WINDOW_LOOK) as WindowLevel[]).map(level => [level, paneGlow
+    ? new THREE.MeshStandardMaterial({ color: WINDOW_LOOK[level].color, emissive: 0xffae59, emissiveMap: paneGlow, emissiveIntensity: WINDOW_LOOK[level].intensity, roughness: .24 })
+    : glass])) as Record<WindowLevel, THREE.MeshStandardMaterial>;
   const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x192620, roughness: .38, metalness: .2 });
   const exteriorGround = new THREE.MeshStandardMaterial({ map: groundMap, color: 0x17251d, roughness: .95 });
   const roof = new THREE.MeshStandardMaterial({ map: roofMap, color: 0x859c8c, ...(roofRelief ? { bumpMap: roofRelief, bumpScale: 1.6, roughnessMap: roofRelief } : {}), roughness: roofRelief ? 1 : .82, metalness: .08 });
   const slate = new THREE.MeshStandardMaterial({ map: roofMap, color: 0x84998d, ...(roofRelief ? { bumpMap: roofRelief, bumpScale: 1.6, roughnessMap: roofRelief } : {}), roughness: roofRelief ? 1 : .78, metalness: .09 });
   const clockFace = new THREE.MeshStandardMaterial({ color: 0x121b18, roughness: .55, metalness: .2 });
   const clockRim = new THREE.MeshStandardMaterial({ color: 0xb08c59, emissive: 0x6b451d, emissiveIntensity: .35, metalness: .65, roughness: .4 });
+  // The tower clock's rim glows a little more than the schedule board's, which stays as it was.
+  const towerRim = paneGlow ? clockRim.clone() : clockRim;
+  if (paneGlow) towerRim.emissiveIntensity = .8;
   const posterRim = new THREE.MeshStandardMaterial({ color: 0x617568, metalness: .12, roughness: .8 });
-  const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xb87b3b, emissive: 0xff8c2e, emissiveIntensity: .8, roughness: .5 });
+  const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xb87b3b, emissive: paneGlow ? 0xff9a40 : 0xff8c2e, ...(paneGlow ? { emissiveMap: paneGlow } : {}), emissiveIntensity: paneGlow ? 1.7 : .8, roughness: .5 });
   const deadLamp = new THREE.MeshStandardMaterial({ color: 0x36362f, roughness: .85, transparent: true, opacity: .84 });
   // The gate leaves swing, so their iron carries its texture with them. Everything else is fixed in the world.
   const gateIron = surfaceDetail ? iron.clone() : iron;
@@ -854,7 +862,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     addSurfaceDetail(brass, "brass", detailMap, { mobile });
     addSurfaceDetail(floorMaterial, "wetStone", detailMap, { mobile });
   }
-  const materials: THREE.Material[] = [gateIron, corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, hallStoneEast, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, posterRim, lampMaterial, deadLamp];
+  const materials: THREE.Material[] = [...Object.values(windowGlass), towerRim, gateIron, corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, hallStoneEast, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, posterRim, lampMaterial, deadLamp];
   const geometries: THREE.BufferGeometry[] = [];
   const posterTextures: THREE.Texture[] = [];
   const muralMaps = {
@@ -1090,7 +1098,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     scene.add(new THREE.Mesh(geometry, material));
   };
   const window = (x: number, y: number, z: number, cracked = false) => {
-    box(x, y, z, 1.22, 2.22, .14, glass);
+    box(x, y, z, 1.22, 2.22, .14, windowGlass[WINDOW_LEVELS[x] ?? "dim"]);
     if (cracked) {
       wallDecal(windowCrackMaterial, x, y, z + .12, 1.18, 2.1);
       const stoneGeometry = new THREE.IcosahedronGeometry(.17, 1);
@@ -1190,7 +1198,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   scene.add(clock);
   const rimGeometry = new THREE.TorusGeometry(1.72, .12, 10, 64);
   geometries.push(rimGeometry);
-  const rim = new THREE.Mesh(rimGeometry, clockRim);
+  const rim = new THREE.Mesh(rimGeometry, towerRim);
   rim.position.set(0, 20.8, -27.34);
   scene.add(rim);
   // Backlit dial on the front of the drum. Basic material so it reads as lit glass at night.
@@ -1218,7 +1226,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const hourHand = clockHand(.88, .13, .2, -27.37, handMaterial);
   const minuteHand = clockHand(1.36, .085, .26, -27.33, handMaterial);
   const secondHand = clockHand(1.42, .03, .36, -27.29, secondMaterial);
-  cylinder(0, 20.8, -27.27, .09, .06, clockRim).rotation.x = Math.PI / 2;
+  cylinder(0, 20.8, -27.27, .09, .06, towerRim).rotation.x = Math.PI / 2;
   /** Sets the hands from the visitor's local time. Hour and minute sweep continuously; seconds tick. */
   const setClock = (now: Date) => {
     const seconds = now.getSeconds();
@@ -1630,7 +1638,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, dispose: () => { beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, dispose: () => { paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
