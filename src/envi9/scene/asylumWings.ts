@@ -7,6 +7,8 @@ import {
 } from "./asylumTextures";
 import { sponsors, sponsorLogosVisible } from "../data/sponsors";
 import { buildArchiveExhibit } from "./archiveExhibit";
+import { createRoomOcclusion } from "./ambientOcclusion";
+import { FEATURES } from "./features";
 
 /** Helpers and shared materials handed over by the scene that owns the exterior and the event hall. */
 export type WingKit = {
@@ -120,6 +122,8 @@ export function buildWings(kit: WingKit) {
   /* ---------------------------------------------------------------- geometry helpers */
   const addGeometry = <T extends THREE.BufferGeometry>(geometry: T) => { geometries.push(geometry); return geometry; };
 
+  const occlusion = FEATURES.ambientOcclusion && !mobile ? createRoomOcclusion() : null;
+
   /** Plane whose UVs repeat every `tile` metres, so one texture keeps its scale on any wall size. */
   const plane = (width: number, height: number, material: THREE.Material, tile = 3) => {
     const geometry = addGeometry(new THREE.PlaneGeometry(width, height));
@@ -135,11 +139,15 @@ export function buildWings(kit: WingKit) {
    * A wall plane facing into a room, with doorway gaps. axis "x": the wall lies at x = at and runs along z;
    * axis "z": it lies at z = at and runs along x. `facing` is the sign of the room-side normal on that axis.
    */
-  const wall = (axis: "x" | "z", at: number, from: number, to: number, facing: 1 | -1, height: number, material: THREE.Material, doors: Door[] = []) => {
+  const wall = (axis: "x" | "z", at: number, from: number, to: number, facing: 1 | -1, height: number, material: THREE.Material, doors: Door[] = [], occluded = true) => {
     const low = Math.min(from, to), high = Math.max(from, to);
     const piece = (a: number, b: number, y0: number, y1: number) => {
       if (b - a < 1e-3 || y1 - y0 < 1e-3) return;
       const mesh = plane(b - a, y1 - y0, material);
+      // Local +x runs along the wall for a +z or -x facing wall, and against it for the other two.
+      const share = [(a - low) / (high - low), (b - low) / (high - low)];
+      const forward = axis === "x" ? facing === -1 : facing === 1;
+      if (occluded) occlusion?.apply(mesh, high - low, height, { u0: forward ? share[0] : 1 - share[1], u1: forward ? share[1] : 1 - share[0], v0: y0 / height, v1: y1 / height });
       const along = (a + b) / 2, y = (y0 + y1) / 2;
       if (axis === "x") { mesh.position.set(at, y, along); mesh.rotation.y = facing * Math.PI / 2; }
       else { mesh.position.set(along, y, at); mesh.rotation.y = facing === 1 ? 0 : Math.PI; }
@@ -158,12 +166,14 @@ export function buildWings(kit: WingKit) {
     const mesh = plane(Math.abs(x1 - x0), Math.abs(z1 - z0), material, tile);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+    occlusion?.apply(mesh, Math.abs(x1 - x0), Math.abs(z1 - z0));
     return mesh;
   };
   const ceiling = (x0: number, x1: number, z0: number, z1: number, height: number, material: THREE.Material) => {
     const mesh = plane(Math.abs(x1 - x0), Math.abs(z1 - z0), material, 4);
     mesh.rotation.x = Math.PI / 2;
     mesh.position.set((x0 + x1) / 2, height, (z0 + z1) / 2);
+    occlusion?.apply(mesh, Math.abs(x1 - x0), Math.abs(z1 - z0));
     return mesh;
   };
   /** Skirting board and dado rail along a wall, so wall/floor seams are never bare. */
@@ -276,7 +286,7 @@ export function buildWings(kit: WingKit) {
     // Deep jambs close the reveal between the hall face (±8.43) and the wing side of the wall (±8.94).
     doorFrame("x", side * 8.6, z, HALL_DOOR.width, HALL_DOOR.height, side === -1 ? 1 : -1, mats.corridorTrim, .9);
     // Wing-side back of the hall wall above the doorway (each wing's own walls take over beyond ±2.4).
-    wall("x", side * 8.94, z - 2.4, z + 2.4, side === -1 ? -1 : 1, 9.2, plaster, [{ center: z, width: HALL_DOOR.width, height: HALL_DOOR.height }]);
+    wall("x", side * 8.94, z - 2.4, z + 2.4, side === -1 ? -1 : 1, 9.2, plaster, [{ center: z, width: HALL_DOOR.width, height: HALL_DOOR.height }], false);
     plaque(name, v(side * 8.38, 8.75, z), side === -1 ? Math.PI / 2 : -Math.PI / 2, 2.4);
   }
 
@@ -316,7 +326,7 @@ export function buildWings(kit: WingKit) {
     window.position.set(-25, 5.6, room.z0 - .2);
     for (const side of [-1, 1]) box(-25 + side * 1.85, 5.6, room.z0 - .1, .3, 7, .6, mats.stone);
     box(-25, 2.1, room.z0 + .1, 4, .25, .8, mats.stone);
-    wall("z", room.z0, -26.7, -23.3, 1, 2.2, plaster);
+    wall("z", room.z0, -26.7, -23.3, 1, 2.2, plaster, [], false);
     // The gap above the window: fill from 9.0 to the ceiling with plaster.
     { const top = plane(3.4, 1, plaster); top.position.set(-25, 9.5, room.z0); }
     lightShaft(v(-25, 6, room.z0 + .2), v(-25, .2, -90.5), 1.9, 3.2, moonShaft, 4);
@@ -567,6 +577,7 @@ export function buildWings(kit: WingKit) {
     secretCard: () => archiveExhibit?.secretCard,
     dispose: () => {
       archiveExhibit?.dispose();
+      occlusion?.dispose();
       textures.forEach(texture => texture.dispose());
       instanced.forEach(mesh => mesh.dispose());
       pool.forEach(light => light.dispose());

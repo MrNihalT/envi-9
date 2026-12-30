@@ -8,6 +8,8 @@ const defaults = {
   softShadows: true,
   /** Stretches the moon's shadow over the whole hall, so moonlight no longer passes through the far roof. Needs softShadows. */
   farHallShadows: true,
+  /** Baked darkening where walls, floor and pillars meet. Replaces the contact shadows under the pillars. */
+  ambientOcclusion: true,
 };
 
 export type SceneFeature = keyof typeof defaults;
