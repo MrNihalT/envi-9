@@ -14,6 +14,8 @@ const defaults = {
   alphaCutouts: true,
   /** Worn stone, pitted iron, tarnished brass and wet path slabs in place of flat colours. */
   surfaceDetail: true,
+  /** Real raised stones on the hall walls and real tiles on its floor (desktop). */
+  hallRelief: true,
 };
 
 export type SceneFeature = keyof typeof defaults;

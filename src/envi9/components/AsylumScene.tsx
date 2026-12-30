@@ -18,6 +18,7 @@ import { batchStaticScenery } from "../scene/staticScenery";
 import { FEATURES } from "../scene/features";
 import { hallFloorOcclusion, hallWallOcclusion } from "../scene/ambientOcclusion";
 import { addSurfaceDetail, detailTexture } from "../scene/surfaceDetail";
+import { hallFloorRelief, hallWallRelief, stoneHeightTexture, whitePixel, type FlatZone, type WallPiece } from "../scene/hallRelief";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
@@ -793,7 +794,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const surfaceDetail = FEATURES.surfaceDetail;
   const detailMap = surfaceDetail ? detailTexture(mobile ? 256 : 512) : null;
   const roofReliefCanvas = surfaceDetail && !mobile ? reliefCanvas(256, "rgb(40,235,0)") : null;
-  const tileReliefCanvas = surfaceDetail && !mobile ? reliefCanvas(512, "rgb(70,235,0)") : null;
+  const relief = FEATURES.hallRelief && !mobile;
+  const tileReliefCanvas = (surfaceDetail || relief) && !mobile ? reliefCanvas(512, "rgb(70,235,0)") : null;
   const roofMap = roofTexture(mobile, roofReliefCanvas?.ctx);
   const groundMap = stoneTexture(mobile);
   groundMap.repeat.set(24, 24);
@@ -816,7 +818,12 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const occlusionMaps = FEATURES.ambientOcclusion
     ? { floor: hallFloorOcclusion(pillarDepths, mobile), west: hallWallOcclusion(-1, pillarDepths, mobile), east: hallWallOcclusion(1, pillarDepths, mobile) }
     : null;
-  const hallStone = new THREE.MeshBasicMaterial({ map: hallStoneMap, color: 0xc5c9bc, toneMapped: false, side: THREE.DoubleSide });
+  /** Two flat extras for the raised walls: their height picture, and a constant light that keeps them as bright as the unlit wall. */
+  const wallRelief = relief ? { height: stoneHeightTexture(), light: whitePixel() } : null;
+  // Lambert rather than Standard: a matte wall needs no highlights, which greyed the dark mortar, and it costs less per pixel.
+  const hallStone = wallRelief
+    ? new THREE.MeshLambertMaterial({ map: hallStoneMap, color: 0xb9c3bb, toneMapped: false, bumpMap: wallRelief.height, bumpScale: 1.6, lightMap: wallRelief.light, lightMapIntensity: Math.PI * .47 })
+    : new THREE.MeshBasicMaterial({ map: hallStoneMap, color: 0xc5c9bc, toneMapped: false, side: THREE.DoubleSide });
   const hallStoneEast = occlusionMaps ? hallStone.clone() : hallStone;
   if (occlusionMaps) { hallStone.aoMap = occlusionMaps.west; hallStoneEast.aoMap = occlusionMaps.east; }
   const corridorTrim = new THREE.MeshStandardMaterial({ color: 0x605a49, roughness: .86 });
@@ -960,7 +967,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     const shadow = new THREE.Mesh(shadowGeometry, floorMaskShadow);
     shadow.rotation.x = -Math.PI / 2;
     shadow.scale.set(width * (contactMap ? .56 : .48), height * (contactMap ? .56 : .48), 1);
-    shadow.position.y = .133;
+    shadow.position.y = relief ? .1425 : .133;
     group.add(shadow);
     const geometry = new THREE.PlaneGeometry(width, height);
     geometries.push(geometry);
@@ -1032,6 +1039,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     geometries.push(geometry);
     const ivy = new THREE.Mesh(geometry, ivyMaterial);
     ivy.position.set(side * 8.38, y - 2.25 * scale, z);
+    flatZones.push({ side, z, y: y - 2.25 * scale, width: 3.4 * scale, height: 5.1 * scale });
     ivy.rotation.y = -side * Math.PI / 2;
     ivy.rotation.z = side * .09;
     if (cutouts) ivy.renderOrder = CUTOUT_ORDER;
@@ -1336,13 +1344,24 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const mainFrameHeight = mainPlaneHeight + .78;
   const mainFrameY = 4.65;
   const mainFrameZ = -100.87;
-  box(0, .06, -62, 18, .12, 80, tiles);
+  // With real tiles the plate drops just below the grout and only closes the gaps underneath.
+  box(0, relief ? .045 : .06, -62, 18, .12, 80, tiles);
+  if (relief) {
+    const geometry = hallFloorRelief();
+    geometries.push(geometry);
+    const tiled = new THREE.Mesh(geometry, tiles);
+    tiled.receiveShadow = true;
+    scene.add(tiled);
+  }
   box(0, 11.2, -68, 18.2, .45, 68, corridorStone);
   box(0, 5.5, -102, 18.2, 11, .6, corridorStone);
   box(0, mainFrameY, -101.5, mainFrameWidth + .18, mainFrameHeight + .18, .22, iron);
   // One aged surface runs behind every file on each side of the hall, opened for the wing doorways.
   // UVs are computed from world z and y, so the stone pattern stays continuous across the cut pieces.
+  const reliefPieces: Record<number, WallPiece[]> = { [-1]: [], 1: [] };
+  const flatZones: FlatZone[] = [];
   const hallPanel = (side: number, zA: number, zB: number, y0: number, y1: number) => {
+    if (relief) { reliefPieces[side].push({ near: Math.max(zA, zB), far: Math.min(zA, zB), y0, y1 }); return; }
     const width = Math.abs(zB - zA), height = y1 - y0, zc = (zA + zB) / 2, yc = (y0 + y1) / 2;
     const geometry = new THREE.PlaneGeometry(width, height);
     const position = geometry.attributes.position as THREE.BufferAttribute;
@@ -1379,7 +1398,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
       box(side * 8, 3.9, z, .55, 7.8, .65, corridorTrim);
       box(side * 8, .3, z, 1.1, .6, 1.1, corridorTrim);
       // The baked floor occlusion already darkens these corners.
-      if (!occlusionMaps) floorShadowSpots.push({ position: new THREE.Vector3(side * 7.95, .13, z), width: 2.1, height: 2.1 });
+      if (!occlusionMaps) floorShadowSpots.push({ position: new THREE.Vector3(side * 7.95, relief ? .139 : .13, z), width: 2.1, height: 2.1 });
       box(side * 8, .8, z, .8, .4, .85, corridorTrim);
       box(side * 8, 7.7, z, 1.1, .24, 1.1, brass);
       box(side * 8, 7.95, z, 1.3, .3, 1.3, corridorTrim);
@@ -1418,6 +1437,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   mountMural("harley", 8.34, 4.35, -49, 5.9, 4.43, -Math.PI / 2);
   mountMural("drip", -6.15, 5.05, -101.07, 3.3, 4.1, 0);
   archiveFrame(8.31, 4.55, -97, archiveWidth, archiveHeight, archiveMap, 1);
+  for (const side of [-1, 1]) flatZones.push({ side, z: -49, y: 4.35, width: 5.9, height: 4.43 });
+  flatZones.push({ side: 1, z: -97, y: 4.55, width: archiveWidth + .4, height: archiveHeight + .4 });
   droppedMask(0, -3.15, -53, -.45, 2.25, 2.45);
   const stainMaterial = new THREE.MeshBasicMaterial({ map: stainMap, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   materials.push(stainMaterial);
@@ -1497,6 +1518,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     scene.add(frame);
     // The light comes from the lanterns above, so each frame's shadow hangs slightly below it.
     if (!ahead) wallShadowSpots.push({ position: new THREE.Vector3(side * 8.41, 4.25 - .12, z), width: outerWidth * 1.42, height: outerHeight * 1.34, wallSide: side });
+    if (!ahead) flatZones.push({ side, z, y: 4.25, width: outerWidth * 1.3, height: outerHeight * 1.25 });
     box(0, 0, -.15, outerWidth, outerHeight, .2, iron, frame);
     const rimPadding = ahead ? .48 : .18;
     box(0, 0, -.025, planeWidth + rimPadding, planeHeight + rimPadding, .06, posterRim, frame);
@@ -1571,6 +1593,13 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     }
   }
 
+  if (relief) for (const side of [-1, 1]) {
+    const geometry = hallWallRelief(side, reliefPieces[side], flatZones);
+    geometries.push(geometry);
+    const stones = new THREE.Mesh(geometry, side === 1 ? hallStoneEast : hallStone);
+    stones.receiveShadow = true;
+    scene.add(stones);
+  }
   const contacts = contactMap ? [
     ...(floorShadowSpots.length ? [contactShadows(floorShadowSpots, contactMap, .6)] : []),
     ...(mobile ? [] : [contactShadows(wallShadowSpots, contactMap, .72)]),
@@ -1585,7 +1614,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
