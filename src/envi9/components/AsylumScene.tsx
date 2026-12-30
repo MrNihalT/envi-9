@@ -24,6 +24,7 @@ import { paneGlowTexture, WINDOW_LEVELS, WINDOW_LOOK, type WindowLevel } from ".
 import { createAmbientClock } from "../scene/ambientClock";
 import { ENTRANCE, groundMist } from "../scene/groundMist";
 import { createParticles } from "../scene/particles";
+import { createPuddles, REFLECTED } from "../scene/puddles";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
@@ -1378,8 +1379,13 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   // UVs are computed from world z and y, so the stone pattern stays continuous across the cut pieces.
   const reliefPieces: Record<number, WallPiece[]> = { [-1]: [], 1: [] };
   const flatZones: FlatZone[] = [];
+  const puddlesOn = FEATURES.puddles && !mobile;
+  /** What the hall puddles mirror, besides the batched pillars and lanterns that join after batching. */
+  const mirrored: THREE.Object3D[] = [];
+  const mirrorStone = puddlesOn && relief ? new THREE.MeshBasicMaterial({ map: hallStoneMap, color: 0x8f958a, side: THREE.DoubleSide }) : null;
+  if (mirrorStone) materials.push(mirrorStone);
   const hallPanel = (side: number, zA: number, zB: number, y0: number, y1: number) => {
-    if (relief) { reliefPieces[side].push({ near: Math.max(zA, zB), far: Math.min(zA, zB), y0, y1 }); return; }
+    if (relief) { reliefPieces[side].push({ near: Math.max(zA, zB), far: Math.min(zA, zB), y0, y1 }); if (!mirrorStone) return; }
     const width = Math.abs(zB - zA), height = y1 - y0, zc = (zA + zB) / 2, yc = (y0 + y1) / 2;
     const geometry = new THREE.PlaneGeometry(width, height);
     const position = geometry.attributes.position as THREE.BufferAttribute;
@@ -1390,7 +1396,9 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
       uv.setXY(i, side === -1 ? (-36.5 - worldZ) / 64 : (worldZ + 100.5) / 64, (yc + position.getY(i) - .025) / 9.15);
     }
     geometries.push(geometry);
-    const panel = new THREE.Mesh(geometry, side === 1 ? hallStoneEast : hallStone);
+    // Beside the raised stones, a flat stand-in is all the puddles need to mirror.
+    const panel = new THREE.Mesh(geometry, mirrorStone ?? (side === 1 ? hallStoneEast : hallStone));
+    if (mirrorStone) panel.layers.set(REFLECTED); else mirrored.push(panel);
     panel.position.set(side * 8.43, yc, zc);
     panel.rotation.y = -side * Math.PI / 2;
     scene.add(panel);
@@ -1488,6 +1496,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     ring.position.set(damaged ? .18 : 0, damaged ? 8.72 : 8.92, z);
     ring.rotation.set(Math.PI / 2 + (damaged ? .24 : 0), 0, damaged ? -.2 : 0);
     scene.add(ring);
+    mirrored.push(ring);
     for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
       if (damaged && angle === Math.PI / 2) continue;
       const x = Math.cos(angle) * 1.1, depth = z + Math.sin(angle) * 1.1;
@@ -1540,7 +1549,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     if (!ahead) flatZones.push({ side, z, y: 4.25, width: outerWidth * 1.3, height: outerHeight * 1.25 });
     box(0, 0, -.15, outerWidth, outerHeight, .2, iron, frame);
     const rimPadding = ahead ? .48 : .18;
-    box(0, 0, -.025, planeWidth + rimPadding, planeHeight + rimPadding, .06, posterRim, frame);
+    mirrored.push(box(0, 0, -.025, planeWidth + rimPadding, planeHeight + rimPadding, .06, posterRim, frame));
     const texture = posterTexture(event, index, planeWidth / planeHeight, mobile);
     posterTextures.push(texture);
     const geometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
@@ -1551,6 +1560,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     poster.position.z = .03;
     poster.userData.eventIndex = index;
     frame.add(poster);
+    mirrored.push(poster);
     posterMeshes.push(poster);
     const glowMaterial = new THREE.MeshBasicMaterial({ map: glowTexture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
     const glowGeometry = new THREE.PlaneGeometry(outerWidth + .6, outerHeight + .6);
@@ -1561,7 +1571,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     materials.push(glowMaterial);
     posterGlows.push(glowMaterial);
     for (const edge of [-1, 1]) {
-      box(0, edge * (outerHeight / 2 - .055), .03, outerWidth + .2, .12, .22, facadeTrim, frame);
+      mirrored.push(box(0, edge * (outerHeight / 2 - .055), .03, outerWidth + .2, .12, .22, facadeTrim, frame));
     }
     if (ahead) {
       const railX = (planeWidth + rimPadding) / 2;
@@ -1596,6 +1606,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   geometries.push(scheduleGeometry); materials.push(scheduleMaterial);
   const scheduleBoard = new THREE.Mesh(scheduleGeometry, scheduleMaterial);
   scheduleBoard.position.z = .04; scheduleFrame.add(scheduleBoard);
+  mirrored.push(scheduleBoard);
   // Displaced stones and fallen plaster sit along the edges of the walking route.
   for (let i = 0; i < 48; i++) {
     const side = i % 2 ? -1 : 1;
@@ -1641,6 +1652,9 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const particles = driftClock && FEATURES.particles
     ? createParticles({ scene, time: driftClock.time }, hallGlows.map(glow => glow.position), gateGlows.map(glow => glow.position), mobile) : null;
   if (particles) scene.add(particles.group);
+  const puddles = puddlesOn
+    ? createPuddles(scene, relief ? .1415 : .125, flatZones.filter(zone => zone.width > 3.5 && zone.width < 5.5).map(({ side, z }) => ({ side, z }))) : null;
+  if (puddles) scene.add(puddles.mirror);
   /** Per-frame upkeep for the effects that follow the camera. Runs just before each draw. */
   const beforeDraw = (camera: THREE.Camera) => {
     beams?.update();
@@ -1648,13 +1662,30 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     driftClock?.drawn(performance.now() / 1000);
     mist?.update(camera);
     particles?.update(camera);
+    puddles?.update(camera);
   };
   /** Moves the drifting effects on; true when that needs a new frame. */
   const drift = (time: number) => driftClock?.tick(time, !!mist?.mesh.visible || !!particles?.visible) ?? false;
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
+  if (puddles) {
+    const kept = new Set<THREE.Material>([corridorTrim, corridorStone, lampMaterial, deadLamp, iron, brass]);
+    const middle = new THREE.Vector3();
+    for (const object of scene.children) {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material) || !kept.has(mesh.material) || mesh.geometry instanceof THREE.TubeGeometry) continue;
+      if ((mesh as THREE.InstancedMesh).isInstancedMesh) middle.copy((mesh as THREE.InstancedMesh).boundingSphere!.center);
+      else middle.copy(mesh.position);
+      if (Math.abs(middle.x) < 12 && middle.z < -30 && middle.z > -103) mirrored.push(mesh);
+    }
+    puddles.include(mirrored);
+  }
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, drift, driftClock, dispose: () => { driftClock?.dispose(); mist?.dispose(); particles?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, drift, driftClock,
+    /** Shader versions that the first frame would not ask for by itself. */
+    compile: (renderer: THREE.WebGLRenderer, camera: THREE.Camera) => Promise.all([puddles?.compile(renderer, camera)]),
+    resize: (width: number, height: number) => { puddles?.resize(width, height); },
+    dispose: () => { driftClock?.dispose(); mist?.dispose(); particles?.dispose(); puddles?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
@@ -1751,7 +1782,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
        compile first and draw once the programs are ready; the sky plate shows meanwhile. */
     let shadersReady = !renderer.extensions.has("KHR_parallel_shader_compile");
     if (!shadersReady) {
-      renderer.compileAsync(scene, camera).catch(() => undefined).then(() => {
+      Promise.all([renderer.compileAsync(scene, camera), model.compile(renderer, camera)]).catch(() => undefined).then(() => {
         shadersReady = true;
         render();
       });
@@ -2033,6 +2064,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(scenePixelRatio(narrow, element.clientWidth, element.clientHeight));
       renderer.setSize(element.clientWidth, element.clientHeight, false);
+      model.resize(element.clientWidth, Math.max(1, element.clientHeight));
       renderer.shadowMap.needsUpdate = true;
       queueCamera();
     };

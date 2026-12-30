@@ -24,6 +24,8 @@ const defaults = {
   groundMist: true,
   /** Dust in the hall's lantern light, and embers above the gate lanterns (embers on desktop only). */
   particles: true,
+  /** Puddles on the hall floor that mirror the posters, pillars and lanterns (desktop). */
+  puddles: true,
 };
 
 export type SceneFeature = keyof typeof defaults;
