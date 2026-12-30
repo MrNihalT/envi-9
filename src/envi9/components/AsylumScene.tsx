@@ -23,6 +23,7 @@ import { createBeams, doorwayLight, lanternGlows, type GlowSpot } from "../scene
 import { paneGlowTexture, WINDOW_LEVELS, WINDOW_LOOK, type WindowLevel } from "../scene/emissiveLights";
 import { createAmbientClock } from "../scene/ambientClock";
 import { ENTRANCE, groundMist } from "../scene/groundMist";
+import { createParticles } from "../scene/particles";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
@@ -1633,23 +1634,27 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const doorway = beams && !mobile ? doorwayLight(beams) : null;
   if (glows) scene.add(glows.mesh);
   if (doorway) scene.add(doorway.group);
-  const drifting = FEATURES.groundMist;
+  const drifting = FEATURES.groundMist || FEATURES.particles;
   const driftClock = drifting ? createAmbientClock(mobile) : null;
   const mist = driftClock && FEATURES.groundMist ? groundMist(scene, driftClock.time, mobile) : null;
   if (mist) scene.add(mist.mesh);
+  const particles = driftClock && FEATURES.particles
+    ? createParticles({ scene, time: driftClock.time }, hallGlows.map(glow => glow.position), gateGlows.map(glow => glow.position), mobile) : null;
+  if (particles) scene.add(particles.group);
   /** Per-frame upkeep for the effects that follow the camera. Runs just before each draw. */
   const beforeDraw = (camera: THREE.Camera) => {
     beams?.update();
     doorway?.update(camera.position.z);
     driftClock?.drawn(performance.now() / 1000);
     mist?.update(camera);
+    particles?.update(camera);
   };
   /** Moves the drifting effects on; true when that needs a new frame. */
-  const drift = (time: number) => driftClock?.tick(time, !!mist?.mesh.visible) ?? false;
+  const drift = (time: number) => driftClock?.tick(time, !!mist?.mesh.visible || !!particles?.visible) ?? false;
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, drift, driftClock, dispose: () => { driftClock?.dispose(); mist?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, drift, driftClock, dispose: () => { driftClock?.dispose(); mist?.dispose(); particles?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
