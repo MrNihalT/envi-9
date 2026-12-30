@@ -14,11 +14,11 @@ export function createAmbientClock(mobile: boolean) {
   const introDone = () => document.documentElement.dataset.envi9IntroDone === "true";
   const advance = (now: number) => {
     // A pause (hidden tab, scrolled away) must not become one long jump.
-    const step = lastTime < 0 ? STEP : Math.min(now - lastTime, .05);
+    const passed = lastTime < 0 ? STEP : now - lastTime, step = Math.min(passed, .05);
     lastTime = now;
     if (pending) { pending = false; lastInput = now; }
     const goal = now - lastInput < REST_AFTER ? 1 : 0;
-    speed += (goal - speed) * (1 - Math.exp(-step * 1.6));
+    speed += (goal - speed) * (1 - Math.exp(-Math.min(passed, .3) * 1.6));
     if (!goal && speed < .01) speed = 0;
     time.value += step * speed;
     return speed > 0;

@@ -24,15 +24,15 @@ function distanceToWalls(x: number, z: number) {
   const { gateZ, post, frontWall, endPost, pathWall, buttress, doorZ } = ENTRANCE;
   const ax = Math.abs(x);
   const box = (cx: number, cz: number, w: number, d: number) => {
-    const dx = Math.abs(ax - cx) - w / 2, dz = Math.abs(z - cz) - d / 2;
-    return Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(Math.max(dx, dz), 0);
+    const dx = Math.max(0, Math.abs(ax - cx) - w / 2), dz = Math.max(0, Math.abs(z - cz) - d / 2);
+    return Math.sqrt(dx * dx + dz * dz);
   };
   // The ground behind the front wall and outside the path walls has no mist.
   if (ax > pathWall.x && z < gateZ) return 0;
-  return Math.max(0, Math.min(
-    box(post.x, gateZ, post.width, post.depth), box(frontWall.x, gateZ, frontWall.width, frontWall.depth), box(endPost.x, gateZ, endPost.width, endPost.depth),
-    box(pathWall.x, pathWall.z, pathWall.width, pathWall.length), ...buttress.z.map(at => box(pathWall.x, at, buttress.width, buttress.depth)), z - doorZ,
-  ));
+  let nearest = Math.min(z - doorZ, box(post.x, gateZ, post.width, post.depth), box(pathWall.x, pathWall.z, pathWall.width, pathWall.length));
+  if (z > gateZ) nearest = Math.min(nearest, box(frontWall.x, gateZ, frontWall.width, frontWall.depth), box(endPost.x, gateZ, endPost.width, endPost.depth));
+  else for (const at of buttress.z) nearest = Math.min(nearest, box(pathWall.x, at, buttress.width, buttress.depth));
+  return Math.max(0, nearest);
 }
 
 /**
@@ -61,6 +61,7 @@ function flowTexture() {
   for (let row = 0; row < SIZE; row++) for (let column = 0; column < SIZE; column++) {
     const x = AREA.west + (column + .5) / SIZE * (AREA.east - AREA.west), z = AREA.north + (row + .5) / SIZE * (AREA.south - AREA.north);
     const clear = distanceToWalls(x, z);
+    if (!clear) { pixels.data.set([128, 128, 0, 255], (row * SIZE + column) * 4); continue; }
     const still = smooth(clear, 0, .35);
     const sideways = (stream(x, z + h) - stream(x, z - h)) / (2 * h) * still;
     const inward = (stream(x + h, z) - stream(x - h, z)) / (2 * h) * still;
@@ -87,10 +88,11 @@ function cloudTexture() {
     for (const { cells, weight, lattice } of octaves) {
       const u = x / SIZE * cells, v = y / SIZE * cells, i = Math.floor(u), j = Math.floor(v);
       const fu = (u - i) ** 2 * (3 - 2 * (u - i)), fv = (v - j) ** 2 * (3 - 2 * (v - j));
-      const at = (a: number, b: number) => lattice[(b % cells) * cells + a % cells];
-      sum += weight * ((at(i, j) * (1 - fu) + at(i + 1, j) * fu) * (1 - fv) + (at(i, j + 1) * (1 - fu) + at(i + 1, j + 1) * fu) * fv);
+      const top = j * cells, bottom = (j + 1) % cells * cells, right = (i + 1) % cells;
+      sum += weight * ((lattice[top + i] * (1 - fu) + lattice[top + right] * fu) * (1 - fv) + (lattice[bottom + i] * (1 - fu) + lattice[bottom + right] * fu) * fv);
     }
-    data.fill(sum * 255, (y * SIZE + x) * 4, (y * SIZE + x) * 4 + 4);
+    const at = (y * SIZE + x) * 4;
+    data[at] = data[at + 1] = data[at + 2] = data[at + 3] = sum * 255;
   }
   const texture = new THREE.DataTexture(data, SIZE, SIZE);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
