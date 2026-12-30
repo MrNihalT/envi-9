@@ -44,7 +44,7 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const participantLimit = details.maxParticipants?.trim();
   const limitLabel = participantLimit && !/^nil$/i.test(participantLimit) ? `Max ${participantLimit}` : null;
   const facts = [
-    { label: "Date", value: event.preEvent ? "Pre-event · Date to be announced" : event.day ? `January ${event.day === 1 ? "11" : "12"}, 2027` : null },
+    { label: "Date", value: event.preEvent ? known(event.preEventDate) ?? "Pre-event · Date to be announced" : event.day ? `January ${event.day === 1 ? "11" : "12"}, 2027` : null },
     { label: "Time", value: known(event.time) },
     { label: "Venue", value: known(event.venue) },
     { label: "Fee", value: known(event.fee) },

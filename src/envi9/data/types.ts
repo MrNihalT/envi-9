@@ -6,6 +6,7 @@ export interface Envi9Event {
   description: string;
   day: 1 | 2 | null;
   preEvent?: boolean;
+  preEventDate?: string;
   time: string;
   venue: string;
   fee: string;

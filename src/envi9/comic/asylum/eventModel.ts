@@ -66,7 +66,7 @@ export const findCase = (slug: string) => caseFiles.find(file => file.slug === s
 /** A confirmed value, or null so callers render a "pending" label. */
 export const known = (value: string | null | undefined) => (isPending(value) ? null : value!.trim());
 
-export const dayLabel = (file: CaseFile) => file.preEvent ? "Pre-event" : file.day ? `Day ${file.day} · ${dayDate(file.day)}` : null;
+export const dayLabel = (file: CaseFile) => file.preEvent ? known(file.preEventDate) ?? "Pre-event" : file.day ? `Day ${file.day} · ${dayDate(file.day)}` : null;
 
 /** Every ENVI event is run by the department; a record names another organizer only if it says so. */
 export const organizerOf = (file: CaseFile, department: string, college: string) => known(file.organizer) ?? `${department}, ${college}`;

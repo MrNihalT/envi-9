@@ -80,6 +80,7 @@ function ScheduleEntries({ events, open }: { events: Envi9Event[]; open: (event:
           <span className="schedule-entry-name">
             <strong>{event.title}</strong>
             {event.kind !== event.title && <span>{event.kind}</span>}
+            {event.preEvent && <span>{known(event.preEventDate) ?? "Date to be announced"}</span>}
           </span>
           <span className="schedule-entry-venue"><MapPin size={17} aria-hidden="true" /> <strong>{venue ?? "Venue to be announced"}</strong></span>
           <ArrowUpRight className="schedule-entry-arrow" size={18} aria-hidden="true" />
@@ -128,16 +129,13 @@ export function ScheduleTimeline() {
           <h3>{label}</h3>
           <span>{date}, {festivalYear}</span>
         </header>
-        {entries.length ? <>
-          <ScheduleEntries events={entries} open={select} />
-          <p className="schedule-programme-note"><strong>Hackathon:</strong> time and venue are pending.</p>
-        </> : <p className="schedule-programme-note">The school science fest is for school students. The programme and times will be announced.</p>}
+        {entries.length ? <ScheduleEntries events={entries} open={select} /> : <p className="schedule-programme-note">The school science fest is for school students. The programme and times will be announced.</p>}
       </m.div>}
     </div>)}
     {preEvents.length > 0 && <section className="schedule-programme schedule-pre-event" aria-labelledby="schedule-pre-event-title">
       <header className="schedule-programme-head">
         <h3 id="schedule-pre-event-title">Pre-event</h3>
-        <span>Date to be announced</span>
+        <span>Before ENVI 9</span>
       </header>
       <ScheduleEntries events={preEvents} open={select} />
     </section>}

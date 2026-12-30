@@ -7,16 +7,32 @@
       "title": "Hackathon",
       "kind": "Hackathon",
       "category": "Build",
-      "description": "Event format and participation details will be announced.",
-      "preview": true,
+      "description": "Hack.Dev is a national-level 24-hour hackathon for university and college students, with up to five members per team.",
+      "preview": false,
       "completed": false,
       "day": null,
-      "time": "TBA",
-      "venue": "TBA",
+      "preEvent": true,
+      "preEventDate": "January 9–10, 2027",
+      "time": "1:00 PM – 1:00 PM (24 hours)",
+      "venue": "Block C",
       "fee": "₹300 per head",
       "poster": "/images/story/arkham-gate-cinematic.webp",
       "eventPoster": "/images/events/posters/hackathon.webp",
-      "hallPosters": [],
+      "hallPosters": [
+        {
+          "src": "/images/events/posters/full/hackathon-poster.webp",
+          "label": "Hack.Dev Hackathon poster",
+          "width": 1131,
+          "height": 1599,
+          "previewSrc": "/images/events/posters/hackathon.webp"
+        },
+        {
+          "src": "/images/events/posters/full/hackathon-rules.webp",
+          "label": "Hack.Dev Hackathon rules and guidelines",
+          "width": 1131,
+          "height": 1599
+        }
+      ],
       "comic": {
         "art": {
           "src": "/images/scene/joker-wall-mural.webp",
@@ -24,12 +40,16 @@
         }
       },
       "rules": [
-        "Rules will be announced by the organizers."
+        "Each team can have a maximum of five members.",
+        "Registration is open to all university and college students (UG and PG). Teams may include members from different colleges.",
+        "College ID cards or valid ID proof are compulsory.",
+        "Food will be provided to all participants during the event.",
+        "The hackathon runs from 1:00 PM on January 9, 2027 to 1:00 PM on January 10, 2027."
       ],
       "objectives": [],
-      "eligibility": "",
-      "participation": "",
-      "teamSize": "",
+      "eligibility": "All university and college students (UG and PG).",
+      "participation": "Team",
+      "teamSize": "Up to 5 members",
       "maxParticipants": "",
       "prizePool": "1st Prize: ₹25,000 · 2nd Prize: ₹15,000",
       "registrationDeadline": "",
