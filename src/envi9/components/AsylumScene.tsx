@@ -1229,10 +1229,21 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   scene.add(sign);
 
   // The walk-through hall uses open, pointed stone arches so the far hall stays visible.
+  const mainPoster = hallPosters[galleryEvents[0]?.id ?? ""]?.[0];
+  const mainAspect = mainPoster
+    ? mainPoster.width / (mainPoster.height * (mainPoster.visibleFraction ?? 1))
+    : 6.8 / 7.08;
+  // Fit the artwork inside the available wall height while retaining its natural aspect ratio.
+  const mainPlaneWidth = Math.min(6.8, 7.25 * mainAspect);
+  const mainPlaneHeight = mainPlaneWidth / mainAspect;
+  const mainFrameWidth = mainPlaneWidth + .78;
+  const mainFrameHeight = mainPlaneHeight + .78;
+  const mainFrameY = 4.65;
+  const mainFrameZ = -100.87;
   box(0, .06, -62, 18, .12, 80, tiles);
   box(0, 11.2, -68, 18.2, .45, 68, corridorStone);
   box(0, 5.5, -102, 18.2, 11, .6, corridorStone);
-  box(0, 4.45, -101.5, 8.8, 8.9, .22, iron);
+  box(0, mainFrameY, -101.5, mainFrameWidth + .18, mainFrameHeight + .18, .22, iron);
   // One aged surface runs behind every file on each side of the hall, opened for the wing doorways.
   // UVs are computed from world z and y, so the stone pattern stays continuous across the cut pieces.
   const hallPanel = (side: number, zA: number, zB: number, y0: number, y1: number) => {
@@ -1372,21 +1383,22 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   galleryEvents.forEach((event, index) => {
     const ahead = index === 0;
     const suppliedPoster = hallPosters[event.id]?.[0];
-    const planeWidth = ahead ? 6.8 : 3.42;
-    const planeHeight = suppliedPoster
+    const planeWidth = ahead ? mainPlaneWidth : 3.42;
+    const planeHeight = ahead ? mainPlaneHeight : suppliedPoster
       ? planeWidth * suppliedPoster.height * (suppliedPoster.visibleFraction ?? 1) / suppliedPoster.width
-      : ahead ? 7.08 : 4.17;
-    const outerWidth = ahead ? 8.4 : planeWidth + .48;
-    const outerHeight = ahead ? 8.1 : planeHeight + .48;
+      : 4.17;
+    const outerWidth = ahead ? mainFrameWidth : planeWidth + .48;
+    const outerHeight = ahead ? mainFrameHeight : planeHeight + .48;
     const side = index % 2 === 1 ? -1 : 1;
     const depth = Math.floor((index - 1) / 2);
-    const z = ahead ? -100.87 : -57 - depth * 8 - (depth >= 4 ? 8 : 0);
+    const z = ahead ? mainFrameZ : -57 - depth * 8 - (depth >= 4 ? 8 : 0);
     const frame = new THREE.Group();
-    frame.position.set(ahead ? 0 : side * 8.36, ahead ? 4.65 : 4.25, z);
+    frame.position.set(ahead ? 0 : side * 8.36, ahead ? mainFrameY : 4.25, z);
     frame.rotation.y = ahead ? 0 : side === -1 ? Math.PI / 2 : -Math.PI / 2;
     scene.add(frame);
     box(0, 0, -.15, outerWidth, outerHeight, .2, iron, frame);
-    box(0, 0, -.025, ahead ? 7.75 : planeWidth + .18, ahead ? 7.55 : planeHeight + .18, .06, posterRim, frame);
+    const rimPadding = ahead ? .48 : .18;
+    box(0, 0, -.025, planeWidth + rimPadding, planeHeight + rimPadding, .06, posterRim, frame);
     const texture = posterTexture(event, index, planeWidth / planeHeight, mobile);
     posterTextures.push(texture);
     const geometry = new THREE.PlaneGeometry(planeWidth, planeHeight);
@@ -1399,28 +1411,33 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     frame.add(poster);
     posterMeshes.push(poster);
     const glowMaterial = new THREE.MeshBasicMaterial({ map: glowTexture, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-    const glowGeometry = new THREE.PlaneGeometry(ahead ? 9.2 : outerWidth + .6, ahead ? 8.9 : outerHeight + .6);
+    const glowGeometry = new THREE.PlaneGeometry(outerWidth + .6, outerHeight + .6);
     const glow = new THREE.Mesh(glowGeometry, glowMaterial);
     glow.position.z = .16;
     frame.add(glow);
     geometries.push(glowGeometry);
     materials.push(glowMaterial);
     posterGlows.push(glowMaterial);
-    box(0, ahead ? 3.93 : outerHeight / 2 - .055, .03, ahead ? 8.55 : outerWidth + .2, .12, .22, facadeTrim, frame);
-    box(0, ahead ? -3.93 : -.5 * outerHeight + .055, .03, ahead ? 8.55 : outerWidth + .2, .12, .22, facadeTrim, frame);
+    for (const edge of [-1, 1]) {
+      box(0, edge * (outerHeight / 2 - .055), .03, outerWidth + .2, .12, .22, facadeTrim, frame);
+    }
     if (ahead) {
-      for (const side of [-1, 1]) {
-        box(side * 3.87, 0, .07, .16, 7.85, .15, posterRim, frame);
-        for (const y of [-3.7, 3.7]) box(side * 3.87, y, .16, .36, .36, .12, posterRim, frame);
+      const railX = (planeWidth + rimPadding) / 2;
+      const cornerY = outerHeight / 2 - .3;
+      for (const edge of [-1, 1]) {
+        box(edge * railX, 0, .07, .16, outerHeight - .25, .15, posterRim, frame);
+        for (const y of [-cornerY, cornerY]) box(edge * railX, y, .16, .36, .36, .12, posterRim, frame);
       }
-      box(0, 4.18, .07, 4.55, .82, .18, iron, frame);
+      const plaqueY = outerHeight / 2 + .13;
+      const plaqueWidth = Math.min(4.55, outerWidth - .25);
+      box(0, plaqueY, .07, plaqueWidth, .82, .18, iron, frame);
       const plaqueTexture = mainEventPlaqueTexture();
       posterTextures.push(plaqueTexture);
-      const plaqueGeometry = new THREE.PlaneGeometry(4.3, .7);
+      const plaqueGeometry = new THREE.PlaneGeometry(plaqueWidth - .25, .7);
       const plaqueMaterial = new THREE.MeshBasicMaterial({ map: plaqueTexture, side: THREE.DoubleSide, toneMapped: false });
       geometries.push(plaqueGeometry); materials.push(plaqueMaterial);
       const plaque = new THREE.Mesh(plaqueGeometry, plaqueMaterial);
-      plaque.position.set(0, 4.18, .18);
+      plaque.position.set(0, plaqueY, .18);
       frame.add(plaque);
     }
   });
@@ -1460,7 +1477,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   });
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, setForeground, setClock, wings, dispose: () => { disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
@@ -1573,8 +1591,15 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const yAxis = new THREE.Vector3(0, 1, 0);
     let disposed = false;
     let sceneVisible = false;
+    const mainFrameLook = (z: number) => 24 * (model.mainFrame.centerY - 4) / Math.max(1, z - model.mainFrame.z);
     const posterPose = (index: number) => {
-      if (index === 0) return { x: 0, z: -89.5, yaw: 0 };
+      if (index === 0) {
+        // Leave space around the full frame for the fixed navigation and the hall controls.
+        const verticalSpan = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const fitHeight = model.mainFrame.height / (.74 * verticalSpan);
+        const fitWidth = model.mainFrame.width / (.86 * verticalSpan * camera.aspect);
+        return { x: 0, z: model.mainFrame.z + Math.max(fitHeight, fitWidth), yaw: 0 };
+      }
       const side = index % 2 === 1 ? -1 : 1;
       const depth = Math.floor((index - 1) / 2);
       const x = -side * (narrowLayout.matches ? 3.1 : .7);
@@ -1682,7 +1707,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       const pose = galleryPose();
       const position = new THREE.Vector3(pose.x, 4, pose.z);
       const direction = new THREE.Vector3(0, 0, -24).applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw);
-      if (narrowLayout.matches && gallery.current.hallView === "ahead") direction.y = 1.35;
+      if (gallery.current.hallView === "ahead") direction.y = mainFrameLook(pose.z);
       return { position, look: position.clone().add(direction) };
     };
     const tourPose = (position: THREE.Vector3, look: THREE.Vector3) => {
@@ -1786,7 +1811,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         hallCamPos.set(viewMotion.x, 4, viewMotion.z);
         current.lerp(hallCamPos, galleryWeight);
         hallLookDir.set(0, 0, -24).applyAxisAngle(yAxis, viewMotion.yaw);
-        if (narrowLayout.matches && gallery.current.hallView === "ahead") hallLookDir.y = 1.35;
+        if (gallery.current.hallView === "ahead") hallLookDir.y = mainFrameLook(viewMotion.z);
         hallLookTarget.copy(current).add(hallLookDir);
         target.lerp(hallLookTarget, galleryWeight);
       }
