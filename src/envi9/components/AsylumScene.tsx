@@ -19,6 +19,7 @@ import { FEATURES } from "../scene/features";
 import { hallFloorOcclusion, hallWallOcclusion } from "../scene/ambientOcclusion";
 import { addSurfaceDetail, detailTexture } from "../scene/surfaceDetail";
 import { hallFloorRelief, hallWallRelief, stoneHeightTexture, whitePixel, type FlatZone, type WallPiece } from "../scene/hallRelief";
+import { createBeams, doorwayLight, lanternGlows, type GlowSpot } from "../scene/lightBeams";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 
@@ -918,7 +919,11 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     if (parent === scene) scenery.push(mesh);
     return mesh;
   };
+  const beams = FEATURES.lightBeams ? createBeams(scene) : null;
+  /** Halos sit where the lit lanterns and candles are, because the same calls place both. */
+  const gateGlows: GlowSpot[] = [], hallGlows: GlowSpot[] = [], candleGlows: GlowSpot[] = [];
   const oldLantern = (x: number, y: number, z: number, wallSide = 0, broken = false) => {
+    if (!broken && wallSide) hallGlows.push({ position: new THREE.Vector3(x, y, z), size: 3.1, strength: .62 });
     if (wallSide) box(x + wallSide * .36, y + .45, z, .75, .1, .16, iron);
     box(x, y, z, .55, .78, .5, broken ? deadLamp : lampMaterial);
     for (const dx of [-.31, .31]) for (const dz of [-.29, .29]) box(x + dx, y, z + dz, .045, .86, .045, iron);
@@ -1271,6 +1276,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     box(side * 7.15, 8.55, 11, 1.7, .6, 1.7, trim);
     box(side * 7.15, 9.25, 11, 1.1, .95, 1.1, facade);
     oldLantern(side * 7.15, 5.95, 12.02);
+    gateGlows.push({ position: new THREE.Vector3(side * 7.15, 5.95, 12.02), size: 5, strength: 1 });
     if (!mobile) {
       const light = new THREE.PointLight(0xffb55c, 8, 15, 2);
       light.position.set(side * 7.15, 6.1, 12.4);
@@ -1480,6 +1486,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     if (!damaged) {
       const light = new THREE.PointLight(0xffb36c, mobile ? 7 : 12, 20, 1.8);
       light.position.set(0, 8.75, z); scene.add(light);
+      candleGlows.push({ position: new THREE.Vector3(0, 9.3, z), size: 4.4, strength: .5 });
     }
   }
   // Brass floor inlays and a pair of old institutional benches.
@@ -1609,12 +1616,21 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   // The records archive and sponsors rotunda extend from the hall doorways.
   const wings = buildWings({
     scene, mobile, geometries, materials, box, cylinder, oldLantern, mountMural, droppedMask, stainMaterial,
-    mats: { iron, brass, corridorTrim, stone, lampMaterial, deadLamp },
+    mats: { iron, brass, corridorTrim, stone, lampMaterial, deadLamp }, beams,
   });
+  const glows = beams ? lanternGlows([...gateGlows, ...(mobile ? [] : hallGlows), ...candleGlows], beams, mobile ? .3 : .42) : null;
+  const doorway = beams && !mobile ? doorwayLight(beams) : null;
+  if (glows) scene.add(glows.mesh);
+  if (doorway) scene.add(doorway.group);
+  /** Per-frame upkeep for the effects that follow the camera. Runs just before each draw. */
+  const beforeDraw = (camera: THREE.Camera) => {
+    beams?.update();
+    doorway?.update(camera.position.z);
+  };
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, beforeDraw, dispose: () => { beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
@@ -1903,6 +1919,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         cameraDirty = walking = false;
       }
       if (debugPose) { camera.position.copy(debugPose.position); camera.lookAt(debugPose.look); }
+      model.beforeDraw(camera);
       if (renderer.shadowMap.enabled && previousGateAngle !== model.leaves[0].rotation.y) {
         previousGateAngle = model.leaves[0].rotation.y;
         renderer.shadowMap.needsUpdate = true;

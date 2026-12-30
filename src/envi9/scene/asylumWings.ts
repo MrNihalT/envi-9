@@ -9,6 +9,7 @@ import { sponsors, sponsorLogosVisible } from "../data/sponsors";
 import { buildArchiveExhibit } from "./archiveExhibit";
 import { createRoomOcclusion } from "./ambientOcclusion";
 import { FEATURES } from "./features";
+import type { Beams } from "./lightBeams";
 
 /** Helpers and shared materials handed over by the scene that owns the exterior and the event hall. */
 export type WingKit = {
@@ -23,6 +24,8 @@ export type WingKit = {
   droppedMask: (index: number, x: number, z: number, angle: number, width: number, height: number) => void;
   stainMaterial: THREE.Material;
   mats: { iron: THREE.Material; brass: THREE.Material; corridorTrim: THREE.Material; stone: THREE.Material; lampMaterial: THREE.Material; deadLamp: THREE.Material };
+  /** The soft beam material, when that feature is on. */
+  beams?: Beams | null;
 };
 
 export type RoomId = Exclude<WingId, "hall">;
@@ -113,7 +116,7 @@ export function buildWings(kit: WingKit) {
   const windowMap = track(gothicWindowTexture(mobile));
   const windowGlass = own(new THREE.MeshBasicMaterial({ map: windowMap, toneMapped: false }));
   const shaftMap = track(shaftTexture());
-  const shaftMaterial = (color: number, opacity: number) => own(new THREE.MeshBasicMaterial({
+  const shaftMaterial = (color: number, opacity: number) => kit.beams ? kit.beams.material(color, opacity * 2) : own(new THREE.MeshBasicMaterial({
     map: shaftMap, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false,
   }));
   const moonShaft = shaftMaterial(0x9fc3d8, mobile ? .1 : .14);
@@ -329,7 +332,7 @@ export function buildWings(kit: WingKit) {
     wall("z", room.z0, -26.7, -23.3, 1, 2.2, plaster, [], false);
     // The gap above the window: fill from 9.0 to the ceiling with plaster.
     { const top = plane(3.4, 1, plaster); top.position.set(-25, 9.5, room.z0); }
-    lightShaft(v(-25, 6, room.z0 + .2), v(-25, .2, -90.5), 1.9, 3.2, moonShaft, 4);
+    lightShaft(v(-25, 6, room.z0 + .2), v(-25, .2, -90.5), 1.9, 3.2, moonShaft, kit.beams ? 32 : 4);
     // Keep storage on the perimeter. The two inner banks obscured the memory wall.
     const cabinet = unitBatch(1.3, 4.6, .9, cabinetSide, drawers);
     for (const z of [-80.9, -97.1]) {

@@ -16,6 +16,8 @@ const defaults = {
   surfaceDetail: true,
   /** Real raised stones on the hall walls and real tiles on its floor (desktop). */
   hallRelief: true,
+  /** Softer light beams in the wings, and hazy glow at the lanterns, candle rings and doorway. */
+  lightBeams: true,
 };
 
 export type SceneFeature = keyof typeof defaults;
