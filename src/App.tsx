@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LazyMotion, MotionConfig } from "motion/react";
 import { SmoothScrollWrapper } from "./envi9/components/SmoothScrollWrapper";
 import { JokerIntroLoader } from "./envi9/components/JokerIntroLoader";
@@ -31,6 +31,8 @@ const isMadShot = /^\/mad-shot\/?$/.test(location.pathname);
 const CardVerifyPage = lazy(() => import("./envi9/scoreboard/card/CardVerifyPage").then(module => ({ default: module.CardVerifyPage })));
 const isCardCheck = CARDS_ENABLED && /^\/card\/[^/]+\/?$/.test(location.pathname);
 
+const EstateBackdrop = lazy(() => import("./envi9/components/EstateBackdrop").then(module => ({ default: module.EstateBackdrop })));
+
 const loadMotionFeatures = () => import("./envi9/motionFeatures").then(module => module.default);
 
 export default function App() {
@@ -51,6 +53,21 @@ function Route() {
 }
 
 function FestivalPage() {
+  const estateDirectory = useRef<HTMLDivElement>(null);
+  const [showEstateWorld, setShowEstateWorld] = useState(false);
+  useEffect(() => {
+    const directory = estateDirectory.current;
+    if (!directory || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setShowEstateWorld(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "250px" });
+    observer.observe(directory);
+    return () => observer.disconnect();
+  }, []);
+
   useLayoutEffect(() => {
     // Old bookmarks open the current programme instead of last year's registration.
     if (/^\/events(\/|$)/.test(location.pathname)) {
@@ -70,7 +87,8 @@ function FestivalPage() {
           <SiteHeader />
           <main id="main" tabIndex={-1}>
             <StoryExperience />
-            <div className="estate-directory">
+            <div className="estate-directory" ref={estateDirectory}>
+            {showEstateWorld && <Suspense fallback={null}><EstateBackdrop /></Suspense>}
             <div className="schedule-band"><ScheduleTimeline /></div>
             <EventFiles />
             <PastEvents />

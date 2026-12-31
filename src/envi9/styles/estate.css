@@ -135,3 +135,82 @@
 .envi9 .site-header:has(.site-header-nav a[aria-current="location"]:not([href="#hall"])) .site-header-nav a[aria-current="location"] {
   color:#211e18; border-color:#d5bd95; background:#d5bd95;
 }
+
+/* Night settles over the grounds after the entrance tour. Keep atmospheric
+   artwork on the section surfaces and leave their layout and controls alone. */
+.envi9 .estate-directory {
+  background:#11181e;
+}
+.envi9 .estate-directory > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors) {
+  --night-scene:url("/images/story/arkham-hall-cinematic.webp");
+  --night-position:center 28%;
+  background:#11181e linear-gradient(#111b24d9,#111b24d9);
+  background-image:linear-gradient(#111b24d9,#111b24d9),url("/images/scene/asylum-aged-stone.webp");
+  background-size:auto,420px;
+  background-repeat:repeat;
+  box-shadow:inset 0 5px #414b52,inset 0 9px #11171d,inset 0 -4px #0b1117;
+}
+.envi9 .estate-directory > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors)::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:min(760px,100%);
+  width:100%;
+  z-index:-1;
+  pointer-events:none;
+  opacity:.9;
+  background:linear-gradient(#11182065,#111820b5),var(--night-scene) var(--night-position)/cover no-repeat;
+  background-blend-mode:luminosity;
+  mask-image:linear-gradient(#000 10%,#000c 45%,transparent 100%);
+}
+.envi9 .estate-directory > .event-files-section {
+  --night-position:center 43%;
+}
+.envi9 .estate-directory > .past-events {
+  --night-scene:url("/images/scene/asylum-sunset.webp");
+  --night-position:center 40%;
+}
+.envi9 .estate-directory > .coordinators {
+  --night-scene:url("/images/story/arkham-gate-cinematic.webp");
+  --night-position:center 32%;
+}
+.envi9 .estate-directory > .sponsors {
+  --night-scene:url("/images/story/arkham-asylum-reference.webp");
+  --night-position:center 45%;
+}
+/* Cool, muted interior surfaces preserve the contrast of the existing ivory and brass text. */
+.envi9 .estate-directory .footer-event-card { background:#182027; }
+.envi9 .estate-directory .footer-event-content { background:#1c252c; }
+.envi9 .estate-directory #schedule.schedule-section { background:#1b242b; }
+.envi9 .estate-directory #schedule .schedule-programme,
+.envi9 .estate-directory #schedule .schedule-days { background:#171e25; }
+.envi9 .estate-directory #schedule .schedule-programme-head { background:#28343e; }
+.envi9 .estate-directory #schedule .schedule-entry:hover { background:#2c3a45; }
+.envi9 .estate-directory :is(.support-directory-sheet,.support-search,.support-panel),
+.envi9 .estate-directory .support-desks .support-tile { background:#202a31; }
+.envi9 .estate-directory .support-directory-sheet h3 { background:#2a3741; }
+.envi9 .estate-directory .support-tile:hover { background:#2e3b44; }
+.envi9 .site-finale {
+  --finale-bg:#11181e;
+  background:linear-gradient(#111820e8,#111820e8),url("/images/scene/asylum-aged-stone.webp") center/420px repeat;
+}
+.envi9 .finale-stage::before {
+  background:linear-gradient(90deg,#111820ed,#11182088),linear-gradient(0deg,#11181e,transparent 65%),url("/images/scene/arrival-sunset.webp") center 65%/cover;
+}
+/* One continuous world behind the directory. The sticky canvas never participates
+   in layout or pointer interaction; existing scenery remains the fallback. */
+.envi9 .estate-directory { position:relative; isolation:isolate; }
+.estate-world { position:absolute; inset:0; z-index:-1; pointer-events:none; }
+.estate-world-stage { position:sticky; top:0; height:100svh; overflow:hidden; }
+.estate-world-stage canvas { display:block; width:100%; height:100%; }
+.estate-world-stage::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(90deg,#10172040,transparent 25%,transparent 75%,#10172040);
+}
+.envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors) {
+  background:transparent;
+  box-shadow:inset 0 1px #b5c3d224;
+}
+.envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors)::before { display:none; }
+.envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) #schedule.schedule-section { background:#172027ed; }
+@media(prefers-reduced-motion:reduce){ .estate-world { display:none; } }
