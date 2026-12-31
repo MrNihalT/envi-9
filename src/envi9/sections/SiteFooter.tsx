@@ -1,6 +1,7 @@
 import { ArrowUp, ArrowUpRight, MapPin } from "lucide-react";
 import { BrandMark } from "../components/BrandMark";
-import { contacts } from "../data/contacts";
+import { CrewCards } from "../comic/asylum/CrewCards";
+import { crew } from "../comic/asylum/data/switchboard";
 import { socials } from "../data/socials";
 
 const COLLEGE = "St. Joseph’s College (Autonomous)";
@@ -19,9 +20,7 @@ const sectionLinks = [
   { href: "#location", label: "Visit" },
 ];
 
-const isDeveloper = (role: string) => /developer/i.test(role);
-// The site's developers are credited in the base line; everyone else is reached through Contact & support.
-const developers = contacts.filter(person => isDeveloper(person.role)).map(person => person.name);
+const developers = crew.map(member => member.ext.title);
 const listNames = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** Site footer: links, location and credits. */
@@ -34,6 +33,8 @@ export function SiteFooter() {
         {socials.length > 0 && <ul className="finale-socials" aria-label="ENVI on social media">
           {socials.map(link => <li key={link.url}><a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<ArrowUpRight size={14} aria-hidden="true"/><span className="sr-only"> (opens in a new tab)</span></a></li>)}
         </ul>}
+        {/* An Easter egg: nothing on the page says what these cards are. Keep them unlabelled and away from the credit. */}
+        {crew.length > 0 && <div className="finale-crew"><CrewCards portal unhurried/></div>}
       </section>
 
       <nav className="finale-col" aria-labelledby="finale-explore">

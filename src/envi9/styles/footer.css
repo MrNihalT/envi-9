@@ -54,6 +54,10 @@
 .finale-socials a { display:inline-flex; align-items:center; gap:.35rem; min-height:44px; padding:.45rem .9rem; border:1px solid var(--finale-line); border-radius:999px; color:var(--finale-ink); font-weight:600; text-decoration:none; transition:border-color .2s,background-color .2s; }
 .finale-socials a:hover { border-color:var(--finale-accent); background:#c9dd8f14; }
 
+/* The developers' cards, shared with the comic footer (comic/asylum/crew-cards.css), at a larger size. */
+.finale-crew { --white:var(--finale-ink); --ink:#060b08; --green-neon:var(--finale-accent); --lap:-.8rem; --turn:.6s; margin-top:2.4rem; }
+.finale-crew .cbf-crew { height:7rem; padding-left:.55rem; }
+
 .finale-links { display:grid; gap:0; margin:0; padding:0; list-style:none; }
 .finale-links a { position:relative; display:inline-flex; align-items:center; min-height:44px; padding:.2rem 0; color:var(--finale-ink); font-size:1.02rem; font-weight:500; text-decoration:none; }
 .finale-links a::after { content:""; position:absolute; left:0; right:0; bottom:.2rem; height:1px; background:var(--finale-accent); transform:scaleX(0); transform-origin:left; transition:transform .25s ease; }

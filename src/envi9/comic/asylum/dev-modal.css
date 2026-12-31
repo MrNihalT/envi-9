@@ -3,6 +3,23 @@
    Tablet: ID | notes on top, the GitHub file as a strip below. Phones: full screen, compact header row, the notes
    take the free height, slim GitHub strip and skills at the foot. Only the bio flexes: DevModal shrinks its
    lettering (--fit) until it fits the paper. */
+/* The comic page's colours, fonts and dialog reset, repeated here because the main site opens this file too. */
+.dv-modal {
+  --purple-deep:#4b1a7a; --purple:#ab5dee; --purple-light:#be80ff; --green:#1da11f; --green-neon:#1ddd33;
+  --white:#f5f5f5; --grey:#c5c5c5; --red:#e3102b; --ink:#0d0d0d;
+  --display:"Bangers",Impact,sans-serif; --body:"Comic Neue",Arial,sans-serif; --mono:"Space Mono",ui-monospace,Consolas,monospace;
+  width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; background:transparent; color:var(--white); font-family:var(--body);
+}
+.dv-modal::backdrop { background:transparent; }
+.dv-modal * { box-sizing:border-box; }
+.dv-modal .asy-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.dv-modal .cb-pat-hazard { background:repeating-linear-gradient(45deg, #f6e94a 0 12px, var(--ink) 12px 24px); }
+.dv-modal .cb-pat-harlequin { background:conic-gradient(from 45deg, var(--red) 25%, var(--ink) 0 50%, var(--red) 0 75%, var(--ink) 0) 0 0/30px 30px; }
+.dv-modal .cb-pat-zigzag { background:
+    linear-gradient(135deg, var(--purple-deep) 25%, transparent 25%) -11px 0/22px 22px,
+    linear-gradient(225deg, var(--purple-deep) 25%, transparent 25%) -11px 0/22px 22px,
+    linear-gradient(315deg, var(--purple-deep) 25%, transparent 25%) 0 0/22px 22px,
+    linear-gradient(45deg, var(--purple-deep) 25%, transparent 25%) 0 0/22px 22px, var(--purple-light); }
 .dv-modal .dv-backdrop {
   --pad-y:clamp(.8rem, 3vh, 2rem);
   position:fixed; inset:0; display:grid; place-items:center; padding:var(--pad-y) clamp(.8rem, 3vw, 2rem);

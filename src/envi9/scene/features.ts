@@ -1,0 +1,47 @@
+/**
+ * On/off switches for the Arkham scene's added 3D features. Set one to false to see the scene without it.
+ * In the dev server the address bar can flip them without an edit: `/?arkham=-bloom,-groundMist` switches two off,
+ * and `/?arkham=none,+bloom` leaves only one on. Visitors always get the values below.
+ */
+const defaults = {
+  /** Finer moon shadows, plus soft contact shadows under pillars and behind frames. */
+  softShadows: true,
+  /** Stretches the moon's shadow over the whole hall, so moonlight no longer passes through the far roof. Needs softShadows. */
+  farHallShadows: true,
+  /** Baked darkening where walls, floor and pillars meet. Replaces the contact shadows under the pillars. */
+  ambientOcclusion: true,
+  /** Ivy and masks as true cutouts, with a second, shadow-casting ivy layer on the facade (desktop). */
+  alphaCutouts: true,
+  /** Worn stone, pitted iron, tarnished brass and wet path slabs in place of flat colours. */
+  surfaceDetail: true,
+  /** Real raised stones on the hall walls and real tiles on its floor (desktop). */
+  hallRelief: true,
+  /** Softer light beams in the wings, and hazy glow at the lanterns, candle rings and doorway. */
+  lightBeams: true,
+  /** Windows at three brightness levels, and lamps that read as light sources. */
+  emissiveLights: true,
+  /** Soft halos around lamps, windows, candles and the clock dial only (desktop). Replaces the lantern haze sprites. */
+  bloom: true,
+  /** Low mist drifting from the gate to the asylum door. */
+  groundMist: true,
+  /** Dust in the hall's lantern light, and embers above the gate lanterns (embers on desktop only). */
+  particles: true,
+  /** Puddles on the hall floor that mirror the posters, pillars and lanterns (desktop). */
+  puddles: true,
+};
+
+export type SceneFeature = keyof typeof defaults;
+
+function read(): Record<SceneFeature, boolean> {
+  const flags = { ...defaults };
+  if (!import.meta.env.DEV || typeof location === "undefined") return flags;
+  for (const entry of (new URLSearchParams(location.search).get("arkham") ?? "").split(",")) {
+    // A "+" in a query string arrives as a space.
+    const name = entry.replace(/^[-+ ]/, "");
+    if (name === "none") (Object.keys(flags) as SceneFeature[]).forEach(key => { flags[key] = false; });
+    else if (name in flags) flags[name as SceneFeature] = !entry.startsWith("-");
+  }
+  return flags;
+}
+
+export const FEATURES: Readonly<Record<SceneFeature, boolean>> = read();
