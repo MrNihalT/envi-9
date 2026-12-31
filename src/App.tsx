@@ -54,6 +54,7 @@ function Route() {
 }
 
 function FestivalPage() {
+  const returnPassage = useRef<((arrive: () => void) => Promise<void>) | null>(null);
   const estateDirectory = useRef<HTMLDivElement>(null);
   const [showEstateWorld, setShowEstateWorld] = useState(false);
   useEffect(() => {
@@ -64,7 +65,7 @@ function FestivalPage() {
         setShowEstateWorld(true);
         observer.disconnect();
       }
-    }, { rootMargin: "250px" });
+    }, { rootMargin: "220% 0px" });
     observer.observe(directory);
     return () => observer.disconnect();
   }, []);
@@ -89,14 +90,14 @@ function FestivalPage() {
           <main id="main" tabIndex={-1}>
             <StoryExperience />
             <div className="estate-directory" ref={estateDirectory}>
-            {showEstateWorld && <Suspense fallback={null}><EstateBackdrop /></Suspense>}
+            {showEstateWorld && <Suspense fallback={null}><EstateBackdrop passage={returnPassage} /></Suspense>}
             <EventFiles />
             <div className="schedule-band"><ScheduleTimeline /></div>
             <PastEvents />
             <Coordinators />
             <Sponsors />
             <SiteFooter />
-            <EstateReturn />
+            <EstateReturn passage={returnPassage} />
             </div>
           </main>
         </div>

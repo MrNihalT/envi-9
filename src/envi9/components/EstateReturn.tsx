@@ -1,22 +1,18 @@
 import { useEffect, useRef } from "react";
+import type { MutableRefObject } from "react";
 import { useLenis } from "lenis/react";
 
-export function EstateReturn() {
+export function EstateReturn({ passage }: { passage: MutableRefObject<((arrive: () => void) => Promise<void>) | null> }) {
   const lenis = useLenis();
   const button = useRef<HTMLButtonElement>(null);
 
-  const timer = useRef<number>();
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  function returnToGate() {
-    if (timer.current !== undefined) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { arrive(); return; }
-    button.current?.setAttribute("data-opening", "true");
-    timer.current = window.setTimeout(() => {
-      arrive();
-      button.current?.removeAttribute("data-opening");
-      timer.current = undefined;
-    }, 320);
+  const crossing = useRef(false);
+  async function returnToGate() {
+    if (crossing.current) return;
+    if (!passage.current || matchMedia("(prefers-reduced-motion: reduce)").matches) { arrive(); return; }
+    crossing.current = true;
+    try { await passage.current(arrive); }
+    finally { crossing.current = false; }
   }
 
   function arrive() {
@@ -36,7 +32,7 @@ export function EstateReturn() {
     let lastReturn = -Infinity;
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaY <= 0) return;
-      if (performance.now() - lastReturn < 450) {
+      if (crossing.current || performance.now() - lastReturn < 450) {
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
@@ -65,5 +61,5 @@ export function EstateReturn() {
     };
   }, [lenis]);
 
-  return <div className="estate-return"><button ref={button} onClick={returnToGate}><span className="return-door" aria-hidden="true"><i/><i/></span><span>Enter the asylum gate ↗</span></button></div>;
+  return <div className="estate-return"><button ref={button} onClick={returnToGate}>Enter the asylum gate ↗</button></div>;
 }

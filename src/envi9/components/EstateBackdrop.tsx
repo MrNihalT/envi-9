@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
 
 /** A single, scroll-driven courtyard behind the public programme. */
-export function EstateBackdrop() {
+export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive: () => void) => Promise<void>) | null> }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = host.current;
@@ -10,7 +10,7 @@ export function EstateBackdrop() {
     if (!element || !directory || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: "low-power" });
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "low-power" });
     } catch {
       return;
     }
@@ -68,7 +68,36 @@ export function EstateBackdrop() {
     // Behind the gallery lies the original-style stone infirmary, with two
     // offset towers and a row of illuminated, recessed lancet windows.
     const endZ = -62;
-    box(0,7,endZ,24,14,6,stone);
+    // The tower and facade share a walkable opening on the cloister axis.
+    const doorHeight = 4.4, doorWidth = 2.8, frontZ = endZ + 4.35;
+    for (const side of [-1,1]) {
+      const width = (24 - doorWidth) / 2;
+      box(side * (width + doorWidth) / 2, 7, endZ, width, 14, 6, stone);
+      box(side * 2.1, doorHeight / 2, endZ + 1.5, 1.4, doorHeight, 5.7, stone);
+      box(side * 1.52, doorHeight / 2, frontZ, .25, doorHeight, .48, trim);
+      box(side * 2, 3.45, frontZ + .24, .24, .46, .25, glass);
+    }
+    box(0, (14 + doorHeight) / 2, endZ, doorWidth, 14-doorHeight, 6, stone);
+    box(0, doorHeight + .1, frontZ, 3.4, .26, .5, trim);
+    const hinge = new THREE.Group();
+    hinge.position.set(-doorWidth / 2, 0, frontZ - .1);
+    scene.add(hinge);
+    const panel = (x:number,y:number,z:number,w:number,h:number,d:number,m:THREE.Material) => {
+      const piece = new THREE.Mesh(boxGeometry,m);
+      piece.position.set(x,y,z); piece.scale.set(w,h,d); hinge.add(piece);
+    };
+    panel(1.4,2.2,0,2.76,4.36,.16,iron);
+    for (const y of [1.08,3.22]) {
+      panel(1.4,y,.09,2.42,1.88,.09,trim);
+      panel(1.4,y,.15,2.24,1.68,.08,iron);
+    }
+    panel(2.44,2.1,.21,.33,.09,.15,trim);
+    // Clear just the end of the passage to reveal the live entrance underneath.
+    const opening = new THREE.MeshBasicMaterial({transparent:true, opacity:0, blending:THREE.NoBlending});
+    materials.add(opening);
+    const portal = box(0,2.2,endZ-2.8,2.85,4.45,.1,opening);
+    portal.visible = false;
+
     box(0,13.8,endZ,24.5,.45,6.4,trim);
     const spireGeometry = new THREE.ConeGeometry(1,1,4);
     for (const side of [-1,1]) {
@@ -78,7 +107,7 @@ export function EstateBackdrop() {
       const spire=place(spireGeometry,roof,x,22.1,endZ+1.3);
       spire.scale.set(3.6,6.2,3.6);spire.rotation.y=Math.PI/4;
     }
-    box(0,11.6,endZ+1.5,5.6,23.2,5.7,stone);
+    box(0,(23.2+doorHeight)/2,endZ+1.5,5.6,23.2-doorHeight,5.7,stone);
     box(0,23.4,endZ+1.5,6,.5,6,trim);
     const central=place(spireGeometry,roof,0,27.2,endZ+1.5);
     central.scale.set(4.5,7.4,4.5);central.rotation.y=Math.PI/4;
@@ -196,6 +225,29 @@ export function EstateBackdrop() {
     const cards=Array.from({length:6},()=>place(cardGeometry,cardMaterial,0,0,0));
 
     let frame=0,visible=false,last=0,progress=0;
+    let journey: { start:number; from:THREE.Vector3; resolve:()=>void } | null = null;
+    const finish = () => {
+      if (!journey) return;
+      element.append(renderer.domElement);
+      renderer.domElement.classList.remove("estate-passage-canvas");
+      portal.visible = false; hinge.rotation.y = 0;
+      journey.resolve(); journey = null;
+    };
+    passage.current = arrive => {
+      if (!element.dataset.ready || renderer.getContext().isContextLost()) { arrive(); return Promise.resolve(); }
+      return new Promise<void>(resolve => {
+        journey = { start:performance.now(), from:wallCamera.position.clone(), resolve };
+        document.body.append(renderer.domElement);
+        renderer.domElement.classList.add("estate-passage-canvas");
+        portal.visible = true;
+        arrive();
+        sync();
+      });
+    };
+    const footerGate = directory.querySelector<HTMLElement>(".estate-return");
+    const wallCamera = new THREE.PerspectiveCamera(39, 1, .1, 95);
+    wallCamera.position.set(0, 2.4, frontZ + 8);
+    wallCamera.lookAt(0, 2.4, frontZ);
     const resize=()=>{
       const width=element.clientWidth,height=element.clientHeight;
       if(!width||!height)return;
@@ -203,17 +255,31 @@ export function EstateBackdrop() {
       camera.aspect=width/height;camera.updateProjectionMatrix();
     };
     const render=(time:number)=>{
-      if(!visible||document.hidden){frame=0;return;}
+      if((!visible && !journey)||document.hidden){frame=0;return;}
       frame=requestAnimationFrame(render);
       if(time-last<1000/30)return;
       last=time;
       const bounds=directory.getBoundingClientRect();
+      element.style.clipPath = bounds.top > 1
+        ? "var(--exit-aperture, inset(50%))"
+        : "none";
       const target=THREE.MathUtils.clamp(-bounds.top/Math.max(1,bounds.height-innerHeight),0,1);
       progress=THREE.MathUtils.lerp(progress,target,.08);
       const z = 6 - progress * 52;
       const sway=Math.sin(progress*Math.PI*2)*1.5;
       camera.position.set(sway,3.7,z);
       camera.lookAt(sway*.25,6.7,z-21);
+      if (journey) {
+        const t = THREE.MathUtils.clamp((time - journey.start) / 1850, 0, 1);
+        const walk = THREE.MathUtils.smootherstep(t, 0, 1);
+        hinge.rotation.y = 1.55 * THREE.MathUtils.smoothstep(t, .1, .66);
+        camera.position.copy(journey.from);
+        camera.position.x *= 1-walk;
+        camera.position.y = THREE.MathUtils.lerp(journey.from.y, 2.2, walk);
+        camera.position.z = THREE.MathUtils.lerp(journey.from.z, endZ-2.45, walk);
+        camera.lookAt(0, THREE.MathUtils.lerp(2.4,2.2,THREE.MathUtils.smoothstep(t,0,.45)),camera.position.z-21);
+        if (t === 1) { finish(); return; }
+      }
       lamps.forEach((light,i)=>{light.position.z=z-6-(i*4);});
       dust.position.y=Math.sin(time*.0003)*.35;
       bats.forEach(({bat,wings},i)=>{
@@ -230,21 +296,39 @@ export function EstateBackdrop() {
         card.rotation.set(t*Math.PI*2+i,t*Math.PI*1.7,i+t*3);
       });
       renderer.render(scene,camera);
+      // Frame the actual far wall in the compact footer opening. Its full area is
+      // the accessible return control; the walk begins at this same camera pose.
+      if (!journey && footerGate) {
+        const gate = footerGate.getBoundingClientRect();
+        const stage = element.getBoundingClientRect();
+        if (gate.top < stage.bottom && gate.bottom > stage.top && gate.height > 0) {
+          wallCamera.aspect = gate.width / gate.height;
+          wallCamera.updateProjectionMatrix();
+          const y = stage.bottom - gate.bottom;
+          renderer.setViewport(0, y, gate.width, gate.height);
+          renderer.setScissor(0, y, gate.width, gate.height);
+          renderer.setScissorTest(true);
+          renderer.render(scene, wallCamera);
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, stage.width, stage.height);
+        }
+      }
       element.dataset.ready="true";
     };
-    const sync=()=>{if(visible&&!document.hidden&&!frame)frame=requestAnimationFrame(render);};
+    const sync=()=>{if((visible || journey)&&!document.hidden&&!frame)frame=requestAnimationFrame(render);};
     const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
-    observer.observe(directory);
+    observer.observe(element.parentElement!);
     const sizeObserver=new ResizeObserver(resize);sizeObserver.observe(element);
     document.addEventListener("visibilitychange",sync);
     resize();
     return ()=>{
+      passage.current = null; finish();
       cancelAnimationFrame(frame);observer.disconnect();sizeObserver.disconnect();
       document.removeEventListener("visibilitychange",sync);
       instanceBatches.forEach(batch=>batch.dispose());
       geometries.forEach(geo=>geo.dispose());materials.forEach(material=>material.dispose());masonry.dispose();sky.dispose();cardTexture.dispose();
       renderer.dispose();renderer.domElement.remove();delete element.dataset.ready;
     };
-  },[]);
+  },[passage]);
   return <div className="estate-world" aria-hidden="true"><div className="estate-world-stage" ref={host}/></div>;
 }

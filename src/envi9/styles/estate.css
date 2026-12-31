@@ -227,21 +227,27 @@
   background:linear-gradient(90deg,#10191deb,transparent 50%,#10191deb),url("/images/story/arkham-gate-cinematic.webp") center 48% / cover;
 }
 .estate-return button { background:#10191ded; padding:.45rem 1rem .45rem .5rem; }
-.return-door {
-  display:flex; width:3.8rem; height:3.2rem; overflow:hidden; perspective:80px;
-  border:2px solid #b29b74; border-radius:48% 48% 0 0;
-  background:url("/images/story/arkham-asylum-reference.webp") center / cover;
-}
-.return-door i { width:50%; height:100%; background:repeating-linear-gradient(90deg,transparent 0 4px,#242b2b 4px 7px);
-  border:1px solid #8c7e66; transform-origin:left; transition:transform .35s; }
-.return-door i + i { transform-origin:right; }
-.estate-return button:is(:hover,:focus-visible,[data-opening]) i { transform:rotateY(-70deg); }
-.estate-return button:is(:hover,:focus-visible,[data-opening]) i + i { transform:rotateY(70deg); }
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) .site-finale {
   background:linear-gradient(100deg,#0b131ae6,#101920b0);
 }
 .envi9 .finale-base { padding-block:1rem; }
 @media(prefers-reduced-motion:reduce){
   .hall-exit-walk { height:auto; padding:1rem; background:#172023; }
-  .return-door i { transition:none; }
+
+}
+
+/* Extend the existing sticky courtyard through the last stride inside the hall. */
+.estate-world { top:-200svh; }
+.estate-world-stage { clip-path:inset(50%); }
+#hall[data-leaving] .hall-gallery-frame { visibility:hidden; }
+/* Keep the same courtyard canvas visible while the page returns beneath the doorway. */
+canvas.estate-passage-canvas { position:fixed; inset:0; width:100vw; height:100svh; z-index:2147483600; pointer-events:none; }
+.estate-directory:has(.estate-world-stage[data-ready="true"]) .estate-return { background:transparent; }
+
+.estate-directory:has(.estate-world-stage[data-ready="true"]) .estate-return {
+  padding:0; height:6.75rem; display:block;
+}
+.estate-directory:has(.estate-world-stage[data-ready="true"]) .estate-return button {
+  display:flex; width:100%; height:100%; justify-content:flex-end; align-items:flex-end;
+  padding:.65rem 1rem; border:0; background:transparent; text-shadow:0 1px 4px #000,0 1px 8px #000;
 }

@@ -1397,7 +1397,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     box(exitWidth / 2, y, .14, 2.1, 1.68, .05, iron, exitDoor);
   }
   box(2.36, 2.38, .2, .36, .11, .17, brass, exitDoor);
-  const viewMap = textureLoader.load("/images/story/arkham-gate-cinematic.webp");
+  const viewMap = textureLoader.load("/images/story/arkham-hall-cinematic.webp");
   viewMap.colorSpace = THREE.SRGBColorSpace;
   posterTextures.push(viewMap);
   const exitView = new THREE.MeshBasicMaterial({ map: viewMap, toneMapped: false });
@@ -1491,7 +1491,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   // The first open bays are visible from the mobile hall camera and carry the character paintings.
   mountMural("joker", -8.34, 4.35, -49, 5.9, 4.43, Math.PI / 2);
   mountMural("harley", 8.34, 4.35, -49, 5.9, 4.43, -Math.PI / 2);
-  mountMural("drip", -6.15, 5.05, -101.07, 3.3, 4.1, 0);
+  mountMural("drip", exitX, exitHeight + 2.65, -101.62, 3.3, 4.1, 0);
   archiveFrame(8.31, 4.55, -97, archiveWidth, archiveHeight, archiveMap, 1);
   for (const side of [-1, 1]) flatZones.push({ side, z: -49, y: 4.35, width: 5.9, height: 4.43 });
   flatZones.push({ side: 1, z: -97, y: 4.55, width: archiveWidth + .4, height: archiveHeight + .4 });
@@ -1847,6 +1847,14 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const hallCamPos = new THREE.Vector3();
     const hallLookDir = new THREE.Vector3();
     const hallLookTarget = new THREE.Vector3();
+    const directory = document.querySelector<HTMLElement>(".estate-directory");
+    const portalPoint = new THREE.Vector3();
+    // Project the opening past the swinging leaf into the courtyard canvas.
+    // Both cameras fill the viewport until the event cards scroll over it.
+    const screenPoint = (x: number, y: number, z: number) => {
+      portalPoint.set(x, y, z).project(camera);
+      return ((portalPoint.x + 1) * 50).toFixed(2) + "% " + ((1 - portalPoint.y) * 50).toFixed(2) + "%";
+    };
     const yAxis = new THREE.Vector3(0, 1, 0);
     let disposed = false;
     let sceneVisible = false;
@@ -2120,6 +2128,21 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       previousCamera.copy(current);
       hasCameraPose = true;
       camera.lookAt(target);
+      if (state.exitProgress > .34) {
+        camera.updateMatrixWorld();
+        const hinge = model.exitDoor.position;
+        const nearX = hinge.x + 2.8 * Math.cos(model.exitDoor.rotation.y);
+        const nearZ = hinge.z - 2.8 * Math.sin(model.exitDoor.rotation.y);
+        const farX = hinge.x + 2.8 - .1;
+        const aperture = current.z <= hinge.z + .25 ? "inset(0)" : "polygon(" + [
+          screenPoint(nearX, 5, nearZ), screenPoint(farX, 5, hinge.z),
+          screenPoint(farX, .1, hinge.z), screenPoint(nearX, .1, nearZ),
+        ].join(",") + ")";
+        directory?.style.setProperty("--exit-aperture", aperture);
+      } else if (directory?.style.getPropertyValue("--exit-aperture")) {
+        directory.style.removeProperty("--exit-aperture");
+      }
+      hall.toggleAttribute("data-leaving", state.exitProgress > .12);
       const posterActive = progress > .98 && !inWing();
       const tabIndex = posterActive ? 0 : -1;
       if (surface.tabIndex !== tabIndex) surface.tabIndex = tabIndex;
