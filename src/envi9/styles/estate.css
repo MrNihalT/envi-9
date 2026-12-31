@@ -1,0 +1,137 @@
+/* The public directory continues the estate's material language after the 3D tour. */
+.envi9 .estate-directory {
+  --estate-ink: #e9deca;
+  --estate-brass: #bda278;
+  --estate-frame: #494238;
+  background: #242521;
+  color: var(--estate-ink);
+  --arkham-display: "Cinzel", Georgia, serif;
+}
+.envi9 .estate-directory > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors) {
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(3rem,7vw,6rem);
+  background: linear-gradient(#22221edc,#24241eea),url("/images/scene/asylum-aged-stone.webp") center/420px repeat;
+  border-block: 0;
+  box-shadow: inset 0 5px #6d6552,inset 0 9px #181917,inset 0 -4px #171815;
+}
+.envi9 .estate-directory :is(h2,.section-title) {
+  color:#f0e3ca;
+  font-family:"Cinzel",Georgia,serif;
+  font-weight:700;
+  font-variation-settings:normal;
+  letter-spacing:-.025em;
+  text-transform:none;
+  font-size:clamp(2rem,4.5vw,3.8rem);
+}
+.envi9 .estate-directory :is(h2,.section-title) em { color:inherit; font-style:normal; }
+.envi9 .estate-directory .kicker { color:#cfba98; }
+.envi9 .estate-directory .footer-event-heading { margin-bottom:2rem; }
+.envi9 .estate-directory .footer-event-note {
+  border:0; border-left:2px solid #a58a60; border-radius:0; background:none;
+  color:#d9ceba; padding:.3rem 0 .3rem 1rem;
+}
+.envi9 .estate-directory .footer-event-grid {
+  grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(1rem,2.4vw,2rem);
+}
+.envi9 .estate-directory .footer-event-grid > li { perspective:900px; }
+.envi9 .estate-directory .footer-event-card {
+  --file-accent:#c9b18a;
+  position:relative; display:grid; grid-template-rows:auto 1fr; align-items:stretch;
+  gap:0; min-height:0; padding:8px; border-radius:2px;
+  border:1px solid #8c7959; background:#272621;
+  box-shadow:0 0 0 2px #161613,0 7px 0 #131410,0 12px 18px #0008,inset 0 0 0 4px #4a4133;
+  transform:rotateX(var(--frame-x,0deg)) rotateY(var(--frame-y,0deg));
+  transition:transform .22s ease,box-shadow .22s; scale:none; translate:none;
+}
+.envi9 .estate-directory .footer-event-grid>li:hover .footer-event-card,
+.envi9 .estate-directory .footer-event-card:focus-visible { scale:none; translate:none; box-shadow:0 0 0 2px #ad9265,0 13px 20px #000a; }
+.envi9 .estate-directory .footer-event-card::before,.envi9 .estate-directory .footer-event-card::after { display:none; }
+.envi9 .estate-directory .footer-event-photo,
+.envi9 .estate-directory .footer-event-art,
+.envi9 .estate-directory .footer-event-grid>li:last-child .footer-event-photo {
+  position:relative; inset:auto; grid-row:1; width:100%; height:auto; aspect-ratio:4/3;
+  z-index:auto; border-radius:0; overflow:hidden; mask-image:none; background:#151614;
+  box-shadow:inset 0 0 10px #000;
+}
+.envi9 .estate-directory .footer-event-photo img,
+.envi9 .estate-directory .footer-event-art img {
+  display:block; width:100%; height:100%; object-fit:cover; opacity:1;
+  filter:saturate(.52) sepia(.12); transform:none; transition:filter .3s;
+}
+.envi9 .estate-directory .footer-event-card:hover img { filter:saturate(.95); transform:none; }
+.envi9 .estate-directory .footer-event-photo::after { display:none; }
+.envi9 .estate-directory .footer-event-card .footer-event-corner {
+  top:15px; left:15px; padding:.35rem .45rem; background:#24231f; border:1px solid #9d8966;
+  border-radius:0; text-shadow:none; box-shadow:0 2px 4px #0006;
+}
+.envi9 .estate-directory .footer-event-content {
+  grid-row:2; display:flex; max-width:none; padding:1rem .7rem .65rem;
+  gap:.55rem; background:#292823; border-top:1px solid #79684e;
+}
+.envi9 .estate-directory .footer-event-card .footer-event-label { transform:none; display:grid; gap:.45rem; }
+.envi9 .estate-directory .footer-event-content small { color:#cfb895; letter-spacing:.03em; text-transform:none; font-size:.85rem; }
+.envi9 .estate-directory .footer-event-content strong { font:700 clamp(1rem,1.75vw,1.45rem)/1.22 "Cinzel",Georgia,serif; color:#f1e4cd; text-shadow:none; letter-spacing:-.025em; }
+.envi9 .estate-directory .footer-event-card .footer-event-more { display:none; }
+.envi9 .estate-directory .footer-event-open { margin-top:auto; padding-top:.5rem; letter-spacing:.035em; text-transform:none; color:#dac39c; }
+.envi9 .estate-directory .footer-event-card-featured { grid-template-columns:1fr 1fr; grid-template-rows:1fr; padding:8px; }
+.envi9 .estate-directory .footer-event-card-featured .footer-event-art { grid-column:2; grid-row:1; aspect-ratio:16/9; }
+.envi9 .estate-directory .footer-event-card-featured .footer-event-content { grid-row:1; grid-column:1; padding:clamp(1.4rem,4vw,3rem); justify-content:center; border:0; }
+.envi9 .estate-directory .footer-event-card-featured strong { font-size:clamp(1.6rem,3.5vw,3rem); }
+.envi9 .estate-directory .footer-event-card-featured .footer-event-corner { display:none; }
+.envi9 .estate-directory .footer-event-card-featured .footer-event-open { margin-top:.8rem; }
+.envi9 .estate-directory #schedule.schedule-section {
+  border:5px solid #625744; border-radius:2px; background:#282720;
+  box-shadow:0 1px 0 2px #181815,0 10px 25px #0008,inset 0 0 0 1px #b3a17b;
+}
+.envi9 .estate-directory #schedule.schedule-section::before { background:none; }
+.envi9 .estate-directory #schedule .schedule-head { min-height:0; }
+.envi9 .estate-directory #schedule .schedule-programme,
+.envi9 .estate-directory #schedule .schedule-days { background:#24231f; border-color:#77694f; border-radius:2px; box-shadow:none; }
+.envi9 .estate-directory #schedule .schedule-programme-head { background:#38342b; border-color:#756950; }
+.envi9 .estate-directory #schedule .schedule-day-glass { background:#bba27c; border-color:#e3cda8; border-radius:2px; box-shadow:inset 0 1px #f0d6ae; }
+.envi9 .estate-directory #schedule :is(.schedule-entry-time,.schedule-entry-venue,.schedule-entry-arrow) { color:#d8c4a1; }
+.envi9 .estate-directory #schedule .schedule-entry:hover { background:#443a2c; }
+.envi9 .estate-directory :is(.support-directory-sheet,.support-search,.support-panel) { border-color:#847357; border-radius:2px; background:#292823; box-shadow:0 4px 0 #161612; }
+.envi9 .estate-directory :is(.sponsor-card,.archive-card-face) { border-radius:2px; border-color:#8b7857; box-shadow:0 5px 0 #171713,0 10px 18px #0006; }
+.envi9 .estate-directory .past-events::before,.envi9 .estate-directory .sponsors::before { opacity:.1; }
+.envi9 .estate-directory .archive-heading h2,.envi9 .estate-directory .sponsor-heading h2 { color:#f0e3ca; }
+@media(max-width:1000px){
+  .envi9 .estate-directory .footer-event-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:560px){
+  .envi9 .estate-directory .footer-event-grid { grid-template-columns:1fr 1fr; gap:.85rem; }
+  .envi9 .estate-directory .footer-event-card-featured { grid-template-columns:1fr; grid-template-rows:auto auto; }
+  .envi9 .estate-directory .footer-event-card-featured .footer-event-art { grid-column:1; grid-row:1; }
+  .envi9 .estate-directory .footer-event-card-featured .footer-event-content { grid-column:1; grid-row:2; padding:1.1rem; }
+  .envi9 .estate-directory .footer-event-card { padding:5px; }
+  .envi9 .estate-directory .footer-event-content { padding:.75rem .45rem; }
+  .envi9 .estate-directory .footer-event-content strong { font-size:1rem; }
+}
+@media(prefers-reduced-motion:reduce){
+  .envi9 .estate-directory .footer-event-card { transform:none; transition:none; }
+  .envi9 .estate-directory .footer-event-photo img { transition:none; }
+}
+.envi9 .estate-directory .support-directory {
+  --directory-ink:#f0e3ca; --directory-muted:#d0c2aa; --directory-rule:#8c785447;
+}
+.envi9 .estate-directory .support-directory-sheet h3 { background:#40382b; color:#e8d5b4; }
+.envi9 .estate-directory .support-tile :is(.support-tile-mark,.support-tile-arrow) { color:#c5ac82; }
+.envi9 .estate-directory .support-tile:hover { background:#473e30; }
+.envi9 .estate-directory .support-desks .support-tile { border-radius:2px; background:#292823; border-color:#847357; }
+.envi9 .site-finale {
+  --finale-ink:#f0e3ca; --finale-sub:#d7c8b1; --finale-accent:#c8ae83; --finale-line:#73634a; --finale-bg:#24231f;
+  background:linear-gradient(#24231fe8,#24231fe8),url("/images/scene/asylum-aged-stone.webp") center/420px repeat;
+}
+.envi9 .finale-stage::before {
+  background:linear-gradient(90deg,#24231ff0,#24231f88),linear-gradient(0deg,#24231f,transparent 65%),url("/images/scene/arrival-sunset.webp") center 65%/cover;
+}
+.envi9 .finale-stage::after { display:none; }
+.envi9 .finale-title { font-family:"Cinzel",Georgia,serif; font-size:clamp(3rem,7vw,6.5rem); }
+.envi9 .finale-title em { color:inherit; }
+.envi9 .finale-button { border-radius:3px; }
+.envi9 .finale-socials a { border-radius:3px; }
+.envi9 .finale-kicker span,.envi9 .finale-people a { color:#d8c29c; }
+.envi9 .site-header:has(.site-header-nav a[aria-current="location"]:not([href="#hall"])) .site-header-nav a[aria-current="location"] {
+  color:#211e18; border-color:#d5bd95; background:#d5bd95;
+}

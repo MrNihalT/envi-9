@@ -53,8 +53,8 @@ const WING_LIGHTS: Record<RoomId, LightPreset[]> = {
   // Warm pool from the two pendant lamps over the table, cool moonlight from the north window, and a low
   // warm wash from the footlights onto the curtains (phones get the first two).
   archive: [
-    { position: [-26.2, 5.6, -89], color: 0xf0c98e, intensity: 6, distance: 13, mode: "steady" },
-    { position: [-25, 7, -97.5], color: 0x86a9c4, intensity: 4.5, distance: 14, mode: "steady" },
+    { position: [-26.2, 5.6, -89], color: 0xf0c98e, intensity: 10, distance: 15, mode: "steady" },
+    { position: [-25, 7, -97.5], color: 0x86a9c4, intensity: 6, distance: 16, mode: "steady" },
     { position: [-31.6, 2, -89], color: 0xffb877, intensity: 3, distance: 7.5, mode: "steady" },
   ],
   rotunda: [
@@ -317,7 +317,7 @@ export function buildWings(kit: WingKit) {
     floor(room.x0, room.x1, room.z0, room.z1, darkFloor, 2.8);
     ceiling(room.x0, room.x1, room.z0, room.z1, room.h, ceilingDark);
     wall("x", room.x1, room.z0, room.z1, -1, room.h, plaster, doors);
-    wall("x", room.x0, room.z0, room.z1, 1, room.h, plaster);
+    wall("x", room.x0, room.z0, room.z1, 1, room.h, mats.stone);
     // Full-height gap for the window; the sill wall and the head are added below.
     wall("z", room.z0, room.x0, room.x1, 1, room.h, plaster, [{ center: -25, width: 3.4, height: room.h }]);
     wall("z", room.z1, room.x0, room.x1, -1, room.h, plaster);
@@ -358,6 +358,15 @@ export function buildWings(kit: WingKit) {
       box(x, 7.02, lampZ, .18, .18, .18, pendantGlow);
       lightShaft(v(x, 7, lampZ), v(x, 1.6, lampZ), .45, 1.3, cellShaft);
     }
+    // Stone pilasters frame the projection wall, just like the hall doorways.
+    for (const side of [-1, 1]) {
+      const z = zc + side * 8.5;
+      box(-35.35, 4.65, z, 1.05, 9.3, .85, mats.stone);
+      box(-35.2, .45, z, 1.35, .9, 1.2, mats.corridorTrim);
+      box(-35.2, 8.85, z, 1.35, .5, 1.2, mats.corridorTrim);
+      kit.oldLantern(-34.75, 4.4, z, Math.PI / 2, false);
+    }
+    box(-35.4, 9.45, zc, 1.15, .45, 20.8, mats.corridorTrim);
     // The memory exhibition is assembled only on first entry to this room.
     stains([[-19, -82.5, 2.4, .2], [-31, -88, 3, 1.1]]);
     rubbleAlong(-35.4, -79, -35.4, -99, 12);

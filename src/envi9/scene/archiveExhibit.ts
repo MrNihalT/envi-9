@@ -13,43 +13,13 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   display.rotation.y = Math.PI / 2;
   group.add(display);
   const beamGeometry = new THREE.CylinderGeometry(3.8 * screenScale, .06, 8.65, 4, 1, true);
-  const beamMaterial = new THREE.MeshBasicMaterial({ color: 0xbbd5a1, transparent: true, opacity: .025, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beamMaterial = new THREE.MeshBasicMaterial({ color: 0xe4c6a2, transparent: true, opacity: .025, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const beam = new THREE.Mesh(beamGeometry, beamMaterial);
   const beamStart = new THREE.Vector3(-25.7, 2.12, -89);
   const beamEnd = new THREE.Vector3(-33.8, 5.2, -89);
   beam.position.copy(beamStart).add(beamEnd).multiplyScalar(.5);
   beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), beamEnd.clone().sub(beamStart).normalize());
   group.add(beam);
-  // Original painted grin in the shadows. This tiny procedural backdrop needs no image download.
-  const backdrop = document.createElement("canvas");
-  backdrop.width = 1024; backdrop.height = 512;
-  const ink = backdrop.getContext("2d")!;
-  ink.fillStyle = "#0a2017"; ink.fillRect(0, 0, 1024, 512);
-  for (const x of [72, 952]) {
-    ink.save(); ink.translate(x, 260); ink.rotate(x < 500 ? -.12 : .12);
-    ink.strokeStyle = "#4d665044"; ink.lineWidth = 5;
-    ink.beginPath(); ink.moveTo(-42, -70); ink.lineTo(-12, -48); ink.lineTo(-27, -79);
-    ink.moveTo(42, -70); ink.lineTo(12, -48); ink.lineTo(27, -79); ink.stroke();
-    ink.beginPath(); ink.ellipse(0, -15, 51, 54, 0, .1, Math.PI - .1); ink.stroke();
-    ink.beginPath(); ink.ellipse(0, -7, 44, 33, 0, .1, Math.PI - .1); ink.stroke();
-    for (let tooth = -3; tooth <= 3; tooth++) { ink.beginPath(); ink.moveTo(tooth * 10, 22); ink.lineTo(tooth * 10, 35); ink.stroke(); }
-    ink.fillStyle = "#82937577"; ink.font = "italic 14px Georgia"; ink.textAlign = "center";
-    ink.fillText("THE LAST LAUGH", 0, 82); ink.restore();
-  }
-  const backdropMap = new THREE.CanvasTexture(backdrop); backdropMap.colorSpace = THREE.SRGBColorSpace;
-  const backdropMaterial = new THREE.MeshBasicMaterial({ map: backdropMap, toneMapped: false });
-  const backdropGeometry = new THREE.PlaneGeometry(22, 10);
-  const backWall = new THREE.Mesh(backdropGeometry, backdropMaterial);
-  backWall.rotation.y = Math.PI / 2; backWall.position.set(-35.8, 5, -89); group.add(backWall);
-  const darkMaterial = new THREE.MeshBasicMaterial({ color: 0x0a2017 });
-  const sideGeometry = new THREE.PlaneGeometry(21.8, 9.8);
-  const floorGeometry = new THREE.PlaneGeometry(21.8, 21.8);
-  const floor = new THREE.Mesh(floorGeometry, darkMaterial);
-  floor.rotation.x = -Math.PI / 2; floor.position.set(-25, .132, -89); group.add(floor);
-  for (const [z, angle] of [[-99.9, 0], [-78.1, Math.PI]]) {
-    const side = new THREE.Mesh(sideGeometry, darkMaterial);
-    side.position.set(-25, 5, z); side.rotation.y = angle; group.add(side);
-  }
   // Shared solid geometry keeps the added props to two draw calls.
   const props: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
   const reels: { matrix: THREE.Matrix4; color: THREE.Color }[] = [];
@@ -62,7 +32,7 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
   for (const side of [-1, 1]) {
     for (let fold = 0; fold < 11; fold++) {
       const depth = fold % 2 ? .14 : 0;
-      part(reels, [-33.5 + depth, 5.1, -89 + side * (5.7 * screenScale + fold * .22)], [.17, 8.1 - Math.sin(fold * .5) * .15, .13 + (fold % 3) * .015], fold % 2 ? 0x0b2a1e : 0x15402f);
+      part(reels, [-33.5 + depth, 5.1, -89 + side * (5.7 * screenScale + fold * .22)], [.17, 8.1 - Math.sin(fold * .5) * .15, .13 + (fold % 3) * .015], fold % 2 ? 0x30211e : 0x514039);
     }
     part(props, [-33.3, 8.4, -89 + side * 5], [.6, .5, 10], 0x0a2319);
   }
@@ -226,7 +196,6 @@ export function buildArchiveExhibit(scene: THREE.Scene, mobile: boolean) {
       glows.dispose(); glowMaterial.dispose(); glowGeometry.dispose();
       solid.dispose(); beamGeometry.dispose(); beamMaterial.dispose();
       cardMap.dispose(); cardMaterial.dispose(); cardGeometry.dispose();
-      backdropMap.dispose(); backdropMaterial.dispose(); backdropGeometry.dispose(); darkMaterial.dispose(); sideGeometry.dispose(); floorGeometry.dispose();
     },
   };
 }

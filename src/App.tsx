@@ -19,6 +19,7 @@ import "./envi9/styles/past-events.css";
 import "./envi9/styles/coordinators.css";
 import "./envi9/styles/sponsors.css";
 import "./envi9/styles/footer.css";
+import "./envi9/styles/estate.css";
 
 // Standalone ARKHAM comic edition. It loads its own fonts and styles only under /comic.
 const AsylumComic = lazy(() => import("./envi9/comic/asylum/AsylumComic").then(module => ({ default: module.AsylumComic })));
@@ -69,11 +70,13 @@ function FestivalPage() {
           <SiteHeader />
           <main id="main" tabIndex={-1}>
             <StoryExperience />
+            <div className="estate-directory">
             <div className="schedule-band"><ScheduleTimeline /></div>
             <EventFiles />
             <PastEvents />
             <Coordinators />
             <Sponsors />
+            </div>
           </main>
           <SiteFooter />
         </div>
