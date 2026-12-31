@@ -51,11 +51,11 @@
 .finale-wordmark { display:inline-block; color:var(--finale-ink); text-decoration:none; }
 .finale-wordmark .wordmark { font-size:2.6rem; }
 .finale-socials { display:flex; flex-wrap:wrap; gap:.5rem; margin:1.5rem 0 0; padding:0; list-style:none; }
-.finale-socials a { display:inline-flex; align-items:center; gap:.35rem; min-height:40px; padding:.45rem .9rem; border:1px solid var(--finale-line); border-radius:999px; color:var(--finale-ink); font-weight:600; text-decoration:none; transition:border-color .2s,background-color .2s; }
+.finale-socials a { display:inline-flex; align-items:center; gap:.35rem; min-height:44px; padding:.45rem .9rem; border:1px solid var(--finale-line); border-radius:999px; color:var(--finale-ink); font-weight:600; text-decoration:none; transition:border-color .2s,background-color .2s; }
 .finale-socials a:hover { border-color:var(--finale-accent); background:#c9dd8f14; }
 
-.finale-links { display:grid; gap:.15rem; margin:0; padding:0; list-style:none; }
-.finale-links a { position:relative; display:inline-block; padding:.35rem 0; color:var(--finale-ink); font-size:1.02rem; font-weight:500; text-decoration:none; }
+.finale-links { display:grid; gap:0; margin:0; padding:0; list-style:none; }
+.finale-links a { position:relative; display:inline-flex; align-items:center; min-height:44px; padding:.2rem 0; color:var(--finale-ink); font-size:1.02rem; font-weight:500; text-decoration:none; }
 .finale-links a::after { content:""; position:absolute; left:0; right:0; bottom:.2rem; height:1px; background:var(--finale-accent); transform:scaleX(0); transform-origin:left; transition:transform .25s ease; }
 .finale-links a:hover::after,.finale-links a:focus-visible::after { transform:scaleX(1); }
 
@@ -77,7 +77,7 @@
 /* ------------------------------------------------------------ base line */
 .finale-base { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 2rem; padding-block:1.6rem 2.2rem; border-top:1px solid var(--finale-line); color:#9fae9b; font-size:.9rem; }
 .finale-base p { margin:0; }
-.finale-top { display:inline-flex; align-items:center; gap:.35rem; margin-left:auto; min-height:40px; color:var(--finale-ink); font-weight:700; text-decoration:none; }
+.finale-top { display:inline-flex; align-items:center; gap:.35rem; margin-left:auto; min-height:44px; color:var(--finale-ink); font-weight:700; text-decoration:none; }
 .finale-top svg { transition:transform .2s ease; }
 .finale-top:hover svg { transform:translateY(-3px); }
 

@@ -42,6 +42,7 @@
   font: 700 clamp(2.65rem, 6vw, 5.6rem)/1.02 var(--arkham-display);
   letter-spacing: -.055em;
   text-transform: none;
+  text-wrap: balance;
   mask-image: none;
 }
 #schedule .schedule-head h2 em {

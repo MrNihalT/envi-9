@@ -126,8 +126,8 @@ export function Coordinators() {
           <div className="support-search">
             <label htmlFor={`${uid}-search`} className="sr-only">Search coordinators by name, role or event</label>
             <Search size={19} aria-hidden="true" />
-            <input ref={searchInput} id={`${uid}-search`} type="search" value={query} onChange={change => setQuery(change.target.value)}
-              placeholder="Search name, role or event" autoComplete="off" enterKeyHint="search"
+            <input ref={searchInput} id={`${uid}-search`} name="coordinator-search" type="search" value={query} onChange={change => setQuery(change.target.value)}
+              placeholder="Search name, role, or event…" autoComplete="off" spellCheck={false} enterKeyHint="search"
               aria-controls={searching ? `${uid}-results` : undefined} />
             {searching && <button type="button" onClick={() => {
               setQuery("");
@@ -151,7 +151,7 @@ export function Coordinators() {
               }}>General support</button>.</p>}
           </div>
         ) : (
-          <nav className="support-directory" aria-label="Event and support contacts">
+          <div className="support-directory" role="region" aria-label="Event and support contacts">
             <div className="support-directory-sheet">
               <h3 id={`${uid}-directory`}>Event coordinators</h3>
               <ul role="list" aria-labelledby={`${uid}-directory`}>
@@ -161,7 +161,7 @@ export function Coordinators() {
             <ul className="support-desks" role="list" aria-label="Festival and website support">
               {helpDesks.map(item => <DeskEntry key={item.id} desk={item} onChoose={selectDesk} />)}
             </ul>
-          </nav>
+          </div>
         )}
       </div>
       {createPortal(

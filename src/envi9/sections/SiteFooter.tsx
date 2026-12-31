@@ -37,12 +37,12 @@ export function SiteFooter() {
       </section>
 
       <nav className="finale-col" aria-labelledby="finale-explore">
-        <h3 id="finale-explore" className="finale-heading">Explore</h3>
+        <h2 id="finale-explore" className="finale-heading">Explore</h2>
         <ul className="finale-links">{sectionLinks.map(link => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}</ul>
       </nav>
 
       <section id="location" className="finale-col finale-visit" aria-labelledby="finale-visit">
-        <h3 id="finale-visit" className="finale-heading">Visit</h3>
+        <h2 id="finale-visit" className="finale-heading">Visit</h2>
         <address>
           <strong>Department of Computer Science</strong><br/>{COLLEGE}<br/>Devagiri, Calicut, Kerala
         </address>

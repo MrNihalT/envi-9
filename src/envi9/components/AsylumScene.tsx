@@ -15,6 +15,7 @@ import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
 import { DOOR_NORTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
 import { createHallTour } from "../scene/hallTour";
 import { batchStaticScenery } from "../scene/staticScenery";
+import { makeExteriorNeighborhood } from "../scene/exteriorNeighborhood";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -28,15 +29,15 @@ type AsylumSceneProps = {
 const galleryEvents = events as Envi9Event[];
 
 const stops: Stop[] = [
-  { at: 0, position: [-17, 7.4, 46], look: [0, 9.5, -25] },
-  { at: .25, position: [-9, 5.8, 33], look: [0, 7, -24] },
+  { at: 0, position: [0, 7.2, 63], look: [0, 18.4, -25] },
+  { at: .25, position: [0, 4.9, 43], look: [0, 10.5, -24] },
   { at: .48, position: [0, 3.7, 25], look: [0, 4.2, -29] },
   { at: .7, position: [0, 3.5, -15], look: [0, 3.8, -52] },
   { at: 1, position: [0, 3.2, -43], look: [0, 3.4, -67] },
 ];
 const mobileStops: Stop[] = [
-  { at: 0, position: [-4, 6.85, 62], look: [0, 17.7, -25] },
-  { at: .25, position: [-4, 4.8, 48], look: [0, 10.5, -24] },
+  { at: 0, position: [0, 6.85, 57], look: [0, 16.7, -25] },
+  { at: .25, position: [0, 4.8, 48], look: [0, 10.5, -24] },
   { at: .48, position: [0, 3.7, 36], look: [0, 4.2, -29] },
   ...stops.slice(3),
 ];
@@ -1476,9 +1477,10 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     mats: { iron, brass, corridorTrim, stone, lampMaterial, deadLamp },
   });
   const disposeScenery = batchStaticScenery(scene, scenery.filter(mesh => mesh !== ground));
+  const neighborhood = makeExteriorNeighborhood(scene, mobile, facade, slate);
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, dispose: () => { disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, neighborhood, dispose: () => { neighborhood.dispose(); disposeScenery(); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**
@@ -1548,7 +1550,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     renderer.shadowMap.type = THREE.PCFShadowMap;
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0x0b1516, .005);
-    scene.add(new THREE.HemisphereLight(0xc9ded5, 0x293b32, 3));
+    const ambient = new THREE.HemisphereLight(0xc9ded5, 0x293b32, 3);
+    scene.add(ambient);
     const moon = new THREE.DirectionalLight(0xd4e4da, 4.5);
     moon.position.set(-15, 25, 15);
     moon.castShadow = !mobile;
@@ -1564,6 +1567,15 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const facadeLight = new THREE.DirectionalLight(0xffd8aa, 2.2);
     facadeLight.position.set(25, 11, 28);
     scene.add(facadeLight);
+    const sunsetLight = new THREE.DirectionalLight(0xffb574, 3.4);
+    sunsetLight.position.set(-36, 15, 34);
+    scene.add(sunsetLight);
+    const twilightSky = new THREE.Color(0xc9c5e4);
+    const twilightGround = new THREE.Color(0x54444b);
+    const interiorSky = new THREE.Color(0xc9ded5);
+    const interiorGround = new THREE.Color(0x293b32);
+    const sunsetFog = new THREE.Color(0x896e75);
+    const interiorFog = new THREE.Color(0x0b1516);
     const camera = new THREE.PerspectiveCamera(mobile ? 49 : 39, 1, .2, 260);
     const loadingManager = new THREE.LoadingManager();
     let texturesLoaded = false;
@@ -1823,8 +1835,21 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         target.copy(route.look);
         if (tour.at === "rotunda") target.sub(current).applyAxisAngle(yAxis, spin.yaw).add(current);
       }
-      // Thicker, greener fog once inside a wing so far corners fall away into murk.
-      (scene.fog as THREE.FogExp2).density = .005 + .012 * THREE.MathUtils.smoothstep(Math.abs(current.x), 8.6, 13);
+      // Warm sunset illumination reaches the original exterior, then fades into
+      // the existing indoor lighting as the camera passes through the entrance.
+      const dusk = 1 - THREE.MathUtils.smoothstep(progress, .48, .73);
+      model.neighborhood.setExteriorVisible(progress < .73 && !inWing());
+      sunsetLight.intensity = 3.4 * dusk;
+      ambient.color.copy(interiorSky).lerp(twilightSky, dusk);
+      ambient.groundColor.copy(interiorGround).lerp(twilightGround, dusk);
+      ambient.intensity = THREE.MathUtils.lerp(3, 2.75, dusk);
+      moon.intensity = THREE.MathUtils.lerp(4.5, 2.8, dusk);
+      facadeLight.intensity = THREE.MathUtils.lerp(2.2, .9, dusk);
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(mobile ? 1.72 : 1.42, mobile ? 1.55 : 1.4, dusk);
+      const fog = scene.fog as THREE.FogExp2;
+      fog.color.copy(interiorFog).lerp(sunsetFog, dusk);
+      fog.density = .005 - .002 * dusk + .012 * THREE.MathUtils.smoothstep(Math.abs(current.x), 8.6, 13);
+      element.style.setProperty("--arrival-light", String(dusk));
       lastLook.copy(target);
       if (hasCameraPose && walking) {
         const travel = previousCamera.distanceTo(current);
@@ -1845,7 +1870,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const resize = () => {
       const narrow = narrowLayout.matches;
       path = narrow ? mobileStops : stops;
-      model.setForeground(narrow);
+      model.setForeground(true);
       camera.fov = narrow ? 49 : 39;
       camera.aspect = element.clientWidth / Math.max(1, element.clientHeight);
       camera.updateProjectionMatrix();
@@ -1888,9 +1913,16 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (state.progress < .7) render();
     };
     let lastWingFrame = 0;
+    let lastBatFrame = 0;
     const tick = (time: number, deltaMs: number) => {
       if (!sceneVisible || document.hidden) return;
       tickClock(time);
+      // The flock is only rendered while the exterior is in view, at up to 24 fps.
+      if (state.progress < .73 && !inWing() && document.documentElement.dataset.envi9IntroRun !== "true" && time - lastBatFrame >= 1 / 24) {
+        lastBatFrame = time;
+        model.neighborhood.animate(time);
+        render();
+      }
       // Flickering wing lights need continuous frames, but only while a wing is on screen (about 30 fps).
       if (inWing() && time - lastWingFrame >= 1 / 30 - .006) {
         lastWingFrame = time;

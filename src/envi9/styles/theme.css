@@ -10,8 +10,10 @@
   overflow-x: clip;
 }
 .wrap { width: min(1216px, 88%); margin-inline: auto; }
-.envi9 section[id], .envi9 footer[id], .envi9 main { scroll-margin-top: 24px; }
-.skip { position: fixed; top: 8px; left: 8px; z-index: 90; background: white; color: black; padding: .8rem; transform: translateY(-160%); }
+.envi9 section[id], .envi9 footer[id], .envi9 main { scroll-margin-top: 76px; }
+.envi9 #hall { scroll-margin-top: 0; }
+@media (max-width: 760px) { .envi9 section[id], .envi9 footer[id], .envi9 main { scroll-margin-top: 68px; } }
+.skip { position: fixed; top: 8px; left: 8px; z-index: 120; background: white; color: black; padding: .8rem; transform: translateY(-160%); }
 .skip:focus { transform: none; }
 .wordmark { display:inline-flex; align-items:center; }
 .wordmark { font: 800 italic 2.05rem/.85 var(--display); letter-spacing:-.055em; color:#fffafd; }

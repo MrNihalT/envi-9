@@ -70,7 +70,7 @@ export function StoryExperience() {
         <section className="asylum-step asylum-step-arrival" aria-labelledby="arkham-title">
           <div className="wrap asylum-step-frame">
             <div className="arkham-header-spacer" aria-hidden="true"/>
-            <div className="asylum-hero-layout"><div className="asylum-step-copy asylum-hero-copy"><h1 id="arkham-title">Enter<br/><em>Arkham.</em></h1><p className="arkham-hero-lead">A different kind of madness is coming to Devagiri.</p></div></div>
+            <div className="asylum-hero-layout"><div className="asylum-step-copy asylum-hero-copy"><h1 id="arkham-title">Enter Arkham.</h1><p className="arkham-hero-lead">A different kind of madness is coming to Devagiri.</p></div></div>
             <div className="arkham-hero-bottom"><span>ENVI NINE / THE GATES ARE OPEN</span><button type="button" className="sound-toggle" onClick={sound.toggle} aria-pressed={sound.active} aria-label={!sound.enabled ? "Turn site sound on" : sound.active ? "Turn site sound off" : "Tap to start site sound"}>{sound.active ? <Volume2 size={21}/> : <VolumeX size={21}/>}</button></div>
           </div>
         </section>
@@ -87,7 +87,7 @@ export function StoryExperience() {
                 <button type="button" className="sound-toggle hall-sound-toggle" onClick={sound.toggle} aria-pressed={sound.active} aria-label={!sound.enabled ? "Turn site sound on" : sound.active ? "Turn site sound off" : "Tap to start site sound"}>{sound.active ? <Volume2 size={19}/> : <VolumeX size={19}/>}</button>
               </div>
             </div>
-            <div className="hall-poster-fallback" aria-live="polite"><span>ENVI 9 / EVENT FILE</span><strong>{currentEvent.title}</strong><small>{String(hallStop + 1).padStart(2, "0")} of {galleryEvents.length}</small><button type="button" onClick={() => selectEvent(currentEvent)}>Open event details</button></div>
+            <div className="hall-poster-fallback"><span>ENVI 9 / EVENT FILE</span><strong>{currentEvent.title}</strong><small>{String(hallStop + 1).padStart(2, "0")} of {galleryEvents.length}</small><button type="button" onClick={() => selectEvent(currentEvent)}>Open event details</button></div>
             {wing === "hall" && <button type="button" className="hall-poster-tap-cue" data-focused={hoveredPoster >= 0} onClick={() => selectEvent(focusedEvent)} aria-label={`Open ${focusedEvent.title} event details`}>
               <span className="hall-poster-tap-icon" aria-hidden="true">↗</span><span className="hall-cue-desktop">Click to view</span><span className="hall-cue-mobile">Tap to view</span>
             </button>}

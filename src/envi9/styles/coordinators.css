@@ -21,6 +21,7 @@
   color: #f7efe2;
   font: 700 clamp(2.65rem, 6vw, 5.6rem)/1.02 "Fraunces", Georgia, serif;
   letter-spacing: -.055em;
+  text-wrap: balance;
 }
 .support-heading h2 em { color: #d1c6b6; font-weight: inherit; }
 

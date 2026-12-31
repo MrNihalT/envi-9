@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, ExternalLink, MessageCircle, Phone, X } from "lucide-react";
@@ -29,6 +29,8 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const didFlip = useRef(false);
   const [flipped, setFlipped] = useState(false);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
   const details = event as EventDetails;
   const art = dialogArt(event.id);
   const suit = categorySuits[event.category];
@@ -63,9 +65,11 @@ function EventDialog({ event, onClose }: { event: Envi9Event; onClose: () => voi
   const coordinators = (event.coordinators ?? []).filter(person => person.name.trim() && person.phone.trim());
 
   const copyUpiId = async (upiId: string) => {
+    if (copyTimer.current) clearTimeout(copyTimer.current);
     try {
       await navigator.clipboard.writeText(upiId);
       setCopyStatus("copied");
+      copyTimer.current = setTimeout(() => setCopyStatus("idle"), 3000);
     } catch {
       setCopyStatus("error");
     }

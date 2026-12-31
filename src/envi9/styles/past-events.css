@@ -32,6 +32,7 @@
   font: 850 clamp(2.65rem, 6.65vw, 6.1rem)/.95 "Fraunces", Georgia, serif;
   letter-spacing: -.06em;
   text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .archive-heading h2 em {
@@ -273,7 +274,7 @@
   justify-content: center;
   gap: clamp(.3rem, .7vw, .65rem);
   color: #f3e9cb;
-  font: 700 clamp(.56rem, .9vw, .76rem)/1 "Barlow", Arial, sans-serif;
+  font: 700 clamp(.68rem, .9vw, .76rem)/1 "Barlow", Arial, sans-serif;
   letter-spacing: .18em;
   text-transform: uppercase;
   pointer-events: none;

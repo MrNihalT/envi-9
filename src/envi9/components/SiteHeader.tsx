@@ -12,7 +12,23 @@ const links = [
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [activeHash, setActiveHash] = useState<string>("");
   const menuButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const sections = links
+      .map(link => document.getElementById(link.href.slice(1)))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (!sections.length) return;
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries
+        .filter(entry => entry.isIntersecting)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+      if (visible[0]?.target.id) setActiveHash(`#${visible[0].target.id}`);
+    }, { rootMargin: "-20% 0px -55% 0px", threshold: [0, 0.15, 0.4] });
+    sections.forEach(section => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let previousY = window.scrollY;
@@ -72,7 +88,7 @@ export function SiteHeader() {
     <div className="site-header-inner">
       <a className="site-header-brand" href="#top" aria-label="ENVI 9 home">ENVI<span>9</span><small>THE WILD CARD EDITION</small></a>
       <nav className="site-header-nav" aria-label="Main navigation">
-        {links.map(link => <a key={link.href} href={link.href}>{link.label}</a>)}
+        {links.map(link => <a key={link.href} href={link.href} aria-current={activeHash === link.href ? "location" : undefined}>{link.label}</a>)}
       </nav>
       <div className="site-header-actions">
         <a className="site-header-register" href="#event-files" aria-label="Quick register: browse event files" onClick={() => setOpen(false)}>
@@ -85,7 +101,7 @@ export function SiteHeader() {
       </div>
     </div>
     <nav id="mobile-site-menu" className="site-header-mobile-menu" aria-label="Mobile navigation" hidden={!open}>
-      {links.map(link => <a key={link.href} href={link.href} onClick={() => setOpen(false)}>{link.label}</a>)}
+      {links.map(link => <a key={link.href} href={link.href} aria-current={activeHash === link.href ? "location" : undefined} onClick={() => setOpen(false)}>{link.label}</a>)}
     </nav>
   </header>;
 }
