@@ -2,17 +2,22 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.envifest.in/</loc>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://www.envifest.in/events</loc>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://www.envifest.in/events/hackathon</loc>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://www.envifest.in/events/star-of-envi</loc>
+    <lastmod>2026-12-25</lastmod>
   </url>
   <url>
     <loc>https://www.envifest.in/schedule</loc>
+    <lastmod>2026-12-25</lastmod>
   </url>
 </urlset>

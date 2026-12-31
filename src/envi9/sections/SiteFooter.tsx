@@ -33,11 +33,8 @@ export function SiteFooter() {
         {socials.length > 0 && <ul className="finale-socials" aria-label="ENVI on social media">
           {socials.map(link => <li key={link.url}><a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}<ArrowUpRight size={14} aria-hidden="true"/><span className="sr-only"> (opens in a new tab)</span></a></li>)}
         </ul>}
-        {crew.length > 0 && <div className="finale-crew">
-          <h3 className="finale-heading">Website by</h3>
-          <CrewCards portal/>
-          <p>{listNames(developers)}<br/>Pick a card to meet them.</p>
-        </div>}
+        {/* An Easter egg: nothing on the page says what these cards are. Keep them unlabelled and away from the credit. */}
+        {crew.length > 0 && <div className="finale-crew"><CrewCards portal unhurried/></div>}
       </section>
 
       <nav className="finale-col" aria-labelledby="finale-explore">
@@ -59,6 +56,7 @@ export function SiteFooter() {
 
     <div className="wrap finale-base">
       <p>© {new Date().getFullYear()} Department of Computer Science, {COLLEGE}, Devagiri.</p>
+      {developers.length > 0 && <p>Website by {listNames(developers).replace(/\.?$/, ".")}</p>}
       <a className="finale-top" href="#top">Back to top <ArrowUp size={15} aria-hidden="true"/></a>
     </div>
   </footer>;

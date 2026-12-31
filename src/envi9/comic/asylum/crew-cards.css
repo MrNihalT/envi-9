@@ -1,5 +1,5 @@
 /* The developer cards (CrewCards.tsx) in the comic footer and the main site footer. Character art deals every second; a
-   held card shows the developer. The footer sets the size, the overlap (--lap) and the colours --white, --ink and
+   held card shows the developer. The footer sets the size, the overlap (--lap), the speed of a turn (--turn) and the colours --white, --ink and
    --green-neon. */
 .cbf-crew { display:flex; align-items:center; height:100%; }
 .cbf-crew-card { position:relative; display:block; height:100%; aspect-ratio:3/4; padding:0; overflow:hidden; cursor:pointer;
@@ -14,7 +14,7 @@
 .cbf-crew-card:focus-visible { outline:3px solid var(--green-neon); outline-offset:3px; }
 /* Each new picture turns in like a dealt card: it swings round from edge-on, overshoots a touch and settles.
    Transform and opacity only. */
-.cbf-crew-card img { pointer-events:none; transform-origin:50% 50%; animation:cbf-deal .42s cubic-bezier(.2,.9,.3,1.25) both; }
+.cbf-crew-card img { pointer-events:none; transform-origin:50% 50%; animation:cbf-deal var(--turn, .42s) cubic-bezier(.2,.9,.3,1.25) both; }
 .cbf-crew-card { perspective:22rem; }
 @keyframes cbf-deal {
   0% { transform:rotateY(-88deg) scale(.92); opacity:.2; }

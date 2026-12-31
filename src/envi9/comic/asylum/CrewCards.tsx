@@ -14,8 +14,9 @@ const DevModal = lazy(() => loadFile().then(module => ({ default: module.DevModa
  * focusing a card stops it on that developer's portrait. Clicking opens that developer's own file.
  * The deal only runs while the footer is on screen, and not at all under reduced motion.
  * Pictures load when the footer comes near. `portal` opens the file outside the page, away from the main site's styles.
+ * `unhurried` turns one card at a time, so each picture stays for a few seconds.
  */
-export function CrewCards({ portal = false }: { portal?: boolean }) {
+export function CrewCards({ portal = false, unhurried = false }: { portal?: boolean; unhurried?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion() === true;
   const [tick, setTick] = useState(0);
@@ -43,16 +44,16 @@ export function CrewCards({ portal = false }: { portal?: boolean }) {
 
   useEffect(() => {
     if (reduced || !visible || open !== null) return;
-    const id = window.setInterval(() => setTick(t => t + 1), 1000);
+    const id = window.setInterval(() => setTick(t => t + 1), unhurried ? 1200 : 1000);
     return () => window.clearInterval(id);
-  }, [reduced, visible, open]);
+  }, [reduced, visible, open, unhurried]);
 
   // Cards keep their own place in the deck: a held card is skipped, the others keep dealing.
   const offsets = useRef(crew.map((_, i) => i * 4));
   const prevTick = useRef(tick);
   if (prevTick.current !== tick) {
     const step = tick - prevTick.current;
-    offsets.current = offsets.current.map((o, i) => (i === held ? o : o + step));
+    offsets.current = offsets.current.map((o, i) => (i === held || (unhurried && tick % crew.length !== i) ? o : o + step));
     prevTick.current = tick;
   }
 
