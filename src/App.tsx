@@ -5,6 +5,7 @@ import { JokerIntroLoader } from "./envi9/components/JokerIntroLoader";
 import { StoryExperience } from "./envi9/sections/StoryExperience";
 import { ScheduleTimeline } from "./envi9/sections/Programme";
 import { EventFiles } from "./envi9/sections/FestivalInfo";
+import { EstateReturn } from "./envi9/components/EstateReturn";
 import { SiteFooter } from "./envi9/sections/SiteFooter";
 import { PastEvents } from "./envi9/sections/PastEvents";
 import { Coordinators } from "./envi9/sections/Coordinators";
@@ -89,14 +90,16 @@ function FestivalPage() {
             <StoryExperience />
             <div className="estate-directory" ref={estateDirectory}>
             {showEstateWorld && <Suspense fallback={null}><EstateBackdrop /></Suspense>}
+            <div className="estate-threshold"><a href="#schedule">Exit to the programme ↓</a></div>
             <div className="schedule-band"><ScheduleTimeline /></div>
             <EventFiles />
             <PastEvents />
             <Coordinators />
             <Sponsors />
+            <SiteFooter />
+            <EstateReturn />
             </div>
           </main>
-          <SiteFooter />
         </div>
         <JokerIntroLoader onReveal={() => {}} />
     </SmoothScrollWrapper>

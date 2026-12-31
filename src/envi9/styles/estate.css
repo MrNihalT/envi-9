@@ -15,7 +15,7 @@
   border-block: 0;
   box-shadow: inset 0 5px #6d6552,inset 0 9px #181917,inset 0 -4px #171815;
 }
-.envi9 .estate-directory :is(h2,.section-title) {
+.envi9 .estate-directory :is(h2,.section-title):where(:not(.site-finale *)) {
   color:#f0e3ca;
   font-family:"Cinzel",Georgia,serif;
   font-weight:700;
@@ -24,7 +24,7 @@
   text-transform:none;
   font-size:clamp(2rem,4.5vw,3.8rem);
 }
-.envi9 .estate-directory :is(h2,.section-title) em { color:inherit; font-style:normal; }
+.envi9 .estate-directory :is(h2,.section-title):where(:not(.site-finale *)) em { color:inherit; font-style:normal; }
 .envi9 .estate-directory .kicker { color:#cfba98; }
 .envi9 .estate-directory .footer-event-heading { margin-bottom:2rem; }
 .envi9 .estate-directory .footer-event-note {
@@ -214,3 +214,20 @@
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors)::before { display:none; }
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) #schedule.schedule-section { background:#172027ed; }
 @media(prefers-reduced-motion:reduce){ .estate-world { display:none; } }
+
+.estate-threshold,.estate-return {
+  position:relative; display:grid; place-items:end center; padding:2rem 1rem;
+  min-height:55svh; background:linear-gradient(0deg,#10171cd6,transparent 70%),url("/images/story/arkham-gate-cinematic.webp") center / cover;
+}
+.estate-return { min-height:38svh; }
+.estate-directory:has(.estate-world-stage[data-ready="true"]) :is(.estate-threshold,.estate-return) {
+  background:linear-gradient(0deg,#10171c88,transparent 65%);
+}
+.estate-threshold a,.estate-return button {
+  display:inline-flex; padding:.85rem 1.4rem; font:600 1rem/1.3 "Cinzel",Georgia,serif;
+  color:#f4e8ce; background:#172023; border:3px double #af9874; text-decoration:none; cursor:pointer;
+}
+.estate-threshold a:focus-visible,.estate-return button:focus-visible { outline:3px solid #f4e8ce; outline-offset:3px; }
+.envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) .site-finale {
+  background:linear-gradient(100deg,#0b131ae6,#101920b0);
+}

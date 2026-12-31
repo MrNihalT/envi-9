@@ -25,7 +25,7 @@ const listNames = (names: string[]) => names.length < 2 ? names.join("") : `${na
 
 /** Site footer: links, location and credits. */
 export function SiteFooter() {
-  return <footer id="info" className="site-finale" aria-label="ENVI 9 site footer">
+  return <footer role="contentinfo" id="info" className="site-finale" aria-label="ENVI 9 site footer">
     <div className="wrap finale-columns">
       <section className="finale-col finale-brand" aria-label="About ENVI 9">
         <a className="finale-wordmark" href="#top" aria-label="ENVI 9, back to the top"><BrandMark/></a>
