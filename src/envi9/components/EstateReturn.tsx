@@ -5,7 +5,21 @@ export function EstateReturn() {
   const lenis = useLenis();
   const button = useRef<HTMLButtonElement>(null);
 
+  const timer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
   function returnToGate() {
+    if (timer.current !== undefined) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { arrive(); return; }
+    button.current?.setAttribute("data-opening", "true");
+    timer.current = window.setTimeout(() => {
+      arrive();
+      button.current?.removeAttribute("data-opening");
+      timer.current = undefined;
+    }, 320);
+  }
+
+  function arrive() {
     const entrance = document.getElementById("main");
     if (!entrance) return;
     history.replaceState(history.state, "", location.pathname + location.search);
@@ -51,5 +65,5 @@ export function EstateReturn() {
     };
   }, [lenis]);
 
-  return <div className="estate-return"><button ref={button} onClick={returnToGate}>Return to the asylum gate ↑</button></div>;
+  return <div className="estate-return"><button ref={button} onClick={returnToGate}><span className="return-door" aria-hidden="true"><i/><i/></span><span>Enter the asylum gate ↗</span></button></div>;
 }

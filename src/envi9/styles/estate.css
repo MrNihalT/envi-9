@@ -215,19 +215,33 @@
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) #schedule.schedule-section { background:#172027ed; }
 @media(prefers-reduced-motion:reduce){ .estate-world { display:none; } }
 
-.estate-threshold,.estate-return {
-  position:relative; display:grid; place-items:end center; padding:2rem 1rem;
-  min-height:55svh; background:linear-gradient(0deg,#10171cd6,transparent 70%),url("/images/story/arkham-gate-cinematic.webp") center / cover;
+/* The final stride belongs to the sticky hall camera. */
+.hall-exit-walk { height:100svh; display:grid; place-items:end center; padding-bottom:2rem; pointer-events:none; }
+.hall-exit-walk a,.estate-return button {
+  pointer-events:auto; display:inline-flex; align-items:center; gap:.7rem; padding:.72rem 1.15rem;
+  color:#fff0d6; background:#182023; border:3px double #ab936c;
+  font:600 1rem/1.25 "Cinzel",Georgia,serif; text-decoration:none; cursor:pointer;
 }
-.estate-return { min-height:38svh; }
-.estate-directory:has(.estate-world-stage[data-ready="true"]) :is(.estate-threshold,.estate-return) {
-  background:linear-gradient(0deg,#10171c88,transparent 65%);
+.estate-return {
+  display:grid; place-items:center; padding:.8rem 1rem; border-top:1px solid #72614c;
+  background:linear-gradient(90deg,#10191deb,transparent 50%,#10191deb),url("/images/story/arkham-gate-cinematic.webp") center 48% / cover;
 }
-.estate-threshold a,.estate-return button {
-  display:inline-flex; padding:.85rem 1.4rem; font:600 1rem/1.3 "Cinzel",Georgia,serif;
-  color:#f4e8ce; background:#172023; border:3px double #af9874; text-decoration:none; cursor:pointer;
+.estate-return button { background:#10191ded; padding:.45rem 1rem .45rem .5rem; }
+.return-door {
+  display:flex; width:3.8rem; height:3.2rem; overflow:hidden; perspective:80px;
+  border:2px solid #b29b74; border-radius:48% 48% 0 0;
+  background:url("/images/story/arkham-asylum-reference.webp") center / cover;
 }
-.estate-threshold a:focus-visible,.estate-return button:focus-visible { outline:3px solid #f4e8ce; outline-offset:3px; }
+.return-door i { width:50%; height:100%; background:repeating-linear-gradient(90deg,transparent 0 4px,#242b2b 4px 7px);
+  border:1px solid #8c7e66; transform-origin:left; transition:transform .35s; }
+.return-door i + i { transform-origin:right; }
+.estate-return button:is(:hover,:focus-visible,[data-opening]) i { transform:rotateY(-70deg); }
+.estate-return button:is(:hover,:focus-visible,[data-opening]) i + i { transform:rotateY(70deg); }
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) .site-finale {
   background:linear-gradient(100deg,#0b131ae6,#101920b0);
+}
+.envi9 .finale-base { padding-block:1rem; }
+@media(prefers-reduced-motion:reduce){
+  .hall-exit-walk { height:auto; padding:1rem; background:#172023; }
+  .return-door i { transition:none; }
 }

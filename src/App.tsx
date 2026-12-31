@@ -90,9 +90,8 @@ function FestivalPage() {
             <StoryExperience />
             <div className="estate-directory" ref={estateDirectory}>
             {showEstateWorld && <Suspense fallback={null}><EstateBackdrop /></Suspense>}
-            <div className="estate-threshold"><a href="#schedule">Exit to the programme ↓</a></div>
-            <div className="schedule-band"><ScheduleTimeline /></div>
             <EventFiles />
+            <div className="schedule-band"><ScheduleTimeline /></div>
             <PastEvents />
             <Coordinators />
             <Sponsors />

@@ -58,28 +58,6 @@ export function EstateBackdrop() {
       mesh.scale.set(w,h,d);
       return mesh;
     };
-    // Hinged iron doors at the threshold before the first cloister arch.
-    const gateWidth = 5;
-    const gates = [-1, 1].map(side => {
-      const hinge = new THREE.Group();
-      hinge.position.set(side * gateWidth, 0, 6);
-      scene.add(hinge);
-      const rail = (offset: number, y: number, width: number, height: number) => {
-        const piece = new THREE.Mesh(boxGeometry, iron);
-        piece.position.set(-side * offset, y, 0);
-        piece.scale.set(width, height, .13);
-        hinge.add(piece);
-      };
-      for (let i = 0; i <= 10; i++) {
-        const height = 5.4 + 1.25 * Math.cos(i / 10 * Math.PI);
-        rail(i * .49, height / 2, .09, height);
-      }
-      for (const y of [.55, 1.15, 3.85]) rail(gateWidth / 2, y, gateWidth, .14);
-      box(side * gateWidth, 3, 6, .7, 6, .8, stone);
-      box(side * gateWidth, 6.05, 6, .95, .25, 1, trim);
-      box(side * gateWidth, 6.48, 6, .34, .6, .34, glass);
-      return hinge;
-    });
     // Original cloister: stone buttresses, lancet arches, iron tracery and warm lanterns.
     box(0,-.25,-23,32,.5,77,ground);
     for (const side of [-1,1]) {
@@ -224,7 +202,6 @@ export function EstateBackdrop() {
       renderer.setSize(width,height,false);
       camera.aspect=width/height;camera.updateProjectionMatrix();
     };
-    const threshold = directory.querySelector<HTMLElement>(".estate-threshold");
     const render=(time:number)=>{
       if(!visible||document.hidden){frame=0;return;}
       frame=requestAnimationFrame(render);
@@ -233,9 +210,7 @@ export function EstateBackdrop() {
       const bounds=directory.getBoundingClientRect();
       const target=THREE.MathUtils.clamp(-bounds.top/Math.max(1,bounds.height-innerHeight),0,1);
       progress=THREE.MathUtils.lerp(progress,target,.08);
-      const passage = THREE.MathUtils.smoothstep(-bounds.top + innerHeight * .6, 0, threshold?.offsetHeight || innerHeight);
-      gates.forEach((gate, index) => { gate.rotation.y = (index === 0 ? 1 : -1) * passage * 1.48; });
-      const z = 15 - passage * 9 - progress * 59;
+      const z = 6 - progress * 52;
       const sway=Math.sin(progress*Math.PI*2)*1.5;
       camera.position.set(sway,3.7,z);
       camera.lookAt(sway*.25,6.7,z-21);

@@ -108,6 +108,7 @@ export function StoryExperience() {
             </nav>
           </div>
         </section>
+        <div className="hall-exit-walk"><a href="#event-files">Exit to events <ArrowUpRight size={16} aria-hidden="true"/></a></div>
       </div>
     </div>
     <EventQRModal event={selectedEvent} onClose={() => selectEvent(null)}/>

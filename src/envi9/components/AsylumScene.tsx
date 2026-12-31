@@ -1378,7 +1378,32 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     raised.push(tiled);
   }
   box(0, 11.2, -68, 18.2, .45, 68, corridorStone);
-  box(0, 5.5, -102, 18.2, 11, .6, corridorStone);
+  // A passage in the end wall, opposite the programme board and clear of the poster.
+  const exitX = -5.85;
+  const exitWidth = 2.8;
+  const exitHeight = 5.1;
+  const leftEdge = exitX - exitWidth / 2, rightEdge = exitX + exitWidth / 2;
+  box((-9.1 + leftEdge) / 2, 5.5, -102, leftEdge + 9.1, 11, .6, corridorStone);
+  box((9.1 + rightEdge) / 2, 5.5, -102, 9.1 - rightEdge, 11, .6, corridorStone);
+  box(exitX, (11 + exitHeight) / 2, -102, exitWidth, 11 - exitHeight, .6, corridorStone);
+  for (const x of [leftEdge, rightEdge]) box(x, exitHeight / 2, -101.65, .22, exitHeight, .45, corridorTrim);
+  box(exitX, exitHeight, -101.65, exitWidth + .45, .28, .45, corridorTrim);
+  const exitDoor = new THREE.Group();
+  exitDoor.position.set(leftEdge, .1, -101.7);
+  scene.add(exitDoor);
+  box(exitWidth / 2, 2.42, 0, exitWidth - .08, 4.84, .15, iron, exitDoor);
+  for (const y of [1.15, 3.55]) {
+    box(exitWidth / 2, y, .1, 2.28, 1.86, .05, corridorTrim, exitDoor);
+    box(exitWidth / 2, y, .14, 2.1, 1.68, .05, iron, exitDoor);
+  }
+  box(2.36, 2.38, .2, .36, .11, .17, brass, exitDoor);
+  const viewMap = textureLoader.load("/images/story/arkham-gate-cinematic.webp");
+  viewMap.colorSpace = THREE.SRGBColorSpace;
+  posterTextures.push(viewMap);
+  const exitView = new THREE.MeshBasicMaterial({ map: viewMap, toneMapped: false });
+  materials.push(exitView);
+  box(exitX, 3.5, -105.5, 12, 7, .1, exitView);
+  box(exitX, 5.48, -101.6, .75, .16, .22, lampMaterial);
   box(0, mainFrameY, -101.5, mainFrameWidth + .18, mainFrameHeight + .18, .22, iron);
   // One aged surface runs behind every file on each side of the hall, opened for the wing doorways.
   // UVs are computed from world z and y, so the stone pattern stays continuous across the cut pieces.
@@ -1697,7 +1722,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   bloom?.begin(raised);
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, neighborhood, beforeDraw, bloom, drift, driftClock,
+  return { exitDoor, leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, neighborhood, beforeDraw, bloom, drift, driftClock,
     /** Shader versions that the first frame would not ask for by itself. */
     compile: (renderer: THREE.WebGLRenderer, camera: THREE.Camera) => Promise.all([puddles?.compile(renderer, camera), bloom?.compile(renderer, camera)]),
     resize: (width: number, height: number) => { puddles?.resize(width, height); bloom?.resize(width, height); },
@@ -1843,7 +1868,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     let reportedView: HallView = gallery.current.hallView;
     let handledViewRequest = gallery.current.viewRequest;
     const viewMotion = posterPose(1);
-    const state = { progress: 0, hallProgress: 0, hallScroll: 0 };
+    const state = { progress: 0, hallProgress: 0, hallScroll: 0, exitProgress: 0 };
     let lastScrollAt = 0;
     let hasCameraPose = false;
     const previousCamera = new THREE.Vector3();
@@ -2063,6 +2088,14 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         target.copy(route.look);
         if (tour.at === "rotunda") target.sub(current).applyAxisAngle(yAxis, spin.yaw).add(current);
       }
+      if (state.exitProgress > 0) {
+        const exitX = model.exitDoor.position.x + 1.4;
+        const turn = THREE.MathUtils.smoothstep(state.exitProgress, 0, .55);
+        const approach = THREE.MathUtils.smoothstep(state.exitProgress, .45, 1);
+        current.lerp(start.set(exitX, 2.65, -93.4 - approach * 10), turn);
+        target.lerp(end.set(exitX, 2.65, -106), turn);
+      }
+      model.exitDoor.rotation.y = 1.48 * THREE.MathUtils.smoothstep(state.exitProgress, .34, .8);
       // Warm sunset illumination reaches the original exterior, then fades into
       // the existing indoor lighting as the camera passes through the entrance.
       const dusk = 1 - THREE.MathUtils.smoothstep(progress, .48, .73);
@@ -2284,6 +2317,11 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     });
     queueCamera();
 
+    ScrollTrigger.create({
+      trigger: hall, start: "bottom bottom", endTrigger: journey, end: "bottom bottom",
+      invalidateOnRefresh: true,
+      onUpdate: self => { state.exitProgress = self.progress; queueCamera(true); },
+    });
     const goToWing = (id: WingId) => {
       if (id === tour.at) return;
       // Wings open only from the hall view; earlier in the scroll the selector is not reachable anyway.
