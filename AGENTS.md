@@ -17,6 +17,7 @@ The old ENVI 8 README and countdown gave different dates. Only organizer-confirm
 - Keep the small, contained Lego duel in the bottom-left corner with pause/resume as a decorative animation. No characters cross the page; reduced motion leaves them still. The standalone theme showcase stays unmounted; no navbar.
 - Keep the game entry in the Archive room. The worn Joker card and its keyboard-accessible link open the standalone Lockdown briefing at `/play.html`. The first-person mission loads after Play, and best scores stay in the visitor's browser. The earlier arcade shooter is kept on its own unlinked `/mad-shot` route (`src/envi9/game/MadShotPage.tsx`, `MadShotGame.tsx`, `mad-shot.css`, with `engine.ts`/`world.ts`/`config.ts`); it has no navigation entry and loads lazily.
 - The homepage now uses six illustrated interactive story chapters inspired by the supplied graphic-novel reference: title entrance, walking Joker, magic hand, character cards, toy flag revolver, and final flip. An original generated shadow-waltz soundtrack, synthesized footsteps and cues, and optional browser speech are opt-in via a visible sound control. The skippable intro uses an original Joker signal graphic. Third-party character art sources and rights status are in `docs/envi9-image-sources.md`.
+- The homepage is an endless walk: front, hall, back door, courtyard, far door, front. `docs/scrollContext.md` describes it; read it before changing anything that scrolls, either 3D scene, or the courtyard canvas.
 - Treat the Joker and Harley Quinn theme as an art direction for typography, color, graphic shapes, and storytelling. Keep event information, payment instructions, and controls clear.
 
 ## Stack and ownership
@@ -27,6 +28,8 @@ The old ENVI 8 README and countdown gave different dates. Only organizer-confirm
 - Each animation has one owner. GSAP owns hero and scroll timelines. Motion owns event modal and schedule tab transitions. CSS owns simple hover/focus transitions. Do not animate the same transform on an element from two systems.
 - Animate `transform`, `opacity`, or `clip-path` only. Do not tween layout properties (`top`, `left`, `width`, `height`, `margin`, `padding`). Set static layout in CSS; use transforms for movement.
 - All GSAP timelines and ScrollTriggers created by ENVI 9 components belong inside `useGSAP()` with a container ref and cleanup. Set `revertOnUpdate` when reactive inputs change. Any callbacks that create GSAP animations later must use `contextSafe()` or be explicitly cleaned up.
+- The endless walk has one owner, `src/envi9/scene/loopDirector.ts`. It adds one callback to `gsap.ticker`; 3D code joins a step with `onTick()` and reads `loop`. Do not add a second loop, timer or Lenis instance for it.
+- 3D effects sit behind a switch in `src/envi9/scene/features.ts` and follow the shared level in `quality.ts`. Change a material's shader only through `patchMaterial()`. Keep both doorways at alpha 0 and colour 0; light that crosses one uses `addOverSky()`. Do not put `EffectComposer` or stock passes on the main picture.
 - The legacy site still depends on `framer-motion` and `@studio-freight/lenis`; avoid using them in new ENVI 9 code. Remove duplicate/obsolete packages only when the ENVI 8 code that needs them is retired.
 
 ## Animation selection for this site
@@ -48,6 +51,8 @@ The long animation catalog supplied for this project is a menu, not a checklist.
 Optional visual accents: use one React Bits text, card, or background component only after comparing it with the handcrafted hero and checking its bundle/animation cost. A subtle glow is enough for white headlines; avoid simultaneous particles, spotlight cursors, shimmers, and continuous marquees across the page.
 
 Do not add the other catalog libraries for this rebuild: React Spring, AutoAnimate, Anime.js, React Transition Group, React Move, ScrollReveal, AOS, Aceternity UI, Magic UI, Motion Primitives, and Animate UI duplicate the chosen owners. Lottie, Rive, and React Three Fiber need a specific approved illustration or 3D asset before they have a role; Remotion is a video creation tool, not needed in the site runtime. Reconsider one only for a concrete design requirement that the core stack cannot meet cleanly.
+
+The ban on displacement, liquid and particle effects below is for the page. The organizer asked for rain, ripples, dust, mist and similar effects inside the two 3D scenes; they stay there, switchable, and never cover event text or posters.
 
 Skip the catalog's effects that do not serve this static fest site: add-to-cart, product rotation, pull-to-refresh, drag-to-reorder, OTP and multistep form animations, fake loading percentage, continuous 360°/cube rotation, particle explosions, gooey/liquid/displacement effects, and routine full-screen preloaders. The organizer explicitly requested one Joker-themed first-load intro: keep it short, skippable, and absent under reduced motion. Its original signal graphic replaces the earlier loading cards and boxed GIF; the story cards and final card respond to tap and keyboard activation. Avoid scroll snap that takes control away from visitors. Use static color changes or section surfaces instead of animating background color; use `scaleX`/`scaleY` for a fill effect instead of animating width/height. Use a simple clip-path reveal for line artwork and profile mask repaints on mobile.
 
@@ -72,7 +77,7 @@ The local build is ready for organizer review. Confirm the programme and payment
 | `/` | Files that must sit at the root: `robots.txt`, `sitemap.xml`, `favicon.ico`, `site.webmanifest`, the Google verification file, and the static SEO pages (`events.html`, `schedule.html`, `events/*.html`) rewritten in `vercel.json` |
 | `/data` | JSON lists read at build time through `virtual:` modules (`sponsors.json`, `contacts.json`, `developers.json`) |
 | `/models` | 3D models loaded at runtime (`/models/joker/joker.glb`: the Mad Shot Joker, a skinned mesh rigged in Blender to the game's joints; the source model and `.blend` are in `design-source/3d/joker`; `/models/joker/joker-normal.webp` and `/models/lockdown/cell.glb`: the Lockdown capture's cell shot, exported from the same `.blend`; `/models/guns/*.glb`: Mad Shot's five guns, made from the Sketchfab originals in `design-source/3d/guns` (credited in the game's settings)) |
-| `/images/scene` (`/mobile`) | 3D scene textures; phones load the 60% copies in `mobile/` |
+| `/images/scene` (`/mobile`) | 3D scene textures; phones load the 60% copies in `mobile/`. `estate/` holds the courtyard's baked light, made by `node scripts/bake-estate-light.mjs`; run it again after changing `src/envi9/scene/estateLayout.ts` |
 | `/images/story`, `/images/patterns` | Story and cinematic art; tiling SVGs and backgrounds |
 | `/images/characters` (`/web`) | Character art shared by the comic, scoreboard and cards; `web/` holds 640 px leaderboard portraits |
 | `/images/events/posters` (`/full`) | 900×1200 poster copies and `-top.webp` crops; `full/` holds the full posters |
@@ -138,6 +143,7 @@ Serve images as WebP (PNG only for icons and pixel art), sized close to their la
 ## Required checks for each phase
 
 - Run `npm run build`; run targeted lint for touched files. Fix new errors in touched code.
+- After a change to scrolling or a 3D scene, run `npx playwright test tests/loop.spec.ts` (desktop Chromium, uses the graphics card).
 - Test normal motion and `prefers-reduced-motion: reduce`. Hidden or offscreen animation start states must become visible under reduced motion.
 - Verify focus order, Escape behavior, scroll lock, and inner modal scrolling after modal work.
 - Keep the page functional when animation JavaScript fails: content remains present in the DOM and readable.

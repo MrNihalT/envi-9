@@ -82,7 +82,7 @@ export function EstateBackdrop() {
     const glass = mat(0xba8951, { emissive: 0xe6ab64, emissiveIntensity: 1.6 });
     // The door swings, so its grain hangs on the door instead of the world.
     const doorIron = mat(0x262b32, { metalness, roughness: .5 }), doorTrim = mat(0x6f7578, { roughness: .9 });
-    // A third of a phone's drawing time went into grain that is finer than its pixels here.
+    // About a quarter of a phone's drawing time here went into grain that is finer than its pixels.
     const detail = FEATURES.surfaceDetail && !phone ? detailTexture(512) : null;
     const wear = (material: THREE.MeshStandardMaterial, look: Partial<EstateLook>, kind?: "stone" | "iron", local = false) => {
       addEstateLook(material, { lamps: lampCount, ...(weathered ? look : {}) });
