@@ -28,6 +28,16 @@ const defaults = {
   particles: true,
   /** Puddles on the hall floor that mirror the posters, pillars and lanterns (desktop). */
   puddles: true,
+  /** Leaves out the parts of the hall that the front door cannot show. Changes nothing on screen. */
+  roomCulling: true,
+  /** Draws loose spikes, vines and gate bars together. Changes nothing on screen. */
+  mergedScenery: true,
+  /** One tone curve for hall and courtyard, and equal exposure at the door between them. */
+  sharedTone: true,
+  /** Measures the first frames and picks one quality for both worlds. Off: the middle one. */
+  qualityTiers: true,
+  /** Smooth edges in the courtyard as well as in the hall. */
+  edgeSmoothing: true,
 };
 
 export type SceneFeature = keyof typeof defaults;

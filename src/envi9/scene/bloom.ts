@@ -87,6 +87,7 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
   /** Rivets, spikes and thin rails are too small to hold back a blurred light. */
   const size = new THREE.Vector3();
   const blocks = (mesh: THREE.Mesh) => {
+    if (mesh.userData.thin) return false;
     if ((mesh as THREE.InstancedMesh).isInstancedMesh) return true;
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const [, middle, long] = mesh.geometry.boundingBox!.getSize(size).multiply(mesh.scale).toArray().sort((a, b) => a - b);

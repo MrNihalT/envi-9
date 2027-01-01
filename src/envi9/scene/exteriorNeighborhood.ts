@@ -318,7 +318,12 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
   const bodyGeometry = new THREE.SphereGeometry(.105, 8, 6);
   const earGeometry = new THREE.ConeGeometry(.055, .18, 4);
   geometries.push(wingGeometry, bodyGeometry, earGeometry);
-  const bats = Array.from({ length: mobile ? 4 : 6 }, (_, index) => {
+  // Every wing is drawn in one call, every body in another. The groups below only work out where they are.
+  const batCount = mobile ? 4 : 6;
+  const wingBatch = new THREE.InstancedMesh(wingGeometry, batInk, batCount * 2), bodyBatch = new THREE.InstancedMesh(bodyGeometry, batInk, batCount), earBatch = new THREE.InstancedMesh(earGeometry, batInk, batCount * 2);
+  for (const batch of [wingBatch, bodyBatch, earBatch]) { batch.frustumCulled = false; batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+  swarm.add(wingBatch, bodyBatch, earBatch);
+  const bats = Array.from({ length: batCount }, (_, index) => {
     const bat = new THREE.Group();
     swarm.add(bat);
     const wings = [-1, 1].map(side => {
@@ -338,11 +343,12 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
       bat.add(ear);
     }
     bat.scale.setScalar(.56 + (index % 3) * .15);
-    return { bat, wings };
+    const [left, right] = wings.map(pivot => pivot.children[0]), [, , , earLeft, earRight] = bat.children;
+    return { bat, wings, parts: [[wingBatch, index * 2, left], [wingBatch, index * 2 + 1, right], [bodyBatch, index, body], [earBatch, index * 2, earLeft], [earBatch, index * 2 + 1, earRight]] as [THREE.InstancedMesh, number, THREE.Object3D][] };
   });
 
   const animate = (time: number) => {
-    bats.forEach(({ bat, wings }, index) => {
+    bats.forEach(({ bat, wings, parts }, index) => {
       const side = index % 2 === 0 ? -1 : 1;
       const phase = time * .55 + index * 1.4;
       bat.position.set(side * (12 + (index % 3) * 4) + Math.sin(phase) * 4.3,
@@ -353,7 +359,10 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
       const flap = Math.sin(time * (8 + index * .3) + index) * .62;
       wings[0].rotation.z = -flap;
       wings[1].rotation.z = flap;
+      bat.updateMatrixWorld(true);
+      parts.forEach(([batch, slot, part]) => batch.setMatrixAt(slot, part.matrixWorld));
     });
+    for (const batch of [wingBatch, bodyBatch, earBatch]) batch.instanceMatrix.needsUpdate = true;
   };
   animate(0);
   return {
@@ -361,6 +370,7 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
     setExteriorVisible(visible: boolean) { root.visible = visible; swarm.visible = visible; },
     dispose() {
       scene.remove(root, swarm);
+      for (const batch of [wingBatch, bodyBatch, earBatch]) batch.dispose();
       geometries.forEach(geometry => geometry.dispose());
       materials.forEach(mat => mat.dispose());
       textures.forEach(texture => texture.dispose());
