@@ -1,3 +1,4 @@
+/* global atob, btoa, Buffer, console, ImageData, OffscreenCanvas, URL */
 // Bakes the courtyard's fixed light into small pictures: `node scripts/bake-estate-light.mjs`. Run it again after any change
 // in src/envi9/scene/estateLayout.ts. Every picture holds three grey fields next to each other: lantern light with one bounce
 // (square root, scaled by BAKED_LIGHT); how much of the moon a point sees past walls, pillars, arches, the far building and
