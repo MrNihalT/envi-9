@@ -31,6 +31,8 @@ import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR as BACK_DOOR, loop, measured, onTick, worlds, YARD_WALK } from "../scene/loopDirector";
 import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
+import { addDoorWeather, doorAngle, DOORWAY } from "../scene/doorLight";
+import { hallSurroundings } from "../scene/roomLight";
 import { createRoomCulling } from "../scene/roomCulling";
 import { mergeScenery } from "../scene/mergeScenery";
 import { DOOR_EXPOSURE, sharedToneMapping } from "../scene/toneMapping";
@@ -876,6 +878,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     addSurfaceDetail(brass, "brass", detailMap, { mobile });
     addSurfaceDetail(floorMaterial, "wetStone", detailMap, { mobile });
   }
+  // The storm gets in under the back door: damp tiles, and light that follows the door's angle.
+  addDoorWeather(tiles, { damp: FEATURES.weatheredStone, moon: FEATURES.moonPatches, spill: FEATURES.bakedCourtyard });
   const materials: THREE.Material[] = [...Object.values(windowGlass), towerRim, gateIron, corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, hallStoneEast, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, posterRim, lampMaterial, deadLamp];
   const geometries: THREE.BufferGeometry[] = [];
   const posterTextures: THREE.Texture[] = [];
@@ -1868,6 +1872,17 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     let texturesLoaded = false;
     let sceneReadySent = false;
     const model = makeAsylum(scene, mobile, loadingManager);
+    // Iron and brass get a hall to reflect. Outdoors it is turned down to nothing, so the front keeps its look.
+    let surroundings: THREE.WebGLRenderTarget | null = null;
+    const reflective = FEATURES.surroundings && !mobile;
+    const reflectSurroundings = () => {
+      if (!reflective) return;
+      surroundings?.dispose();
+      surroundings = hallSurroundings(renderer);
+      scene.environment = surroundings.texture;
+    };
+    scene.environmentIntensity = 0;
+    reflectSurroundings();
     /* Linking ~30 lit shader programs in the first render froze the main thread for several seconds on
        Windows (ANGLE/D3D11), stalling the intro and the page. Where the browser can compile in parallel,
        compile first and draw once the programs are ready; the sky plate shows meanwhile. */
@@ -2204,7 +2219,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (leaving) reportWing(exit > .36 ? "hall" : leaving.room);
       // Until the courtyard is ready to be seen the door stands on its chain, a hand's width open.
       loop.backDoor = Math.min(THREE.MathUtils.smoothstep(exit, .34, .8), THREE.MathUtils.lerp(.07, 1, THREE.MathUtils.smoothstep(waiting, 0, 1)));
-      model.exitDoor.rotation.y = 1.48 * loop.backDoor;
+      model.exitDoor.rotation.y = doorAngle.value = 1.48 * loop.backDoor;
       // Warm sunset illumination reaches the original exterior, then fades into
       // the existing indoor lighting as the camera passes through the entrance.
       const dusk = 1 - THREE.MathUtils.smoothstep(progress, .48, .73);
@@ -2212,7 +2227,9 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       sunsetLight.intensity = 3.4 * dusk;
       ambient.color.copy(interiorSky).lerp(twilightSky, dusk);
       ambient.groundColor.copy(interiorGround).lerp(twilightGround, dusk);
-      ambient.intensity = THREE.MathUtils.lerp(3, 2.75, dusk);
+      // Reflections are light too, so the sky's share gives way to them; near the open back door they fade with the lamps.
+      scene.environmentIntensity = reflective ? (1 - dusk) * (1 - .4 * THREE.MathUtils.smoothstep(exit, .3, .9)) : 0;
+      ambient.intensity = THREE.MathUtils.lerp(reflective ? 2.75 : 3, 2.75, dusk);
       moon.intensity = THREE.MathUtils.lerp(4.5, 2.8, dusk);
       facadeLight.intensity = THREE.MathUtils.lerp(2.2, .9, dusk);
       // On the way out the exposure meets the courtyard's, so a lamp is equally bright on both sides of the door.
@@ -2354,6 +2371,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     };
     const onContextRestored = () => {
       contextLost = false;
+      reflectSurroundings();
       renderer.shadowMap.needsUpdate = true;
       element.classList.remove("asylum-world-no-webgl");
       surface.classList.add("asylum-canvas-ready");
@@ -2531,7 +2549,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     };
     travel.current = contextSafe ? contextSafe((id: WingId) => goToWing(id)) : id => goToWing(id);
     if (import.meta.env.DEV) {
-      exposeLoop("hall", { camera, renderer, frame: draw, lens: lensPass });
+      exposeLoop("hall", { camera, renderer, scene, frame: draw, lens: lensPass });
       Object.assign(window, { __arkham: {
         THREE, scene, camera, renderer, model, draw, features: FEATURES,
         pose(position: [number, number, number], look: [number, number, number]) {
@@ -2568,6 +2586,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       window.removeEventListener("keydown", turnSponsorWithArrow);
       document.removeEventListener("visibilitychange", syncSceneVisibility);
       model.dispose();
+      surroundings?.dispose();
       lensPass?.dispose();
       renderer.dispose();
     };

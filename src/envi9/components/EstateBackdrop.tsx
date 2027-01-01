@@ -3,7 +3,12 @@ import * as THREE from "three";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
 import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
 import { createDuskSky } from "../scene/duskSky";
+import { createEstateGround } from "../scene/estateGround";
+import { MOON, OPEN_BAYS, PILLARS, WINDOW, YARD, pillarZ } from "../scene/estateLayout";
+import { addEstateLook, type EstateLook } from "../scene/estateSurface";
+import { estateSurroundings } from "../scene/roomLight";
 import { air, stormNoise, startStorm } from "../scene/storm";
+import { addSurfaceDetail, detailTexture } from "../scene/surfaceDetail";
 import { FEATURES } from "../scene/features";
 import { createLensPass } from "../scene/lensPass";
 import { ANTIALIAS, onQuality, quality } from "../scene/quality";
@@ -58,12 +63,39 @@ export function EstateBackdrop() {
       materials.add(material);
       return material;
     };
-    const stone = mat(0x79828c, { map: masonry });
-    const trim = mat(0x7d8386, { map: masonry });
-    const iron = mat(0x262b32, { metalness: .4 });
+    const weathered = FEATURES.weatheredStone, lampCount = phone ? 2 : 4, reflective = FEATURES.surroundings && !phone;
+    // Metal with nothing to reflect looks like black plastic, so without surroundings it stays half stone.
+    const metalness = reflective ? .8 : .4;
+    const stone = mat(0x98a2ad, { map: masonry });
+    const trim = mat(0x8f9699, { map: masonry });
+    const iron = mat(0x262b32, { metalness, roughness: .5 });
     const roof = mat(0x3b4652);
     const glass = mat(0xba8951, { emissive: 0xe6ab64, emissiveIntensity: 1.6 });
-    const ground = mat(0x384450, { map: masonry });
+    // The door swings, so its grain hangs on the door instead of the world.
+    const doorIron = mat(0x262b32, { metalness, roughness: .5 }), doorTrim = mat(0x6f7578, { roughness: .9 });
+    const detail = FEATURES.surfaceDetail ? detailTexture(phone ? 256 : 512) : null;
+    const wear = (material: THREE.MeshStandardMaterial, look: Partial<EstateLook>, kind?: "stone" | "iron", local = false) => {
+      addEstateLook(material, { lamps: lampCount, ...(weathered ? look : {}) });
+      if (detail && kind) addSurfaceDetail(material, kind, detail, { mobile: phone, local });
+    };
+    wear(stone, { soaks: .8, moss: true }, "stone");
+    wear(trim, { soaks: .8, moss: true }, "stone");
+    wear(iron, { soaks: .5 }, "iron");
+    wear(roof, { soaks: .9 }, "stone");
+    wear(glass, {});
+    wear(doorIron, { soaks: .4 }, "iron", true);
+    wear(doorTrim, { soaks: .4 }, "stone", true);
+    /** Baked light: three grey fields per picture, read as plain numbers. */
+    const baked = (name: string) => {
+      const texture = picture(`/images/scene/estate/${phone ? "mobile/" : ""}${name}.webp`);
+      texture.generateMipmaps = false; texture.minFilter = THREE.LinearFilter;
+      return texture;
+    };
+    const bakedLight = [baked("light-floor"), baked("light-wall-west"), baked("light-wall-east")] as const;
+    const groundwork = createEstateGround(scene, {
+      phone, noise, stone, baked: FEATURES.bakedCourtyard, weathered,
+      parallax: !phone && FEATURES.parallaxCobbles && quality.tier === "high", floorLight: bakedLight[0], wallLight: [bakedLight[1], bakedLight[2]],
+    });
     const place = (geo: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
       geometries.add(geo);
       const mesh = new THREE.Mesh(geo, material);
@@ -78,19 +110,15 @@ export function EstateBackdrop() {
       return mesh;
     };
     // Original cloister: stone buttresses, lancet arches, iron tracery and warm lanterns.
-    // Carry the floor beyond the return portal. At the old far edge (-61.5)
-    // downward camera rays missed the stone and sampled the sunset sky.
-    box(0,-.25,-28,32,.5,87,ground);
     for (const side of [-1,1]) {
-      box(side * 10.7,4.2,-23,.7,8.4,76,stone);
       box(side * 10.25,.45,-23,1,.9,76,trim);
       box(side * 10.25,8.2,-23,1,.35,76,trim);
     }
     // Behind the gallery lies the original-style stone infirmary, with two
     // offset towers and a row of illuminated, recessed lancet windows.
-    const endZ = -62;
+    const { endZ, frontZ } = YARD;
     // The tower and facade share a walkable opening on the cloister axis.
-    const doorHeight = 4.4, doorWidth = 2.8, frontZ = endZ + 4.35;
+    const doorHeight = 4.4, doorWidth = 2.8;
     for (const side of [-1,1]) {
       const width = (24 - doorWidth) / 2;
       box(side * (width + doorWidth) / 2, 7, endZ, width, 14, 6, stone);
@@ -107,10 +135,10 @@ export function EstateBackdrop() {
       const piece = new THREE.Mesh(boxGeometry,m);
       piece.position.set(x,y,z); piece.scale.set(w,h,d); hinge.add(piece);
     };
-    panel(1.4,2.2,0,2.76,4.36,.16,iron);
+    panel(1.4,2.2,0,2.76,4.36,.16,doorIron);
     for (const y of [1.08,3.22]) {
-      panel(1.4,y,.09,2.42,1.88,.09,trim);
-      panel(1.4,y,.15,2.24,1.68,.08,iron);
+      panel(1.4,y,.09,2.42,1.88,.09,doorTrim);
+      panel(1.4,y,.15,2.24,1.68,.08,doorIron);
     }
     panel(2.44,2.1,.21,.33,.09,.15,doorTrim);
     const doorShade = createDoorShade(doorWidth, .06);
@@ -164,13 +192,17 @@ export function EstateBackdrop() {
     const arch = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(archPoints),30,.34,6,false);
     const innerArch = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(archPoints.map(p=>new THREE.Vector3(p.x*.96,p.y-.35,0))),30,.12,6,false);
     const lanternCap = new THREE.ConeGeometry(.47,.48,4);
-    for(let z=9;z>=-54;z-=7){
+    // Three bays of the right wall stand open to the moon; their barred light lies on the floor (see the bake script).
+    const moonPane = new THREE.MeshBasicMaterial({ color: 0x62799a, toneMapped: false });
+    materials.add(moonPane);
+    for(let bay=0;bay<PILLARS.count;bay++){
+      const z=pillarZ(bay);
       place(arch,stone,0,0,z);
       // Squared crown blocks and projecting brackets emphasize the stone ribs.
       box(0,11.55,z,.7,.85,.8,trim);
       place(innerArch,trim,0,0,z+.22);
       for(const side of [-1,1]){
-        const x=side*9.1;
+        const x=side*PILLARS.x;
         box(x,2.85,z,.85,5.7,.95,stone);
         box(x,.28,z,1.35,.56,1.45,trim);
         box(x,5.4,z,1.25,.48,1.36,trim);
@@ -182,7 +214,8 @@ export function EstateBackdrop() {
         box(x,6.15,z,.72,1.05,.75,trim);
         place(lanternCap,iron,x-side*.83,3.91,z).rotation.y=Math.PI/4;
         // Recessed openings with iron bars between the ribs.
-        box(side*10.31,4.25,z-3.5,.08,5,2.9,iron);
+        const open=side>0&&FEATURES.moonPatches&&OPEN_BAYS.includes(bay);
+        box(side*10.31,4.25,z-3.5,.08,WINDOW.height,WINDOW.width,open?moonPane:iron);
         for(let bar=-1;bar<=1;bar++)box(side*10.2,4.25,z-3.5+bar*.7,.12,4.8,.075,trim);
       }
     }
@@ -230,10 +263,6 @@ export function EstateBackdrop() {
     const doorLight = new THREE.PointLight(0xffc998, 26, 7);
     doorLight.position.set(-1.4, 3.8, frontZ + 1.6);
     scene.add(doorLight);
-    const lamps=[-1,1].map(side=>{
-      const light=new THREE.PointLight(0xffb96b,36,15,1.8);
-      light.position.set(side*8.1,3.5,0);scene.add(light);return light;
-    });
 
     // Soft points of floating dust, distributed in real 3D depth.
     const dustGeometry=new THREE.BufferGeometry();
@@ -278,6 +307,7 @@ export function EstateBackdrop() {
     ctx.textAlign="center";ctx.font="54px Georgia";ctx.fillText("♦",48,86);
     const cardTexture=new THREE.CanvasTexture(face);cardTexture.colorSpace=THREE.SRGBColorSpace;
     const cardMaterial=new THREE.MeshStandardMaterial({map:cardTexture,side:THREE.DoubleSide,roughness:.9});
+    addEstateLook(cardMaterial, { lamps: lampCount, plain: true });
     materials.add(cardMaterial);
     const cardGeometry=new THREE.PlaneGeometry(.37,.53);geometries.add(cardGeometry);
     const cards=Array.from({length:6},()=>place(cardGeometry,cardMaterial,0,0,0));
@@ -349,7 +379,8 @@ export function EstateBackdrop() {
       // Everything that follows the visitor is tied to the walk, not to the camera, which may still be in the hall.
       const z = 6 - loop.courtyard * YARD_WALK;
       sky.mesh.position.copy(camera.position);
-      lamps.forEach((light,i)=>{light.position.z=z-6-(i*4);});
+      moon.intensity = MOONLIGHT * (.3 + .7 * air.moon.value);
+      moonPane.color.setHex(0x62799a).multiplyScalar(.35 + .65 * air.moon.value);
       dust.position.y=Math.sin(time*.3)*.35;
       bats.forEach(({bat,wings},i)=>{
         const phase=time*.45+i*1.8;
@@ -406,6 +437,8 @@ export function EstateBackdrop() {
     const contextRestored = () => {
       if (!ready) return;
       lost = false; lastDraw = -1;
+      // The photographed surroundings lived on the graphics card only.
+      reflectSurroundings();
       element.dataset.ready = "true";
     };
     canvas.addEventListener("webglcontextlost", contextLost);
@@ -415,7 +448,7 @@ export function EstateBackdrop() {
     const prepare = async () => {
       await Promise.all(pictures);
       if (disposed) return;
-      for (const texture of [masonry, cardTexture]) renderer.initTexture(texture);
+      for (const texture of [masonry, cardTexture, ...bakedLight]) renderer.initTexture(texture);
       portal.visible = true;
       await renderer.compileAsync(scene, camera).catch(() => undefined);
       if (disposed) return;
@@ -469,12 +502,15 @@ export function EstateBackdrop() {
       onTick("yardPose", pose),
       onTick("swap", settleCanvas),
       onTick("yardDraw", draw),
-      onQuality(() => { setSharpness(); sizedFor = ""; resize(); }),
+      onQuality(() => {
+        setSharpness(); sizedFor = ""; resize();
+        if (groundwork.setParallax(!phone && FEATURES.parallaxCobbles && quality.tier === "high")) void renderer.compileAsync(scene, camera).catch(() => undefined);
+      }),
     ];
     const sizeObserver = new ResizeObserver(resize);
     sizeObserver.observe(element);
     resize();
-    exposeLoop("yard", { camera, renderer, frame: () => present(performance.now() / 1000), lens: lensPass });
+    exposeLoop("yard", { camera, renderer, scene, frame: () => present(performance.now() / 1000), lens: lensPass });
     return ()=>{
       disposed = true;
       exposeLoop("yard", undefined);
