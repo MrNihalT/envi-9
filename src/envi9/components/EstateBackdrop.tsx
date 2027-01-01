@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { updateYardFlames } from "../scene/flicker";
 import { readGust } from "../scene/wind";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
 import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
@@ -83,7 +84,7 @@ export function EstateBackdrop() {
     wear(trim, { soaks: .8, moss: true }, "stone");
     wear(iron, { soaks: .5 }, "iron");
     wear(roof, { soaks: .9 }, "stone");
-    wear(glass, {});
+    wear(glass, { glass: true });
     wear(doorIron, { soaks: .4 }, "iron", true);
     wear(doorTrim, { soaks: .4 }, "stone", true);
     /** Baked light: three grey fields per picture, read as plain numbers. */
@@ -372,6 +373,7 @@ export function EstateBackdrop() {
       moonPane.color.setHex(0x62799a).multiplyScalar(.35 + .65 * air.moon.value);
       moonShafts.forEach(shaft => shaft.set(-WINDOW.width / 2, WINDOW.width / 2, .09 * air.moon.value));
       readGust();
+      if (FEATURES.flicker) updateYardFlames(air.time.value);
       bats.forEach(({bat,wings},i)=>{
         const phase=time*.45+i*1.8;
         bat.position.set(Math.sin(phase)*8,8.9+Math.sin(phase*1.3)*.65+i*.2,z-11-i*2);

@@ -54,6 +54,10 @@ const defaults = {
   moonPatches: true,
   /** One gust through the back door for cobwebs and dust, and trees that sway at the front. */
   wind: true,
+  /** Flames that are never quite still, lanterns that gutter in the gust, and one that is failing. */
+  flicker: true,
+  /** Light coming through paper, wax and leaves. */
+  translucency: true,
 };
 
 export type SceneFeature = keyof typeof defaults;

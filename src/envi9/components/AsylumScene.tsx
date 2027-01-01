@@ -24,6 +24,7 @@ import { createBeams, doorwayLight, lanternGlows, type GlowSpot } from "../scene
 import { paneGlowTexture, WINDOW_LEVELS, WINDOW_LOOK, type WindowLevel } from "../scene/emissiveLights";
 import { createAmbientClock } from "../scene/ambientClock";
 import { ENTRANCE, groundMist } from "../scene/groundMist";
+import { addHallFlames, hallFlames, updateHallFlames } from "../scene/flicker";
 import { createCobwebs, readGust } from "../scene/wind";
 import { createParticles } from "../scene/particles";
 import { createPuddles, REFLECTED } from "../scene/puddles";
@@ -869,6 +870,10 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   if (paneGlow) towerRim.emissiveIntensity = .8;
   const posterRim = new THREE.MeshStandardMaterial({ color: 0x617568, metalness: .12, roughness: .8 });
   const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xb87b3b, emissive: paneGlow ? 0xff9a40 : 0xff8c2e, ...(paneGlow ? { emissiveMap: paneGlow } : {}), emissiveIntensity: paneGlow ? 1.7 : .8, roughness: .5 });
+  if (FEATURES.flicker) addHallFlames(lampMaterial);
+  const wax = FEATURES.translucency ? waxMaterial() : lampMaterial;
+  /** Real lights that belong to one of the flickering lanterns, by its number in `hallFlames`. */
+  const flaming: { light: THREE.PointLight; base: number; flame: number }[] = [];
   const deadLamp = new THREE.MeshStandardMaterial({ color: 0x36362f, roughness: .85, transparent: true, opacity: .84 });
   // The gate leaves swing, so their iron carries its texture with them. Everything else is fixed in the world.
   const gateIron = surfaceDetail ? iron.clone() : iron;
@@ -881,7 +886,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   }
   // The storm gets in under the back door: damp tiles, and light that follows the door's angle.
   addDoorWeather(tiles, { damp: FEATURES.weatheredStone, moon: FEATURES.moonPatches, spill: FEATURES.bakedCourtyard });
-  const materials: THREE.Material[] = [...Object.values(windowGlass), towerRim, gateIron, corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, hallStoneEast, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, posterRim, lampMaterial, deadLamp];
+  const materials: THREE.Material[] = [...Object.values(windowGlass), towerRim, gateIron, corridorTrim, panelling, brass, tiles, stone, corridorStone, hallStone, hallStoneEast, facade, facadeTrim, trim, iron, glass, floorMaterial, exteriorGround, roof, slate, clockFace, clockRim, posterRim, lampMaterial, ...(wax === lampMaterial ? [] : [wax]), deadLamp];
   const geometries: THREE.BufferGeometry[] = [];
   const posterTextures: THREE.Texture[] = [];
   const muralMaps = {
@@ -1497,6 +1502,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
         const wallLight = new THREE.PointLight(0xffbb76, 5, 12, 2);
         wallLight.position.set(side * 7.1, 6.45, z);
         scene.add(wallLight);
+        if (z === -85) flaming.push({ light: wallLight, base: wallLight.intensity, flame: side > 0 ? 1 : 0 });
       }
     }
     const curve = new THREE.CatmullRomCurve3([
@@ -1723,6 +1729,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     puddles?.update(camera);
     readGust();
     if (cobwebs) { cobwebs.mesh.visible = camera.position.z < -60; cobwebs.time.value = driftClock?.time.value ?? 0; }
+    if (FEATURES.flicker) { updateHallFlames(driftClock?.time.value ?? 0); flaming.forEach(({ light, base, flame }) => { light.intensity = base * hallFlames.value[flame]; }); }
   };
   /** Moves the drifting effects on; true when that needs a new frame. */
   const drift = (time: number) => driftClock?.tick(time, !!mist?.mesh.visible || !!particles?.visible) ?? false;
@@ -1755,7 +1762,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const bloom = FEATURES.bloom && !mobile ? createBloom(scene, [
     ...(paneGlow ? (Object.keys(WINDOW_LOOK) as WindowLevel[]).filter(level => level !== "out").map(level => ({ material: windowGlass[level], color: 0xffb870, strength: level === "bright" ? .8 : .22, map: paneGlow }))
       : [{ material: glass, color: 0xffae59, strength: .5 }]),
-    { material: lampMaterial, color: 0xffab62, strength: 1.5, map: paneGlow },
+    { material: lampMaterial, color: 0xffab62, strength: 1.5, map: paneGlow, ...(FEATURES.flicker ? { patch: addHallFlames } : {}) },
+    ...(wax === lampMaterial ? [] : [{ material: wax, color: 0xffab62, strength: 1.3 }]),
     { material: dialMaterial, color: 0xffd9a0, strength: .16, map: dialMap },
     ...wings.glowMaterials.map(material => ({ material, color: 0xffb468, strength: 1.5 })),
   ]) : null;

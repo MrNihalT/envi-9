@@ -47,7 +47,7 @@ void main() {
 }
 `;
 
-export type GlowSource = { material: THREE.Material; color: THREE.ColorRepresentation; strength: number; map?: THREE.Texture | null };
+export type GlowSource = { material: THREE.Material; color: THREE.ColorRepresentation; strength: number; map?: THREE.Texture | null; patch?: (material: THREE.Material) => void };
 
 /**
  * Halos around the lamps, windows, candles and the clock dial, and nothing else (desktop only). The main picture is
@@ -55,8 +55,10 @@ export type GlowSource = { material: THREE.Material; color: THREE.ColorRepresent
  * it is blurred and added on top. The canvas's alpha never changes, so the sky behind it stays as it is.
  */
 export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
-  const looks = new Map(sources.map(({ material, color, strength, map }) => {
+  const looks = new Map(sources.map(({ material, color, strength, map, patch }) => {
     const look = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), map: map ?? null, fog: false, toneMapped: false });
+    // A lamp whose flame moves takes its halo along.
+    patch?.(look);
     return [material, look] as const;
   }));
   const black = new THREE.MeshBasicMaterial({ color: 0, fog: false, toneMapped: false, side: THREE.DoubleSide });

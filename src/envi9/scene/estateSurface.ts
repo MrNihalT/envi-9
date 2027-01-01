@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { BAKED_LIGHT, LANTERN, PILLARS } from "./estateLayout";
 import { FEATURES } from "./features";
+import { LANTERN_GLASS, YARD_FLAMES, yardFlames } from "./flicker";
 import { patchMaterial } from "./materialPatch";
 import { air } from "./storm";
 
@@ -41,23 +42,27 @@ export type EstateLook = {
   mapScale?: number;
   /** The cards: light comes through thin material */
   plain?: boolean;
+  /** Lantern glass: as bright as its own flame */
+  glass?: boolean;
 };
 
 /** Everything lit in the courtyard shares this: fixed lanterns, rain-dark stone, and shade where things meet the ground. */
 export function addEstateLook(material: THREE.MeshStandardMaterial, look: EstateLook) {
-  const { lamps, baked, soaks = 0, moss = false, mapScale = .25, plain = false } = look;
-  patchMaterial(material, `estate-${lamps}-${!!baked}-${soaks}-${moss}-${mapScale}-${plain}`, shader => {
+  const { lamps, baked, soaks = 0, moss = false, mapScale = .25, plain = false, glass = false } = look;
+  patchMaterial(material, `estate-${lamps}-${!!baked}-${soaks}-${moss}-${mapScale}-${plain}-${glass}`, shader => {
     if (baked) shader.uniforms.bakedLight = { value: baked };
     shader.uniforms.storm = air.storm;
+    shader.uniforms.flames = yardFlames;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\n" + PLACE_VERTEX_HEAD + (baked ? "attribute vec2 bakeUv;\nvarying vec2 vBake;\n" : ""))
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + PLACE_VERTEX + (baked ? "vBake = bakeUv;\n" : ""));
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${PLACE_VERTEX_HEAD}${baked ? BAKED_HEAD : ""}${LAMP_GLSL}${WET_GLSL}`)
+      .replace("#include <common>", `#include <common>\nuniform float storm;\n${PLACE_VERTEX_HEAD}${baked ? BAKED_HEAD : ""}${LAMP_GLSL}${YARD_FLAMES}${WET_GLSL}`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n" + (plain || baked ? "" : weather(soaks, moss)))
       .replace("#include <lights_fragment_begin>", lights(lamps, !!baked))
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n" + (plain ? "" : baked ? "{ float open = bakedField( 2.0 ); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open; }"
         : "{ float open = mix( 0.5, 1.0, smoothstep( 0.0, 1.2, vPlace.y ) ); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open; }"));
+    if (glass && FEATURES.flicker) shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\nif ( ${LANTERN_GLASS} ) totalEmissiveRadiance *= flameOf( lampBay( vPlace.z ), vPlace.x );`);
     if (!plain) shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", /* glsl */`
       #ifdef USE_MAP
       {
@@ -103,16 +108,18 @@ function lights(lamps: number, baked: boolean) {
     for ( int i = 0; i < ${lamps}; i ++ ) {
       float which = i < 2 ? bay : other;
       if ( i >= 2 && other == bay ) break;
-      vec3 reach = lampPlace( which, ( i == 0 || i == 2 ) ? -1.0 : 1.0 ) - vPlace;
+      float lampSide = ( i == 0 || i == 2 ) ? -1.0 : 1.0;
+      vec3 reach = lampPlace( which, lampSide ) - vPlace;
       float apart = dot( reach, reach );
       directLight.direction = normalize( ( viewMatrix * vec4( reach, 0.0 ) ).xyz );
-      directLight.color = LAMP / max( apart, 0.5 ) * smoothstep( 196.0, 81.0, apart );
+      directLight.color = LAMP * flameOf( which, lampSide ) / max( apart, 0.5 ) * smoothstep( 196.0, 81.0, apart );
       directLight.visible = true;
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }
     ${baked ? /* glsl */`
     reflectedLight.directDiffuse = kept;
-    float lantern = bakedField( 0.0 );
+    // The baked pool follows the flames it mostly comes from.
+    float lantern = bakedField( 0.0 ) * sqrt( mix( flameOf( bay, -1.0 ), flameOf( bay, 1.0 ), smoothstep( -5.0, 5.0, vPlace.x ) ) );
     reflectedLight.directDiffuse += lantern * lantern * ${float(BAKED_LIGHT)} * LAMP * BRDF_Lambert( material.diffuseContribution );` : ""}
   }
 `;
