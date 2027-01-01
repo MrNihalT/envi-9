@@ -9,6 +9,8 @@ const float = (value: number) => value.toFixed(4);
 export const DOORWAY = { left: HALL_DOOR.x - 1.4, width: 2.8, height: 4.95, z: HALL_DOOR.z };
 /** Radians the door stands open. Written once per frame by the hall, read by everything the door's gap lights. */
 export const doorAngle = { value: 0 };
+/** 0..1, the thin line of cold light under the door while it is still shut. */
+export const underDoor = { value: 0 };
 
 const ray = new THREE.Vector3(...MOON).normalize(), across = ray.x / -ray.z, climb = ray.y / -ray.z;
 /**
@@ -17,9 +19,12 @@ const ray = new THREE.Vector3(...MOON).normalize(), across = ray.x / -ray.z, cli
  */
 export const DOOR_LIGHT = /* glsl */`
 uniform float doorAngle;
+uniform float underDoor;
 vec2 doorLight( vec3 at ) {
   float inside = at.z - ${float(DOORWAY.z)};
-  if ( inside < 0.0 || doorAngle < 0.002 ) return vec2( 0.0 );
+  if ( inside < 0.0 ) return vec2( 0.0 );
+  float slit = underDoor * ( 1.6 * exp( -inside * 2.2 ) + 7.0 * exp( -inside * 9.0 ) ) * smoothstep( 1.5, 1.1, abs( at.x - ${float(DOORWAY.left + DOORWAY.width / 2)} ) );
+  if ( doorAngle < 0.002 ) return vec2( slit, 0.0 );
   float gap = ${float(DOORWAY.width)} * ( 1.0 - cos( doorAngle ) ) + 0.04 * smoothstep( 0.0, 0.1, doorAngle );
   vec2 off = vec2( at.x - ( ${float(DOORWAY.left + DOORWAY.width)} - gap * 0.5 ), inside );
   float reach = dot( off, off ) + 2.0;
@@ -28,14 +33,14 @@ vec2 doorLight( vec3 at ) {
   float side = at.x + ${float(across)} * inside - ${float(DOORWAY.left)}, high = at.y + ${float(climb)} * inside, soft = 0.03 + 0.05 * inside;
   float shut = ${float(DOORWAY.width)} * ( cos( doorAngle ) - ${float(across)} * sin( doorAngle ) );
   float moon = smoothstep( shut - soft, shut + soft, side ) * smoothstep( ${float(DOORWAY.width)} + soft, ${float(DOORWAY.width)} - soft, side ) * smoothstep( ${float(DOORWAY.height)} + soft, ${float(DOORWAY.height)} - soft, high );
-  return vec2( sky, moon );
+  return vec2( sky + slit, moon );
 }`;
 
 /** The hall floor near the back door: dry at the posters, damp from z -90, and lit by whatever the open door lets in. */
 export function addDoorWeather(material: THREE.MeshStandardMaterial, options: { damp: boolean; moon: boolean; spill: boolean }) {
   const { damp, moon, spill } = options;
   patchMaterial(material, `door-weather-${damp}-${moon}-${spill}`, shader => {
-    Object.assign(shader.uniforms, { doorAngle, moonlight: air.moon });
+    Object.assign(shader.uniforms, { doorAngle, underDoor, moonlight: air.moon });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vDoorPlace;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDoorPlace = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");

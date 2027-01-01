@@ -54,6 +54,8 @@ const defaults = {
   moonPatches: true,
   /** Fog that lies thicker over the ground, counted from the back door on, and creeps into the hall through it. */
   heightFog: true,
+  /** Visible light: a cold wedge through the back door, moon shafts through the open windows, a warm wedge at the far door. */
+  lightShafts: true,
   /** One gust through the back door for cobwebs and dust, and trees that sway at the front. */
   wind: true,
   /** Flames that are never quite still, lanterns that gutter in the gust, and one that is failing. */

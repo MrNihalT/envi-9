@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { addAir, updateYardAir } from "../scene/airFog";
 import { updateYardFlames } from "../scene/flicker";
+import { createShaft } from "../scene/lightShafts";
 import { readGust } from "../scene/wind";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
 import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
@@ -267,9 +268,17 @@ export function EstateBackdrop() {
     doorLight.position.set(-1.4, 3.8, frontZ + 1.6);
     scene.add(doorLight);
 
+    // Moonlight through the three open windows, and the warm evening behind the far door.
+    const axisX = new THREE.Vector3(1, 0, 0), axisY = new THREE.Vector3(0, 1, 0), axisZ = new THREE.Vector3(0, 0, 1);
+    const moonShafts = FEATURES.lightShafts ? (phone ? OPEN_BAYS.slice(0, 2) : OPEN_BAYS).map(bay => createShaft({
       middle: new THREE.Vector3(YARD.wallX - .2, WINDOW.bottom + WINDOW.height / 2, pillarZ(bay) - PILLARS.step / 2), across: axisZ, up: axisY, into: axisX.clone().negate(),
       halfWidth: WINDOW.width / 2, halfHeight: WINDOW.height / 2, ray: new THREE.Vector3(...MOON).negate(), depth: (WINDOW.bottom + WINDOW.height) * MOON[0] / MOON[1], floor: .03, color: 0x9fc3d8, opacity: .09, bars: 4,
     })) : [];
+    const warmShaft = FEATURES.lightShafts ? createShaft({
+      middle: new THREE.Vector3(0, doorHeight / 2, frontZ + .25), across: axisX, up: axisY, into: axisZ, halfWidth: doorWidth / 2, halfHeight: doorHeight / 2,
+      ray: new THREE.Vector3(.1, -.16, 1), depth: 8, floor: .03, color: 0xffbe86, opacity: 0, entered: true,
+    }) : null;
+    [...moonShafts, ...(warmShaft ? [warmShaft] : [])].forEach(shaft => scene.add(shaft.mesh));
     // Small articulated bats in the near and far air, independent of the page content.
     const shape=new THREE.Shape();
     shape.moveTo(0,0);shape.quadraticCurveTo(.35,.32,.64,.19);shape.quadraticCurveTo(1.12,.32,1.26,-.12);
@@ -375,6 +384,8 @@ export function EstateBackdrop() {
       moon.intensity = MOONLIGHT * (.3 + .7 * air.moon.value);
       moonPane.color.setHex(0x62799a).multiplyScalar(.35 + .65 * air.moon.value);
       moonShafts.forEach(shaft => shaft.set(-WINDOW.width / 2, WINDOW.width / 2, .09 * air.moon.value));
+      // As wide as the door's gap. Gone before the visitor walks out of it on the other side.
+      warmShaft?.set(doorWidth * (Math.cos(hinge.rotation.y) - .5), doorWidth / 2, .15 * smoothstep(hinge.rotation.y, 0, .12) * (1 - smoothstep(loop.stride, .6, .9)));
       readGust();
       if (FEATURES.flicker) updateYardFlames(air.time.value);
       if (FEATURES.heightFog) updateYardAir(scene.fog as THREE.FogExp2);
@@ -517,7 +528,7 @@ export function EstateBackdrop() {
       instanceBatches.forEach(batch=>batch.dispose());
       geometries.forEach(geo=>geo.dispose());materials.forEach(material=>material.dispose());masonry.dispose();sky.dispose();noise.dispose();detail?.dispose();
       bakedLight.forEach(texture=>texture.dispose());groundwork.dispose();decals?.dispose();doorShade.dispose();surroundings?.dispose();cardTexture.dispose();
-      lensPass?.dispose();renderer.dispose();canvas.remove();still?.remove();delete element.dataset.ready;
+      rain.dispose();moonShafts.forEach(shaft=>shaft.dispose());warmShaft?.dispose();mirror?.dispose();lensPass?.dispose();renderer.dispose();canvas.remove();still?.remove();delete element.dataset.ready;
     };
   },[]);
   return <div className="estate-world" aria-hidden="true"><div className="estate-world-stage" ref={host}><div className="loop-vignette" ref={vignette}/></div></div>;

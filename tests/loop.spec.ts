@@ -19,11 +19,11 @@ declare global { interface Window { __loop: Probe; __far?: [number, number, bool
 /** Floor centre of the back door, and the same point in the courtyard (scene/loopDirector.ts). */
 const HALL_DOOR = [-5.85, .12, -101.7], YARD_DOOR = [0, 0, 7.7];
 
-async function open(page: Page) {
+async function open(page: Page, query = "") {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error" && !/Failed to load resource|net::|maps|_vercel/i.test(message.text())) errors.push(message.text()); });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/" + query, { waitUntil: "domcontentloaded" });
   await page.locator(".multiverse-skip").click({ timeout: 15_000 }).catch(() => {});
   await page.waitForFunction(() => !!window.__loop?.hall && !!document.querySelector(".asylum-canvas-ready") && !document.querySelector(".envi9")!.hasAttribute("inert"), null, { timeout: 45_000 });
   return errors;
@@ -121,6 +121,15 @@ test("the doorway stays a hole in the hall canvas", async ({ page }) => {
     const pixel = await doorwayPixel(page);
     console.log("hole", exit, pixel);
     expect.soft(pixel[3], `alpha at ${exit}`).toBe(0);
+  }
+});
+
+test("without halos and light shafts the doorway holds no colour at all", async ({ page }) => {
+  await open(page, "?arkham=-bloom,-lightShafts");
+  await toHallEnd(page);
+  for (const exit of [.6, .7, .8]) {
+    await toExit(page, exit, 6);
+    expect.soft(await doorwayPixel(page), `pixel at ${exit}`).toEqual([0, 0, 0, 0]);
   }
 });
 

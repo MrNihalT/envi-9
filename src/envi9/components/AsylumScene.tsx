@@ -26,7 +26,11 @@ import { createAmbientClock } from "../scene/ambientClock";
 import { ENTRANCE, groundMist } from "../scene/groundMist";
 import { addAir, updateHallAir } from "../scene/airFog";
 import { addHallFlames, hallFlames, updateHallFlames } from "../scene/flicker";
+import { createShaft } from "../scene/lightShafts";
+import { waxMaterial } from "../scene/translucency";
 import { createCobwebs, readGust } from "../scene/wind";
+import { MOON } from "../scene/estateLayout";
+import { air } from "../scene/storm";
 import { createParticles } from "../scene/particles";
 import { createPuddles, REFLECTED } from "../scene/puddles";
 import { createBloom } from "../scene/bloom";
@@ -34,7 +38,7 @@ import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR as BACK_DOOR, loop, measured, onTick, worlds, YARD_WALK } from "../scene/loopDirector";
 import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
-import { addDoorWeather, doorAngle, DOORWAY } from "../scene/doorLight";
+import { addDoorWeather, doorAngle, DOORWAY, underDoor } from "../scene/doorLight";
 import { hallSurroundings } from "../scene/roomLight";
 import { createRoomCulling } from "../scene/roomCulling";
 import { mergeScenery } from "../scene/mergeScenery";
@@ -1427,6 +1431,12 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   if (decals) scene.add(decals.mesh);
   const cobwebs = FEATURES.wind ? createCobwebs(mobile) : null;
   if (cobwebs) scene.add(cobwebs.mesh);
+  // The cold blade of light: exactly as wide as the gap the door leaves for the moon.
+  const blade = FEATURES.lightShafts ? createShaft({
+    middle: new THREE.Vector3(DOORWAY.left + DOORWAY.width / 2, DOORWAY.height / 2, DOORWAY.z + .12), across: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0), into: new THREE.Vector3(0, 0, 1),
+    halfWidth: DOORWAY.width / 2, halfHeight: DOORWAY.height / 2, ray: new THREE.Vector3(...MOON).negate(), depth: DOORWAY.height * -MOON[2] / MOON[1], floor: .16, color: 0x9fc3d8, opacity: 0, entered: true, wall: -8.35,
+  }) : null;
+  if (blade) scene.add(blade.mesh);
   // Punch through the hall framebuffer. The physical jamb and door leaf
   // depth-test this opening against the live courtyard canvas underneath.
   // Black, without fog or tone mapping: any colour here is added to the courtyard as glare, even at alpha 0.
@@ -1729,11 +1739,13 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     particles?.update(camera);
     puddles?.update(camera);
     readGust();
+    underDoor.value = worlds.yard?.ready() ? THREE.MathUtils.smoothstep(loop.exit, .1, .32) : 0;
     if (cobwebs) { cobwebs.mesh.visible = camera.position.z < -60; cobwebs.time.value = driftClock?.time.value ?? 0; }
     if (FEATURES.flicker) { updateHallFlames(driftClock?.time.value ?? 0); flaming.forEach(({ light, base, flame }) => { light.intensity = base * hallFlames.value[flame]; }); }
     if (FEATURES.heightFog) updateHallAir();
     // Behind the visitor by the time they stand in the doorway.
     const angle = doorAngle.value, lit = DOORWAY.width * (Math.cos(angle) + MOON[0] / MOON[2] * Math.sin(angle));
+    blade?.set(Math.max(0, lit) - DOORWAY.width / 2, DOORWAY.width / 2, .1 * air.moon.value * THREE.MathUtils.smoothstep(angle, 0, .1) * THREE.MathUtils.smoothstep(camera.position.z, DOORWAY.z + .6, DOORWAY.z + 4));
   };
   /** Moves the drifting effects on; true when that needs a new frame. */
   const drift = (time: number) => driftClock?.tick(time, !!mist?.mesh.visible || !!particles?.visible) ?? false;

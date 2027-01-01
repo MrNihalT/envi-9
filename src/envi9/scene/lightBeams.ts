@@ -17,7 +17,7 @@ export function addOverSky(material: THREE.Material) {
 }
 
 /** Breaks up the slow gradients, which would otherwise show as bands in the dark. */
-const DITHER = /* glsl */`
+export const DITHER = /* glsl */`
 float dither() { return fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5; }
 `;
 
