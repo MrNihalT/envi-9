@@ -40,7 +40,7 @@ export type EstateLook = {
   moss?: boolean;
   /** Repeats of the colour picture per metre. Laid on in world space, because boxes stretch their own coordinates. */
   mapScale?: number;
-  /** The cards: light comes through thin material */
+  /** Cards and stains: no rain on them and no shade at the foot */
   plain?: boolean;
   /** Lantern glass: as bright as its own flame */
   glass?: boolean;

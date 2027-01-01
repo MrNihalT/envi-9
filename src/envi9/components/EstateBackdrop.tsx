@@ -232,7 +232,7 @@ export function EstateBackdrop() {
     const instanceBatches: THREE.InstancedMesh[] = [], standing: THREE.Object3D[] = [sky.mesh, hinge];
     const batches = new Map<string, THREE.Mesh[]>();
     for (const object of scene.children) {
-      if (!(object instanceof THREE.Mesh)) continue;
+      if (!(object instanceof THREE.Mesh) || object === sky.mesh || object === portal || object === groundwork.floor) continue;
       const key = object.geometry.id + ":" + (object.material as THREE.Material).id;
       const list = batches.get(key) ?? [];
       list.push(object);batches.set(key,list);
@@ -317,6 +317,7 @@ export function EstateBackdrop() {
     const cardTexture=new THREE.CanvasTexture(face);cardTexture.colorSpace=THREE.SRGBColorSpace;
     const cardMaterial=new THREE.MeshStandardMaterial({map:cardTexture,side:THREE.DoubleSide,roughness:.9});
     addEstateLook(cardMaterial, { lamps: lampCount, plain: true });
+    if (FEATURES.translucency) addTranslucency(cardMaterial, .25);
     materials.add(cardMaterial);
     const cardGeometry=new THREE.PlaneGeometry(.37,.53);geometries.add(cardGeometry);
     const cards=Array.from({length:6},()=>place(cardGeometry,cardMaterial,0,0,0));

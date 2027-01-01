@@ -1574,7 +1574,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
       if (damaged && angle === Math.PI / 2) continue;
       const x = Math.cos(angle) * 1.1, depth = z + Math.sin(angle) * 1.1;
       cylinder(x, damaged ? 8.78 : 8.98, depth, .17, .07, damaged ? corridorTrim : brass);
-      const candle = cylinder(x, damaged ? 8.94 : 9.2, depth, .075, damaged ? .18 : .35, damaged ? deadLamp : lampMaterial);
+      const candle = cylinder(x, damaged ? 8.94 : 9.2, depth, .075, damaged ? .18 : .35, damaged ? deadLamp : wax);
       if (damaged) candle.rotation.z = angle === 0 ? .28 : -.18;
     }
     if (!damaged) {
