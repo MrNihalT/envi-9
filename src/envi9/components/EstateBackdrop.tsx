@@ -59,7 +59,9 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
       return mesh;
     };
     // Original cloister: stone buttresses, lancet arches, iron tracery and warm lanterns.
-    box(0,-.25,-23,32,.5,77,ground);
+    // Carry the floor beyond the return portal. At the old far edge (-61.5)
+    // downward camera rays missed the stone and sampled the sunset sky.
+    box(0,-.25,-28,32,.5,87,ground);
     for (const side of [-1,1]) {
       box(side * 10.7,4.2,-23,.7,8.4,76,stone);
       box(side * 10.25,.45,-23,1,.9,76,trim);
@@ -92,8 +94,19 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
       panel(1.4,y,.15,2.24,1.68,.08,iron);
     }
     panel(2.44,2.1,.21,.33,.09,.15,trim);
+    // Shallow joints give the walking surface depth as the door swings past.
+    for (let row = 0; row < 9; row++) {
+      const z = frontZ + 1.5 - row * 1.05;
+      for (const side of [-1, 1]) {
+        box(side * .7, .025, z, 1.38, .05, 1.03, trim);
+      }
+    }
+    const thresholdLight = new THREE.PointLight(0xedc18e, 10, 8);
+    thresholdLight.position.set(.9, 2.7, endZ);
+    scene.add(thresholdLight);
+
     // Clear just the end of the passage to reveal the live entrance underneath.
-    const opening = new THREE.MeshBasicMaterial({transparent:true, opacity:0, blending:THREE.NoBlending});
+    const opening = new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0, premultipliedAlpha:true, fog:false, toneMapped:false, blending:THREE.NoBlending });
     materials.add(opening);
     const portal = box(0,2.2,endZ-2.8,2.85,4.45,.1,opening);
     portal.visible = false;
@@ -172,6 +185,9 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
     scene.add(new THREE.HemisphereLight(0x90b9e3,0x3a302d,2.4));
     const moon=new THREE.DirectionalLight(0x9bbde8,2.6);
     moon.position.set(-9,16,7);scene.add(moon);
+    const doorLight = new THREE.PointLight(0xffc998, 26, 7);
+    doorLight.position.set(-1.4, 3.8, frontZ + 1.6);
+    scene.add(doorLight);
     const lamps=[-1,1].map(side=>{
       const light=new THREE.PointLight(0xffb96b,36,15,1.8);
       light.position.set(side*8.1,3.5,0);scene.add(light);return light;
@@ -225,29 +241,28 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
     const cards=Array.from({length:6},()=>place(cardGeometry,cardMaterial,0,0,0));
 
     let frame=0,visible=false,last=0,progress=0;
-    let journey: { start:number; from:THREE.Vector3; resolve:()=>void } | null = null;
+    let journey: { start:number; from:THREE.Vector3; rotation:THREE.Quaternion; arrive:(()=>void) | null; resolve:()=>void } | null = null;
     const finish = () => {
       if (!journey) return;
       element.append(renderer.domElement);
       renderer.domElement.classList.remove("estate-passage-canvas");
+      renderer.domElement.style.removeProperty("opacity");
+      camera.fov = 58; resize();
       portal.visible = false; hinge.rotation.y = 0;
       journey.resolve(); journey = null;
     };
     passage.current = arrive => {
       if (!element.dataset.ready || renderer.getContext().isContextLost()) { arrive(); return Promise.resolve(); }
       return new Promise<void>(resolve => {
-        journey = { start:performance.now(), from:wallCamera.position.clone(), resolve };
+        journey = { start:performance.now(), from:camera.position.clone(), rotation:camera.quaternion.clone(), arrive, resolve };
         document.body.append(renderer.domElement);
         renderer.domElement.classList.add("estate-passage-canvas");
+        renderer.domElement.style.opacity = "0";
         portal.visible = true;
-        arrive();
         sync();
       });
     };
-    const footerGate = directory.querySelector<HTMLElement>(".estate-return");
-    const wallCamera = new THREE.PerspectiveCamera(39, 1, .1, 95);
-    wallCamera.position.set(0, 2.4, frontZ + 8);
-    wallCamera.lookAt(0, 2.4, frontZ);
+    let hallCanvas = document.querySelector<HTMLCanvasElement>(".asylum-canvas");
     const resize=()=>{
       const width=element.clientWidth,height=element.clientHeight;
       if(!width||!height)return;
@@ -260,24 +275,50 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
       if(time-last<1000/30)return;
       last=time;
       const bounds=directory.getBoundingClientRect();
-      element.style.clipPath = bounds.top > 1
-        ? "var(--exit-aperture, inset(50%))"
-        : "none";
+      // Let the hall renderer itself mask the courtyard while its door opens.
+      // Once the visitor is through, the same canvas resumes its sticky position.
+      hallCanvas ??= document.querySelector<HTMLCanvasElement>(".asylum-canvas");
+      element.style.visibility = bounds.top > element.clientHeight ? "hidden" : "";
+      const inHall = !journey && bounds.top > element.clientHeight && hallCanvas?.parentElement;
+      if (inHall && renderer.domElement.parentElement !== inHall) {
+        inHall.insertBefore(renderer.domElement, hallCanvas);
+        renderer.domElement.classList.add("courtyard-through-door");
+      } else if (!inHall && !journey && renderer.domElement.parentElement !== element) {
+        renderer.domElement.classList.remove("courtyard-through-door");
+        element.append(renderer.domElement);
+      }
       const target=THREE.MathUtils.clamp(-bounds.top/Math.max(1,bounds.height-innerHeight),0,1);
       progress=THREE.MathUtils.lerp(progress,target,.08);
       const z = 6 - progress * 52;
       const sway=Math.sin(progress*Math.PI*2)*1.5;
       camera.position.set(sway,3.7,z);
       camera.lookAt(sway*.25,6.7,z-21);
+      // Frame the real doorway low in the same view used behind the footer.
+      const landing = THREE.MathUtils.smoothstep(target,.9,1);
+      if (landing && !journey) {
+        const distance = camera.position.z - frontZ;
+        const sillPitch = Math.atan2(-camera.position.y, distance);
+        const screenOffset = .94; // keep the sill just above the bottom edge
+        const pitch = sillPitch + Math.atan(screenOffset * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, pitch, landing);
+      }
       if (journey) {
-        const t = THREE.MathUtils.clamp((time - journey.start) / 1850, 0, 1);
+        const elapsed = time - journey.start;
+        const reveal = THREE.MathUtils.smoothstep(elapsed, 0, 360);
+        renderer.domElement.style.opacity = String(reveal);
+        if (reveal === 1 && journey.arrive) {
+          journey.arrive();
+          journey.arrive = null;
+        }
+        const t = THREE.MathUtils.clamp((elapsed - 360) / 1900, 0, 1);
         const walk = THREE.MathUtils.smootherstep(t, 0, 1);
-        hinge.rotation.y = 1.55 * THREE.MathUtils.smoothstep(t, .1, .66);
+        hinge.rotation.y = 1.55 * THREE.MathUtils.smoothstep(t, .14, .72);
         camera.position.copy(journey.from);
         camera.position.x *= 1-walk;
         camera.position.y = THREE.MathUtils.lerp(journey.from.y, 2.2, walk);
         camera.position.z = THREE.MathUtils.lerp(journey.from.z, endZ-2.45, walk);
-        camera.lookAt(0, THREE.MathUtils.lerp(2.4,2.2,THREE.MathUtils.smoothstep(t,0,.45)),camera.position.z-21);
+        camera.lookAt(0, 2.2, endZ-4);
+        camera.quaternion.slerp(journey.rotation, 1-THREE.MathUtils.smoothstep(t,0,.58));
         if (t === 1) { finish(); return; }
       }
       lamps.forEach((light,i)=>{light.position.z=z-6-(i*4);});
@@ -296,23 +337,6 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
         card.rotation.set(t*Math.PI*2+i,t*Math.PI*1.7,i+t*3);
       });
       renderer.render(scene,camera);
-      // Frame the actual far wall in the compact footer opening. Its full area is
-      // the accessible return control; the walk begins at this same camera pose.
-      if (!journey && footerGate) {
-        const gate = footerGate.getBoundingClientRect();
-        const stage = element.getBoundingClientRect();
-        if (gate.top < stage.bottom && gate.bottom > stage.top && gate.height > 0) {
-          wallCamera.aspect = gate.width / gate.height;
-          wallCamera.updateProjectionMatrix();
-          const y = stage.bottom - gate.bottom;
-          renderer.setViewport(0, y, gate.width, gate.height);
-          renderer.setScissor(0, y, gate.width, gate.height);
-          renderer.setScissorTest(true);
-          renderer.render(scene, wallCamera);
-          renderer.setScissorTest(false);
-          renderer.setViewport(0, 0, stage.width, stage.height);
-        }
-      }
       element.dataset.ready="true";
     };
     const sync=()=>{if((visible || journey)&&!document.hidden&&!frame)frame=requestAnimationFrame(render);};

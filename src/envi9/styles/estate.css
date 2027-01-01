@@ -223,12 +223,11 @@
   font:600 1rem/1.25 "Cinzel",Georgia,serif; text-decoration:none; cursor:pointer;
 }
 .estate-return {
-  display:grid; place-items:center; padding:.8rem 1rem; border-top:1px solid #72614c;
-  background:linear-gradient(90deg,#10191deb,transparent 50%,#10191deb),url("/images/story/arkham-gate-cinematic.webp") center 48% / cover;
+  display:grid; place-items:center; padding:.8rem 1rem; background:transparent;
 }
 .estate-return button { background:#10191ded; padding:.45rem 1rem .45rem .5rem; }
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) .site-finale {
-  background:linear-gradient(100deg,#0b131ae6,#101920b0);
+  background:linear-gradient(to bottom,#0c141cde 0%,#0c141cda 65%,#0c141ca6 87%,#0c141c75 100%);
 }
 .envi9 .finale-base { padding-block:1rem; }
 @media(prefers-reduced-motion:reduce){
@@ -238,7 +237,9 @@
 
 /* Extend the existing sticky courtyard through the last stride inside the hall. */
 .estate-world { top:-200svh; }
-.estate-world-stage { clip-path:inset(50%); }
+.courtyard-through-door { position:absolute; inset:0; width:100%; height:100%; visibility:hidden; pointer-events:none; }
+.asylum-world[data-entering-courtyard] .courtyard-through-door { visibility:visible; }
+.asylum-world[data-through-exit] :is(.asylum-canvas,.asylum-world-vignette) { opacity:0; }
 #hall[data-leaving] .hall-gallery-frame { visibility:hidden; }
 /* Keep the same courtyard canvas visible while the page returns beneath the doorway. */
 canvas.estate-passage-canvas { position:fixed; inset:0; width:100vw; height:100svh; z-index:2147483600; pointer-events:none; }
@@ -251,3 +252,6 @@ canvas.estate-passage-canvas { position:fixed; inset:0; width:100vw; height:100s
   display:flex; width:100%; height:100%; justify-content:flex-end; align-items:flex-end;
   padding:.65rem 1rem; border:0; background:transparent; text-shadow:0 1px 4px #000,0 1px 8px #000;
 }
+
+/* Only the physical entrance is visible through the open door. */
+body:has(> .estate-passage-canvas) :is(.asylum-hero-layout,.arkham-hero-bottom,.site-header) { visibility:hidden; }

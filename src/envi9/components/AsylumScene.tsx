@@ -1397,12 +1397,13 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     box(exitWidth / 2, y, .14, 2.1, 1.68, .05, iron, exitDoor);
   }
   box(2.36, 2.38, .2, .36, .11, .17, brass, exitDoor);
-  const viewMap = textureLoader.load("/images/story/arkham-hall-cinematic.webp");
-  viewMap.colorSpace = THREE.SRGBColorSpace;
-  posterTextures.push(viewMap);
-  const exitView = new THREE.MeshBasicMaterial({ map: viewMap, toneMapped: false });
-  materials.push(exitView);
-  box(exitX, 3.5, -105.5, 12, 7, .1, exitView);
+  // Punch through the hall framebuffer. The physical jamb and door leaf
+  // depth-test this opening against the live courtyard canvas underneath.
+  const opening = new THREE.MeshBasicMaterial({ transparent:true, opacity:0, blending:THREE.NoBlending });
+  materials.push(opening);
+  const portal = box(exitX, 3.3, -104.9, 11, 7, .04, opening);
+  portal.castShadow = false;
+
   box(exitX, 5.48, -101.6, .75, .16, .22, lampMaterial);
   box(0, mainFrameY, -101.5, mainFrameWidth + .18, mainFrameHeight + .18, .22, iron);
   // One aged surface runs behind every file on each side of the hall, opened for the wing doorways.
@@ -1847,14 +1848,6 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const hallCamPos = new THREE.Vector3();
     const hallLookDir = new THREE.Vector3();
     const hallLookTarget = new THREE.Vector3();
-    const directory = document.querySelector<HTMLElement>(".estate-directory");
-    const portalPoint = new THREE.Vector3();
-    // Project the opening past the swinging leaf into the courtyard canvas.
-    // Both cameras fill the viewport until the event cards scroll over it.
-    const screenPoint = (x: number, y: number, z: number) => {
-      portalPoint.set(x, y, z).project(camera);
-      return ((portalPoint.x + 1) * 50).toFixed(2) + "% " + ((1 - portalPoint.y) * 50).toFixed(2) + "%";
-    };
     const yAxis = new THREE.Vector3(0, 1, 0);
     let disposed = false;
     let sceneVisible = false;
@@ -2128,20 +2121,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       previousCamera.copy(current);
       hasCameraPose = true;
       camera.lookAt(target);
-      if (state.exitProgress > .34) {
-        camera.updateMatrixWorld();
-        const hinge = model.exitDoor.position;
-        const nearX = hinge.x + 2.8 * Math.cos(model.exitDoor.rotation.y);
-        const nearZ = hinge.z - 2.8 * Math.sin(model.exitDoor.rotation.y);
-        const farX = hinge.x + 2.8 - .1;
-        const aperture = current.z <= hinge.z + .25 ? "inset(0)" : "polygon(" + [
-          screenPoint(nearX, 5, nearZ), screenPoint(farX, 5, hinge.z),
-          screenPoint(farX, .1, hinge.z), screenPoint(nearX, .1, nearZ),
-        ].join(",") + ")";
-        directory?.style.setProperty("--exit-aperture", aperture);
-      } else if (directory?.style.getPropertyValue("--exit-aperture")) {
-        directory.style.removeProperty("--exit-aperture");
-      }
+      element.toggleAttribute("data-entering-courtyard", state.exitProgress > .15);
+      element.toggleAttribute("data-through-exit", current.z < -101.8 && state.exitProgress > .7);
       hall.toggleAttribute("data-leaving", state.exitProgress > .12);
       const posterActive = progress > .98 && !inWing();
       const tabIndex = posterActive ? 0 : -1;

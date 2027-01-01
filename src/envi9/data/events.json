@@ -202,7 +202,19 @@
       "registrationUrl": "https://airtable.com/appNKSxKvmCPzBWTG/pagl2x5Klah1yr2fc/form",
       "organizer": "",
       "contact": "",
-      "payment": null
+      "payment": null,
+      "coordinators": [
+        {
+          "name": "Anfal",
+          "phone": "+91 97466 56594",
+          "whatsapp": "https://wa.me/919746656594?text=Hi%20Anfal%2C%20I%20have%20a%20query%20regarding%20Jester%E2%80%99s%20Judgement.%20Could%20you%20please%20help%20me%20with%20it%3F"
+        },
+        {
+          "name": "Amrithesh",
+          "phone": "+91 90202 60199",
+          "whatsapp": "https://wa.me/919020260199?text=Hi%20Amrithesh%2C%20I%20have%20a%20query%20regarding%20Jester%E2%80%99s%20Judgement.%20Could%20you%20please%20help%20me%20with%20it%3F"
+        }
+      ]
     },
     {
       "id": "vibe-coding",
@@ -263,7 +275,19 @@
       "registrationUrl": "https://airtable.com/appsAOAaDbowBqZAt/pagTteI8yhdzKWNQv/form",
       "organizer": "",
       "contact": "",
-      "payment": null
+      "payment": null,
+      "coordinators": [
+        {
+          "name": "Vyshnav",
+          "phone": "+91 98953 92352",
+          "whatsapp": "https://wa.me/919895392352?text=Hi%20Vyshnav%2C%20I%20have%20a%20query%20regarding%20Madsyntax.%20Could%20you%20please%20help%20me%20with%20it%3F"
+        },
+        {
+          "name": "Noel Paul",
+          "phone": "+91 85907 43101",
+          "whatsapp": "https://wa.me/918590743101?text=Hi%20Noel%20Paul%2C%20I%20have%20a%20query%20regarding%20Madsyntax.%20Could%20you%20please%20help%20me%20with%20it%3F"
+        }
+      ]
     },
     {
       "id": "ad-poster-making",
@@ -274,22 +298,22 @@
       "preview": false,
       "completed": false,
       "day": 2,
-      "time": "3 hours",
-      "venue": "TBA",
-      "fee": "₹100 per head",
+      "time": "9:00 AM (3 hrs)",
+      "venue": "St. Mary’s Computer Lab",
+      "fee": "₹100 per team",
       "poster": "/images/story/arkham-gate-cinematic.webp",
-      "eventPoster": "/images/events/posters/ad-poster-making.webp",
+      "eventPoster": "/images/events/posters/ad-poster-making.webp?v=20270101",
       "card": {
         "src": "/images/characters/penguin.webp",
         "focus": "48% 28%"
       },
       "hallPosters": [
         {
-          "src": "/images/events/posters/full/ad-poster-making-poster.webp",
+          "src": "/images/events/posters/full/ad-poster-making-poster.webp?v=20270101",
           "label": "Glitchvertise poster",
           "width": 1587,
           "height": 2245,
-          "previewSrc": "/images/events/posters/ad-poster-making.webp"
+          "previewSrc": "/images/events/posters/ad-poster-making.webp?v=20270101"
         },
         {
           "src": "/images/events/posters/full/ad-poster-making-rules.webp",
@@ -556,11 +580,11 @@
       },
       "hallPosters": [
         {
-          "src": "/images/events/posters/full/efootball-poster.webp",
+          "src": "/images/events/posters/full/efootball-poster.webp?v=20270101",
           "label": "Efootball Tournament poster",
-          "width": 1587,
-          "height": 2245,
-          "previewSrc": "/images/events/posters/efootball.webp"
+          "width": 1382,
+          "height": 1843,
+          "previewSrc": "/images/events/posters/efootball.webp?v=20270101"
         }
       ],
       "comic": {
@@ -593,7 +617,20 @@
       "organizer": "",
       "contact": "",
       "payment": null,
-      "eventPoster": "/images/events/posters/efootball.webp"
+      "eventPoster": "/images/events/posters/efootball.webp?v=20270101",
+      "coordinators": [
+        {
+          "name": "Gowtham",
+          "phone": "+91 62382 99938",
+          "whatsapp": "https://wa.me/916238299938?text=Hi%20Gowtham%2C%20I%20have%20a%20query%20regarding%20Efootball%20Tournament.%20Could%20you%20please%20help%20me%20with%20it%3F"
+        },
+        {
+          "name": "Akash",
+          "phone": "+91 79948 46275",
+          "whatsapp": "https://wa.me/917994846275?text=Hi%20Akash%2C%20I%20have%20a%20query%20regarding%20Efootball%20Tournament.%20Could%20you%20please%20help%20me%20with%20it%3F"
+        }
+      ],
+      "preEventDate": "January 7–9, 2027"
     },
     {
       "id": "ctf-last-laugh",

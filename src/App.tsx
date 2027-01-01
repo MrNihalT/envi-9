@@ -96,8 +96,7 @@ function FestivalPage() {
             <PastEvents />
             <Coordinators />
             <Sponsors />
-            <SiteFooter />
-            <EstateReturn passage={returnPassage} />
+            <SiteFooter><EstateReturn passage={returnPassage} /></SiteFooter>
             </div>
           </main>
         </div>

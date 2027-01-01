@@ -24,7 +24,7 @@ const developers = crew.map(member => member.ext.title);
 const listNames = (names: string[]) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** Site footer: links, location and credits. */
-export function SiteFooter() {
+export function SiteFooter({ children }: { children: import("react").ReactNode }) {
   return <footer role="contentinfo" id="info" className="site-finale" aria-label="ENVI 9 site footer">
     <div className="wrap finale-columns">
       <section className="finale-col finale-brand" aria-label="About ENVI 9">
@@ -59,5 +59,6 @@ export function SiteFooter() {
       {developers.length > 0 && <p>Website by {listNames(developers).replace(/\.?$/, ".")}</p>}
       <a className="finale-top" href="#top">Back to top <ArrowUp size={15} aria-hidden="true"/></a>
     </div>
+    {children}
   </footer>;
 }
