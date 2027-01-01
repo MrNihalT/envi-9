@@ -68,6 +68,14 @@ const defaults = {
   flicker: true,
   /** Light coming through paper, wax and leaves. */
   translucency: true,
+  /** Slight contrast and cool shadows in the shared tone curve, the same everywhere. */
+  baseGrade: true,
+  /** Eyes that take a moment to get used to the night behind the back door (not on phones). */
+  eyeAdaptation: true,
+  /** Each place's own colours, blended in the doorways (not on phones). */
+  placeGrade: true,
+  /** Fine noise in the dark gradients from the back door to the far one (not on phones). */
+  filmGrain: true,
 };
 
 export type SceneFeature = keyof typeof defaults;
