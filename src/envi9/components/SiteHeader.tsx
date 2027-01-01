@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Menu, Spade, X } from "lucide-react";
+import { onPhase } from "../scene/loopDirector";
 
 const links = [
   { href: "#hall", label: "Experience" },
@@ -27,7 +28,9 @@ export function SiteHeader() {
       if (visible[0]?.target.id) setActiveHash(`#${visible[0].target.id}`);
     }, { rootMargin: "-20% 0px -55% 0px", threshold: [0, 0.15, 0.4] });
     sections.forEach(section => observer.observe(section));
-    return () => observer.disconnect();
+    // The front belongs to no link, on the first visit and after every lap.
+    const stop = onPhase(phase => { if (phase === "front") setActiveHash(""); });
+    return () => { observer.disconnect(); stop(); };
   }, []);
 
   useEffect(() => {
