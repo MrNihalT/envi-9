@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
 import { createDuskSky } from "../scene/duskSky";
+import { air, stormNoise, startStorm } from "../scene/storm";
 import { FEATURES } from "../scene/features";
 import { createLensPass } from "../scene/lensPass";
 import { ANTIALIAS, onQuality, quality } from "../scene/quality";
@@ -34,7 +35,7 @@ export function EstateBackdrop() {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x101923);
     // A dome, not a flat picture: it turns with the camera, so the yard has depth through the doorway.
-    const sky = createDuskSky();
+    const noise = stormNoise(), sky = createDuskSky(FEATURES.stormSky ? noise : null);
     scene.add(sky.mesh);
     scene.fog = new THREE.FogExp2(0x101923, .035);
     const camera = new THREE.PerspectiveCamera(58, 1, .1, 95);
@@ -406,6 +407,7 @@ export function EstateBackdrop() {
     void prepare();
 
     const disconnect = [
+      startStorm(),
       connectWorld("yard", {
         ready: () => ready && !lost,
         failed: () => lost,

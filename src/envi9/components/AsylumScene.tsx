@@ -2133,6 +2133,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (exteriorPlate && exteriorFade !== previousExteriorFade) {
         previousExteriorFade = exteriorFade;
         exteriorPlate.style.opacity = String(1 - exteriorFade);
+        // Out of sight, the drifting clouds need no drawing either.
+        exteriorPlate.style.visibility = exteriorFade >= 1 ? "hidden" : "";
         exteriorPlate.style.transform = `scale(${1 + .15 * exteriorFade})`;
       }
       element.classList.toggle("asylum-world-interactive", progress > .98);
@@ -2562,7 +2564,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
   }, { scope: host, dependencies: [reducedMotion], revertOnUpdate: true });
 
   return <div className="asylum-world" ref={host} aria-hidden="true">
-    <div className="asylum-exterior-plate" />
+    <div className="asylum-exterior-plate">{FEATURES.stormSky && <i className="asylum-clouds" />}</div>
     <canvas key={reducedMotion ? "still" : "live"} ref={canvas} className="asylum-canvas" role="button" tabIndex={-1} aria-label="Open wall poster details" />
     <div className="asylum-world-vignette" ref={scrim} />
     <div className="loop-vignette" ref={vignette} />

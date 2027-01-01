@@ -38,6 +38,20 @@ const defaults = {
   qualityTiers: true,
   /** Smooth edges in the courtyard as well as in the hall. */
   edgeSmoothing: true,
+  /** Something for iron, brass and wet stone to reflect, in both worlds. */
+  surroundings: true,
+  /** Cobbles and courtyard walls whose wetness, moss and soot follow the weather, and a hall floor that gets damp near the back door. */
+  weatheredStone: true,
+  /** Stains, rust, moss and one muddy trail that runs through the back door. */
+  decals: true,
+  /** Real depth between the cobbles (sharpest tier only). */
+  parallaxCobbles: true,
+  /** Fixed lantern light, moon shadows and corner shading in the courtyard, baked by scripts/bake-estate-light.mjs. Off: the old travelling lamps. */
+  bakedCourtyard: true,
+  /** A moving storm sky over the courtyard that clears into the front's sunset, and a thin cloud layer at the front. */
+  stormSky: true,
+  /** Moonlight through three barred windows, and the back door's shadow sweeping over the hall floor. */
+  moonPatches: true,
 };
 
 export type SceneFeature = keyof typeof defaults;
