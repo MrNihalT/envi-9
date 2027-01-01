@@ -99,7 +99,7 @@ export function EstateBackdrop() {
     };
     const bakedLight = [baked("light-floor"), baked("light-wall-west"), baked("light-wall-east")] as const;
     const groundwork = createEstateGround(scene, {
-      phone, noise, stone, baked: FEATURES.bakedCourtyard, weathered,
+      mirror, ripples: !phone && FEATURES.ripples, sheen: !reflective, phone, noise, stone, baked: FEATURES.bakedCourtyard, weathered,
       parallax: !phone && FEATURES.parallaxCobbles && quality.tier === "high", floorLight: bakedLight[0], wallLight: [bakedLight[1], bakedLight[2]],
     });
     const place = (geo: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {

@@ -58,6 +58,8 @@ const defaults = {
   lightShafts: true,
   /** Rain and floating dust in the courtyard, both moved by the graphics chip, and the sound of it. */
   rain: true,
+  /** Rings where drops land on standing water (not on phones). */
+  ripples: true,
   /** One gust through the back door for cobwebs and dust, and trees that sway at the front. */
   wind: true,
   /** Flames that are never quite still, lanterns that gutter in the gust, and one that is failing. */

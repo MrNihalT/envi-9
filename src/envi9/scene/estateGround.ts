@@ -3,6 +3,7 @@ import { seeded } from "./asylumTextures";
 import { YARD } from "./estateLayout";
 import { addEstateLook } from "./estateSurface";
 import { patchMaterial } from "./materialPatch";
+import { air } from "./storm";
 
 /** One tile of cobbles covers this many metres. */
 const TILE = 2;
@@ -77,8 +78,21 @@ const COBBLE_HEAD = /* glsl */`
 varying vec3 vPaint;
 uniform sampler2D cobbles;
 uniform sampler2D stormNoise;
-vec4 cobble; vec2 cobbleAt; float soaked, standing, joint;
+vec4 cobble; vec2 cobbleAt; vec2 rings = vec2( 0.0 ); float soaked, standing, joint;
 const float COBBLE_DEPTH = 0.035;
+#ifdef RIPPLES
+  uniform float airTime;
+  vec2 scatter( vec2 cell ) { vec3 p = fract( cell.xyx * vec3( 0.1031, 0.103, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.xx + p.yz ) * p.zy ); }
+  /** One drop per cell at a time: a ring that grows for 0.8 s and fades. Returns the slope of the water. */
+  vec2 ringsAt( vec2 at, float cell, float shift ) {
+    vec2 id = floor( at / cell ), inCell = fract( at / cell );
+    float beat = airTime / 0.8 + scatter( id + shift ).x * 13.0, age = fract( beat );
+    vec2 chance = scatter( id + floor( mod( beat, 512.0 ) ) * vec2( 7.13, 3.71 ) + shift );
+    vec2 off = inCell - ( 0.3 + 0.4 * chance );
+    float reach = length( off ), front = ( reach - age * 0.3 ) * 34.0;
+    return off / max( reach, 1e-3 ) * sin( front ) * exp( -front * front * 0.16 ) * ( 1.0 - age ) * ( 1.0 - age ) * step( chance.x * 0.5 + chance.y * 0.5, 0.25 + 0.5 * storm );
+  }
+#endif
 `;
 const COBBLE_COLOUR = /* glsl */`
 {
@@ -127,8 +141,18 @@ const COBBLE_NORMAL = /* glsl */`
   vec2 slope = ( cobble.gb - 0.502 ) * 1.5;
   // Water lies flat over the stones. Far away the slopes average out instead of sparkling.
   slope *= ( 1.0 - standing ) * ( 1.0 - 0.75 * smoothstep( 9.0, 34.0, length( vViewPosition ) ) );
+  #ifdef RIPPLES
+    // Proof that it rains right now. Farther off the rings would only shimmer.
+    float close = ( 1.0 - smoothstep( 7.0, 12.0, length( vViewPosition ) ) ) * storm;
+    if ( close > 0.01 ) {
+      rings = ( ringsAt( vPlace.xz, 0.5, 0.0 ) + 0.7 * ringsAt( vPlace.xz + 0.21, 0.33, 19.0 ) ) * close * max( standing, soaked * 0.3 );
+      slope += rings * 0.25;
+    }
+  #endif
   normal = normalize( ( viewMatrix * vec4( normalize( vec3( slope.x, 1.0, slope.y ) ), 0.0 ) ).xyz );
 }
+    vec2 at = spot.xy / spot.w + rings * 0.05 / max( 1.5, apart * 0.4 );
+    vec2 soft = vec2( 0.0012, 0.003 );
 `;
 const WALL_COLOUR = /* glsl */`
 {
@@ -139,15 +163,18 @@ const WALL_COLOUR = /* glsl */`
   // Trickles: narrow strands that start under the gutter.
   float strand = smoothstep( 0.5, 0.8, texture2D( stormNoise, vec2( vPlace.z * 0.21, vPlace.y * 0.012 ) ).g + vPaint.r * 0.25 );
   float soaked = smoothstep( 0.35, 0.95, vPaint.r * 0.75 + strand * 0.4 );
+  // Beads of water run down the strands while it rains.
+  float bead = smoothstep( 0.62, 0.8, texture2D( stormNoise, vec2( vPlace.z * 0.83, vPlace.y * 0.11 + airTime * 0.045 ) ).g ) * strand * storm;
+  soaked = min( 1.0, soaked + bead * 0.6 );
   diffuseColor.rgb *= mix( 1.0, 0.62, soaked );
-  roughnessFactor = mix( roughnessFactor, 0.5, soaked * 0.8 );
+  roughnessFactor = mix( mix( roughnessFactor, 0.5, soaked * 0.8 ), 0.2, bead );
 }
 `;
 
-export type GroundOptions = { phone: boolean; parallax: boolean; baked: boolean; weathered: boolean; floorLight: THREE.Texture; wallLight: [THREE.Texture, THREE.Texture]; noise: THREE.Texture; stone: THREE.MeshStandardMaterial };
+export type GroundOptions = { phone: boolean; parallax: boolean; baked: boolean; weathered: boolean; floorLight: THREE.Texture; wallLight: [THREE.Texture, THREE.Texture]; noise: THREE.Texture; stone: THREE.MeshStandardMaterial; ripples: boolean;
 
 /** Cobbled floor and the two long walls: their own fine meshes, painted by the weather and lit by the baked pictures. */
-export function createEstateGround(scene: THREE.Scene, { phone, parallax, baked, weathered, floorLight, wallLight, noise, stone }: GroundOptions) {
+export function createEstateGround(scene: THREE.Scene, { phone, parallax, baked, weathered, floorLight, wallLight, noise, stone, ripples, sheen, mirror }: GroundOptions) {
   const cobbles = cobbleTexture(phone ? 256 : 512), length = YARD.floorNear - YARD.floorFar, lamps = phone ? 2 : 4;
   const floorGeometry = new THREE.PlaneGeometry(YARD.wallX * 2, length, phone ? 14 : 28, phone ? 58 : 116).rotateX(-Math.PI / 2).translate(0, 0, (YARD.floorNear + YARD.floorFar) / 2);
   const bakeUv = (geometry: THREE.BufferGeometry, at: (x: number, y: number, z: number) => [number, number]) => {
@@ -161,7 +188,7 @@ export function createEstateGround(scene: THREE.Scene, { phone, parallax, baked,
   const floorMaterial = new THREE.MeshStandardMaterial({ color: 0x515a66, roughness: .9 });
   addEstateLook(floorMaterial, { lamps, ...(baked ? { baked: floorLight } : {}) });
   patchMaterial(floorMaterial, "cobbles", shader => {
-    Object.assign(shader.uniforms, { cobbles: { value: cobbles }, stormNoise: { value: noise } });
+    Object.assign(shader.uniforms, { cobbles: { value: cobbles }, stormNoise: { value: noise }, airTime: air.time, ...(mirror ? { mirrored: mirror.picture, mirrorMatrix: mirror.matrix } : {}) });
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\n" + PAINT_VERTEX[0]).replace("#include <begin_vertex>", "#include <begin_vertex>\n" + PAINT_VERTEX[1]);
     shader.fragmentShader = shader.fragmentShader
       .replace("varying vec3 vPlace;", COBBLE_HEAD + "varying vec3 vPlace;")
@@ -169,7 +196,7 @@ export function createEstateGround(scene: THREE.Scene, { phone, parallax, baked,
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n" + COBBLE_ROUGH)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + COBBLE_NORMAL);
   });
-  if (parallax) floorMaterial.defines = { ...floorMaterial.defines, PARALLAX: "" };
+  floorMaterial.defines = { ...floorMaterial.defines, ...(parallax ? { PARALLAX: "" } : {}), ...(ripples ? { RIPPLES: "" } : {}), ...(sheen ? { SHEEN: "" } : {}), ...(mirror ? { MIRROR: "" } : {}) };
   const floor = new THREE.Mesh(floorGeometry, floorMaterial);
   scene.add(floor);
 
@@ -180,10 +207,10 @@ export function createEstateGround(scene: THREE.Scene, { phone, parallax, baked,
     const material = new THREE.MeshStandardMaterial({ color: stone.color, map: stone.map, roughness: stone.roughness });
     addEstateLook(material, { lamps, ...(baked ? { baked: wallLight[index] } : {}) });
     if (weathered) patchMaterial(material, "walls", shader => {
-      shader.uniforms.stormNoise = { value: noise };
+      Object.assign(shader.uniforms, { stormNoise: { value: noise }, airTime: air.time });
       shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\n" + PAINT_VERTEX[0]).replace("#include <begin_vertex>", "#include <begin_vertex>\n" + PAINT_VERTEX[1]);
       shader.fragmentShader = shader.fragmentShader
-        .replace("varying vec3 vPlace;", "varying vec3 vPaint;\nuniform sampler2D stormNoise;\nvarying vec3 vPlace;")
+        .replace("varying vec3 vPlace;", "varying vec3 vPaint;\nuniform sampler2D stormNoise;\nuniform float airTime;\nvarying vec3 vPlace;")
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n" + WALL_COLOUR);
     });
     scene.add(new THREE.Mesh(geometry, material));
