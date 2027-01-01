@@ -30,6 +30,7 @@ import { createBloom } from "../scene/bloom";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR as BACK_DOOR, loop, measured, onTick, worlds, YARD_WALK } from "../scene/loopDirector";
+import { createRoomCulling } from "../scene/roomCulling";
 import { mergeScenery } from "../scene/mergeScenery";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
@@ -1737,9 +1738,11 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     ...wings.glowMaterials.map(material => ({ material, color: 0xffb468, strength: 1.5 })),
   ]) : null;
   bloom?.begin(raised);
+  const culling = FEATURES.roomCulling ? createRoomCulling(scene, [neighborhood.root], raised) : null;
+  if (culling) bloom?.beforeTagging(culling.showAll);
 
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
-  return { exitDoor, leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, neighborhood, beforeDraw, bloom, drift, driftClock,
+  return { exitDoor, leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, neighborhood, beforeDraw, bloom, drift, driftClock, culling,
     /** Shader versions that the first frame would not ask for by itself. */
     compile: (renderer: THREE.WebGLRenderer, camera: THREE.Camera) => Promise.all([puddles?.compile(renderer, camera), bloom?.compile(renderer, camera)]),
     resize: (width: number, height: number) => { puddles?.resize(width, height); bloom?.resize(width, height); },
@@ -2079,6 +2082,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (cameraDirty) poseCamera();
       if (debugPose) { camera.position.copy(debugPose.position); camera.lookAt(debugPose.look); }
       model.beforeDraw(camera);
+      if (model.culling) { camera.updateMatrixWorld(); if (renderer.shadowMap.needsUpdate) model.culling.showAll(); else model.culling.update(camera); }
       if (renderer.shadowMap.enabled && previousGateAngle !== model.leaves[0].rotation.y) {
         previousGateAngle = model.leaves[0].rotation.y;
         renderer.shadowMap.needsUpdate = true;

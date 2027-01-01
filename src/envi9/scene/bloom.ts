@@ -82,7 +82,7 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
     renderer.render(step.mesh as unknown as THREE.Scene, flat);
   };
 
-  let skipped: ReadonlySet<THREE.Object3D> = new Set();
+  let skipped: ReadonlySet<THREE.Object3D> = new Set(), showEverything = () => undefined as void;
   let glowing: THREE.Mesh[] = [], solid: THREE.Mesh[] = [];
   /** Rivets, spikes and thin rails are too small to hold back a blurred light. */
   const size = new THREE.Vector3();
@@ -95,6 +95,8 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
   };
   /** Sorts the scene into lights and blockers. Needed after batching, and again once the archive is furnished. */
   const tag = () => {
+    // Things that are culled right now belong to the lists too.
+    showEverything();
     glowing = []; solid = [];
     scene.traverse(object => {
       const mesh = object as THREE.Mesh;
@@ -139,6 +141,8 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
   return {
     /** `flatBehind`: detailed meshes that have a plain wall or floor right behind them, which blocks light just as well. */
     begin(flatBehind: Iterable<THREE.Object3D>) { skipped = new Set(flatBehind); tag(); },
+    /** Called before the lists are made again, to bring back what is culled. */
+    beforeTagging(show: () => void) { showEverything = show; },
     render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) {
       const nowInWing = Math.abs(camera.position.x) > 9 && camera.position.z < -60;
       if (nowInWing && !inWing) tag();

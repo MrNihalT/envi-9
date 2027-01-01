@@ -325,7 +325,6 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
   swarm.add(wingBatch, bodyBatch, earBatch);
   const bats = Array.from({ length: batCount }, (_, index) => {
     const bat = new THREE.Group();
-    swarm.add(bat);
     const wings = [-1, 1].map(side => {
       const pivot = new THREE.Group();
       const mesh = new THREE.Mesh(wingGeometry, batInk);
@@ -366,6 +365,7 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
   };
   animate(0);
   return {
+    root,
     animate,
     setExteriorVisible(visible: boolean) { root.visible = visible; swarm.visible = visible; },
     dispose() {
