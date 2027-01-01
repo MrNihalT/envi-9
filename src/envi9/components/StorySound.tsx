@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FEATURES } from "../scene/features";
+import { startRain } from "../scene/rainSound";
 import { ARCHIVE_CINEMA_EVENT, archiveCinemaRunning } from "../scene/archiveCinemaSignal";
 
 function bootOnsets(buffer: AudioBuffer) {
@@ -187,6 +189,13 @@ export function useStorySound() {
     follow();
     window.addEventListener(ARCHIVE_CINEMA_EVENT, follow);
     return () => { window.removeEventListener(ARCHIVE_CINEMA_EVENT, follow); stop(); };
+  }, [enabled, unlocked]);
+
+  // Rain over the courtyard: heard behind the back door first, then all around. Silent everywhere else.
+  useEffect(() => {
+    const audio = context.current;
+    if (!enabled || !unlocked || !audio || audio.state !== "running" || !FEATURES.rain) return;
+    return startRain(audio);
   }, [enabled, unlocked]);
 
   const active = enabled && unlocked && sampleReady;

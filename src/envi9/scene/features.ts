@@ -56,6 +56,8 @@ const defaults = {
   heightFog: true,
   /** Visible light: a cold wedge through the back door, moon shafts through the open windows, a warm wedge at the far door. */
   lightShafts: true,
+  /** Rain and floating dust in the courtyard, both moved by the graphics chip, and the sound of it. */
+  rain: true,
   /** One gust through the back door for cobwebs and dust, and trees that sway at the front. */
   wind: true,
   /** Flames that are never quite still, lanterns that gutter in the gust, and one that is failing. */

@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { addAir, updateYardAir } from "../scene/airFog";
 import { updateYardFlames } from "../scene/flicker";
 import { createShaft } from "../scene/lightShafts";
+import { createRain } from "../scene/rain";
+import { addTranslucency } from "../scene/translucency";
 import { readGust } from "../scene/wind";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
 import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
@@ -268,6 +270,10 @@ export function EstateBackdrop() {
     doorLight.position.set(-1.4, 3.8, frontZ + 1.6);
     scene.add(doorLight);
 
+    // Rain between the two doors, and floating dust.
+    const rain = createRain(scene, { drops: FEATURES.rain ? (phone ? quality.settings.rain : 900) : 0, dust: phone ? 24 : 65 });
+    rain.setDrops(FEATURES.rain ? quality.settings.rain : 0);
+    scene.add(rain.group);
     // Moonlight through the three open windows, and the warm evening behind the far door.
     const axisX = new THREE.Vector3(1, 0, 0), axisY = new THREE.Vector3(0, 1, 0), axisZ = new THREE.Vector3(0, 0, 1);
     const moonShafts = FEATURES.lightShafts ? (phone ? OPEN_BAYS.slice(0, 2) : OPEN_BAYS).map(bay => createShaft({
@@ -389,6 +395,7 @@ export function EstateBackdrop() {
       readGust();
       if (FEATURES.flicker) updateYardFlames(air.time.value);
       if (FEATURES.heightFog) updateYardAir(scene.fog as THREE.FogExp2);
+      rain.update(camera, renderer.domElement.height, loop.settle);
       bats.forEach(({bat,wings},i)=>{
         const phase=time*.45+i*1.8;
         bat.position.set(Math.sin(phase)*8,8.9+Math.sin(phase*1.3)*.65+i*.2,z-11-i*2);
@@ -511,6 +518,7 @@ export function EstateBackdrop() {
       onTick("yardDraw", draw),
       onQuality(() => {
         setSharpness(); sizedFor = ""; resize();
+        rain.setDrops(FEATURES.rain ? quality.settings.rain : 0);
         if (groundwork.setParallax(!phone && FEATURES.parallaxCobbles && quality.tier === "high")) void renderer.compileAsync(scene, camera).catch(() => undefined);
       }),
     ];
