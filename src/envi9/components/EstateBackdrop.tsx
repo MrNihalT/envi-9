@@ -2,6 +2,9 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
 import { createDuskSky } from "../scene/duskSky";
+import { FEATURES } from "../scene/features";
+import { createLensPass } from "../scene/lensPass";
+import { DOOR_EXPOSURE, sharedToneMapping } from "../scene/toneMapping";
 
 /** The night courtyard behind the public programme. The loop director decides where the visitor stands in it. */
 export function EstateBackdrop() {
@@ -23,7 +26,7 @@ export function EstateBackdrop() {
     const phone = matchMedia("(max-width: 760px), (max-height: 470px)").matches;
     renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1 : 1.25));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = FEATURES.sharedTone ? sharedToneMapping() : THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
     element.append(renderer.domElement);
     const scene = new THREE.Scene();
@@ -348,6 +351,19 @@ export function EstateBackdrop() {
       canvas.style.visibility = ready && !lost && loop.exit > .1 ? "visible" : "hidden";
     };
 
+    const lensPass = phone ? null : createLensPass(renderer);
+    const lensParts = { blur: false, aberration: false, grade: false, grain: false };
+    const OWN_EXPOSURE = 1.18;
+    const present = (time: number) => {
+      // Through the back door both rooms share one exposure; the courtyard's own takes over with its lens.
+      renderer.toneMappingExposure = FEATURES.sharedTone && !walk ? THREE.MathUtils.lerp(DOOR_EXPOSURE, OWN_EXPOSURE, loop.settle) : OWN_EXPOSURE;
+      renderer.render(scene, camera);
+      if (lensPass) {
+        if (walk) lensPass.focusOn(camera, -1.9, 1.9, 0, 4.9, frontZ);
+        lensPass.render(time, lensParts);
+      }
+    };
+
     const draw = (time: number) => {
       if (!ready || lost || document.hidden || !(walk || loop.exit > .1)) { moved = ""; return; }
       // Atmosphere alone may run slowly. While a door is being walked through, both worlds are drawn on every tick.
@@ -356,7 +372,7 @@ export function EstateBackdrop() {
       moved = now;
       lastDraw = time;
       animate(time);
-      renderer.render(scene, camera);
+      present(time);
     };
 
     const contextLost = (event: Event) => { event.preventDefault(); lost = true; delete element.dataset.ready; settleCanvas(); };
@@ -421,7 +437,7 @@ export function EstateBackdrop() {
     const sizeObserver = new ResizeObserver(resize);
     sizeObserver.observe(element);
     resize();
-    exposeLoop("yard", { camera, renderer, frame: () => renderer.render(scene, camera) });
+    exposeLoop("yard", { camera, renderer, frame: () => present(performance.now() / 1000), lens: lensPass });
     return ()=>{
       disposed = true;
       exposeLoop("yard", undefined);
@@ -431,7 +447,7 @@ export function EstateBackdrop() {
       canvas.removeEventListener("webglcontextrestored", contextRestored);
       instanceBatches.forEach(batch=>batch.dispose());
       geometries.forEach(geo=>geo.dispose());materials.forEach(material=>material.dispose());masonry.dispose();sky.dispose();cardTexture.dispose();
-      renderer.dispose();canvas.remove();delete element.dataset.ready;
+      lensPass?.dispose();renderer.dispose();canvas.remove();delete element.dataset.ready;
     };
   },[]);
   return <div className="estate-world" aria-hidden="true"><div className="estate-world-stage" ref={host}><div className="loop-vignette" ref={vignette}/></div></div>;

@@ -350,7 +350,7 @@ function afterDraw() {
 // --- Dev only -------------------------------------------------------------------------------------------------------
 
 /** What the tests and the console can reach in each 3D world. */
-export type LoopProbe = { camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; frame: () => void };
+export type LoopProbe = { camera: THREE.PerspectiveCamera; renderer: THREE.WebGLRenderer; frame: () => void; lens?: unknown };
 const probes: { loop: typeof loop; hall?: LoopProbe; yard?: LoopProbe; log: { name: string; at: number }[] } = { loop, log: [] };
 if (import.meta.env.DEV && typeof window !== "undefined") Object.assign(window, { __loop: probes });
 

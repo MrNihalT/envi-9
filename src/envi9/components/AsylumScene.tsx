@@ -32,6 +32,8 @@ import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot }
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR as BACK_DOOR, loop, measured, onTick, worlds, YARD_WALK } from "../scene/loopDirector";
 import { createRoomCulling } from "../scene/roomCulling";
 import { mergeScenery } from "../scene/mergeScenery";
+import { DOOR_EXPOSURE, sharedToneMapping } from "../scene/toneMapping";
+import { createLensPass } from "../scene/lensPass";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -1816,7 +1818,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     }
     renderer.setPixelRatio(scenePixelRatio(mobile, element.clientWidth, element.clientHeight));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = FEATURES.sharedTone ? sharedToneMapping() : THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = mobile ? 1.72 : 1.42;
     renderer.shadowMap.enabled = !mobile;
     renderer.shadowMap.autoUpdate = false;
@@ -1865,6 +1867,10 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         render();
       });
     }
+    const lensPass = mobile ? null : createLensPass(renderer);
+    const lensParts = { blur: false, aberration: false, grade: false, grain: false };
+    /** Measures the first frames at the front and settles on one quality for both worlds. */
+    const meter = createQualityMeter(), timeDraw = createDrawTimer(renderer.getContext() as WebGL2RenderingContext, ms => meter.add(ms));
     const current = new THREE.Vector3();
     const target = new THREE.Vector3();
     const start = new THREE.Vector3();
@@ -2087,8 +2093,15 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         previousGateAngle = model.leaves[0].rotation.y;
         renderer.shadowMap.needsUpdate = true;
       }
-      renderer.render(scene, camera);
-      model.bloom?.render(renderer, camera);
+      const picture = () => {
+        renderer.render(scene, camera);
+        model.bloom?.render(renderer, camera);
+        if (lensPass) {
+          if (loop.exit > 0) lensPass.focusOn(camera, BACK_DOOR.x - 1.9, BACK_DOOR.x + 1.9, 0, 5.6, BACK_DOOR.z);
+          lensPass.render(performance.now() / 1000, lensParts);
+        }
+      };
+      if (meter.wanted && sceneReadySent && loop.exit === 0 && state.progress < .1) timeDraw(picture); else picture();
       if (texturesLoaded && !sceneReadySent) {
         sceneReadySent = true;
         // Shown only once textured, so an untextured first draw never flashes; the intro curtain covers the switch.
@@ -2189,7 +2202,9 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       ambient.intensity = THREE.MathUtils.lerp(3, 2.75, dusk);
       moon.intensity = THREE.MathUtils.lerp(4.5, 2.8, dusk);
       facadeLight.intensity = THREE.MathUtils.lerp(2.2, .9, dusk);
-      renderer.toneMappingExposure = THREE.MathUtils.lerp(mobile ? 1.72 : 1.42, mobile ? 1.55 : 1.4, dusk);
+      // On the way out the exposure meets the courtyard's, so a lamp is equally bright on both sides of the door.
+      const indoorExposure = THREE.MathUtils.lerp(mobile ? 1.72 : 1.42, FEATURES.sharedTone ? DOOR_EXPOSURE : mobile ? 1.72 : 1.42, THREE.MathUtils.smoothstep(exit, .3, .9));
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(indoorExposure, mobile ? 1.55 : 1.4, dusk);
       const fog = scene.fog as THREE.FogExp2;
       fog.color.copy(interiorFog).lerp(sunsetFog, dusk);
       fog.density = .005 - .002 * dusk + .012 * THREE.MathUtils.smoothstep(Math.abs(current.x), 8.6, 13);
@@ -2503,7 +2518,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     };
     travel.current = contextSafe ? contextSafe((id: WingId) => goToWing(id)) : id => goToWing(id);
     if (import.meta.env.DEV) {
-      exposeLoop("hall", { camera, renderer, frame: draw });
+      exposeLoop("hall", { camera, renderer, frame: draw, lens: lensPass });
       Object.assign(window, { __arkham: {
         THREE, scene, camera, renderer, model, draw, features: FEATURES,
         pose(position: [number, number, number], look: [number, number, number]) {
@@ -2540,6 +2555,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       window.removeEventListener("keydown", turnSponsorWithArrow);
       document.removeEventListener("visibilitychange", syncSceneVisibility);
       model.dispose();
+      lensPass?.dispose();
       renderer.dispose();
     };
   }, { scope: host, dependencies: [reducedMotion], revertOnUpdate: true });
