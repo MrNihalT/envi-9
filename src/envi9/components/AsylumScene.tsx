@@ -24,6 +24,7 @@ import { createBeams, doorwayLight, lanternGlows, type GlowSpot } from "../scene
 import { paneGlowTexture, WINDOW_LEVELS, WINDOW_LOOK, type WindowLevel } from "../scene/emissiveLights";
 import { createAmbientClock } from "../scene/ambientClock";
 import { ENTRANCE, groundMist } from "../scene/groundMist";
+import { addAir, updateHallAir } from "../scene/airFog";
 import { addHallFlames, hallFlames, updateHallFlames } from "../scene/flicker";
 import { createCobwebs, readGust } from "../scene/wind";
 import { createParticles } from "../scene/particles";
@@ -1730,6 +1731,9 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     readGust();
     if (cobwebs) { cobwebs.mesh.visible = camera.position.z < -60; cobwebs.time.value = driftClock?.time.value ?? 0; }
     if (FEATURES.flicker) { updateHallFlames(driftClock?.time.value ?? 0); flaming.forEach(({ light, base, flame }) => { light.intensity = base * hallFlames.value[flame]; }); }
+    if (FEATURES.heightFog) updateHallAir();
+    // Behind the visitor by the time they stand in the doorway.
+    const angle = doorAngle.value, lit = DOORWAY.width * (Math.cos(angle) + MOON[0] / MOON[2] * Math.sin(angle));
   };
   /** Moves the drifting effects on; true when that needs a new frame. */
   const drift = (time: number) => driftClock?.tick(time, !!mist?.mesh.visible || !!particles?.visible) ?? false;
@@ -1771,6 +1775,9 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   const culling = FEATURES.roomCulling ? createRoomCulling(scene, [neighborhood.root], raised) : null;
   if (culling) bloom?.beforeTagging(culling.showAll);
 
+  // Last, so that it finds every material. At the front nothing changes: the ground layer only exists while the back door is open.
+  // Phones go without it in here: it lengthens their start, and little of it shows on a small screen.
+  if (FEATURES.heightFog && !mobile) addAir(scene, "hall");
   const mainFrame = { width: mainFrameWidth + .2, height: mainFrameHeight + .54, centerY: mainFrameY + .27, z: mainFrameZ };
   return { exitDoor, leaves, posterMeshes, posterGlows, scheduleBoard, mainFrame, setForeground, setClock, wings, neighborhood, beforeDraw, bloom, drift, driftClock, culling,
     /** Shader versions that the first frame would not ask for by itself. */

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { addAir, updateYardAir } from "../scene/airFog";
 import { updateYardFlames } from "../scene/flicker";
 import { readGust } from "../scene/wind";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
@@ -301,6 +302,8 @@ export function EstateBackdrop() {
     materials.add(cardMaterial);
     const cardGeometry=new THREE.PlaneGeometry(.37,.53);geometries.add(cardGeometry);
     const cards=Array.from({length:6},()=>place(cardGeometry,cardMaterial,0,0,0));
+    // Last, so that it finds every material: one description of the air for everything in it.
+    if (FEATURES.heightFog) addAir(scene, "yard");
 
     const canvas = renderer.domElement;
     const hallCanvas = () => document.querySelector<HTMLCanvasElement>(".asylum-canvas");
@@ -374,6 +377,7 @@ export function EstateBackdrop() {
       moonShafts.forEach(shaft => shaft.set(-WINDOW.width / 2, WINDOW.width / 2, .09 * air.moon.value));
       readGust();
       if (FEATURES.flicker) updateYardFlames(air.time.value);
+      if (FEATURES.heightFog) updateYardAir(scene.fog as THREE.FogExp2);
       bats.forEach(({bat,wings},i)=>{
         const phase=time*.45+i*1.8;
         bat.position.set(Math.sin(phase)*8,8.9+Math.sin(phase*1.3)*.65+i*.2,z-11-i*2);

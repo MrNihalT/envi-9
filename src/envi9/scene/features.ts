@@ -52,6 +52,8 @@ const defaults = {
   stormSky: true,
   /** Moonlight through three barred windows, and the back door's shadow sweeping over the hall floor. */
   moonPatches: true,
+  /** Fog that lies thicker over the ground, counted from the back door on, and creeps into the hall through it. */
+  heightFog: true,
   /** One gust through the back door for cobwebs and dust, and trees that sway at the front. */
   wind: true,
   /** Flames that are never quite still, lanterns that gutter in the gust, and one that is failing. */
