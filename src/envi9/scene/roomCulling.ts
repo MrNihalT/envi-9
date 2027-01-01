@@ -30,7 +30,7 @@ export function createRoomCulling(scene: THREE.Scene, skip: Iterable<THREE.Objec
     if (skipped.has(object)) return;
     if ((object as THREE.Mesh).isMesh || (object as THREE.Sprite).isSprite) {
       const box = new THREE.Box3().setFromObject(object), middle = box.getCenter(new THREE.Vector3());
-      const room: Name | null = box.isEmpty() ? null : HALL.containsBox(box) ? "hall" : Math.abs(middle.z - DOOR_NORTH_Z) > 22 ? null : box.max.x < -7.8 ? "west" : box.min.x > 7.8 ? "east" : null;
+      const room: Name | null = box.isEmpty() ? null : HALL.containsBox(box) || farAway.has(object) ? "hall" : Math.abs(middle.z - DOOR_NORTH_Z) > 22 ? null : box.max.x < -7.8 ? "west" : box.min.x > 7.8 ? "east" : null;
       if (room) rooms[room].push({ object, box, middle, radius: box.min.distanceTo(box.max) / 2, mask: object.layers.mask, hidden: false });
     }
     object.children.forEach(collect);
