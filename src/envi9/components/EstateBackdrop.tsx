@@ -1,5 +1,6 @@
 import { useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
+import { exposeLoop, loop } from "../scene/loopDirector";
 
 /** A single, scroll-driven courtyard behind the public programme. */
 export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive: () => void) => Promise<void>) | null> }) {
@@ -249,7 +250,7 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
       renderer.domElement.classList.remove("estate-passage-canvas");
       renderer.domElement.style.removeProperty("opacity");
       camera.fov = 58; resize();
-      portal.visible = false; hinge.rotation.y = 0;
+      portal.visible = false; hinge.rotation.y = 0; loop.farDoor = loop.passage = 0;
       journey.resolve(); journey = null;
     };
     passage.current = arrive => {
@@ -289,7 +290,7 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
         element.append(renderer.domElement);
       }
       const target=THREE.MathUtils.clamp(-bounds.top/Math.max(1,bounds.height-innerHeight),0,1);
-      progress=THREE.MathUtils.lerp(progress,target,phone ? .1 : .08);
+      progress=loop.courtyard=THREE.MathUtils.lerp(progress,target,phone ? .1 : .08);
       const z = 6 - progress * 52;
       const sway=Math.sin(progress*Math.PI*2)*1.5;
       camera.position.set(sway,3.7,z);
@@ -313,7 +314,9 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
         }
         const t = THREE.MathUtils.clamp((elapsed - 360) / 1900, 0, 1);
         const walk = THREE.MathUtils.smootherstep(t, 0, 1);
-        hinge.rotation.y = 1.55 * THREE.MathUtils.smoothstep(t, .14, .72);
+        loop.passage = t;
+        loop.farDoor = THREE.MathUtils.smoothstep(t, .14, .72);
+        hinge.rotation.y = 1.55 * loop.farDoor;
         camera.position.copy(journey.from);
         camera.position.x *= 1-walk;
         camera.position.y = THREE.MathUtils.lerp(journey.from.y, 2.2, walk);
@@ -346,6 +349,7 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
     const sizeObserver=new ResizeObserver(resize);sizeObserver.observe(element);
     document.addEventListener("visibilitychange",sync);
     resize();
+    exposeLoop("yard", { camera, renderer, frame: () => renderer.render(scene, camera) });
     return ()=>{
       passage.current = null; finish();
       cancelAnimationFrame(frame);observer.disconnect();sizeObserver.disconnect();

@@ -29,6 +29,7 @@ import { createPuddles, REFLECTED } from "../scene/puddles";
 import { createBloom } from "../scene/bloom";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
+import { exposeLoop, loop } from "../scene/loopDirector";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -2100,7 +2101,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         current.lerp(start.set(exitX, 2.65, -93.4 - approach * 10), turn);
         target.lerp(end.set(exitX, 2.65, -106), turn);
       }
-      model.exitDoor.rotation.y = 1.48 * THREE.MathUtils.smoothstep(state.exitProgress, .34, .8);
+      loop.backDoor = THREE.MathUtils.smoothstep(state.exitProgress, .34, .8);
+      model.exitDoor.rotation.y = 1.48 * loop.backDoor;
       // Warm sunset illumination reaches the original exterior, then fades into
       // the existing indoor lighting as the camera passes through the entrance.
       const dusk = 1 - THREE.MathUtils.smoothstep(progress, .48, .73);
@@ -2328,7 +2330,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     ScrollTrigger.create({
       trigger: hall, start: "bottom bottom", endTrigger: journey, end: "bottom bottom",
       invalidateOnRefresh: true,
-      onUpdate: self => { state.exitProgress = self.progress; queueCamera(true); },
+      onUpdate: self => { state.exitProgress = loop.exit = self.progress; queueCamera(true); },
     });
     const goToWing = (id: WingId) => {
       if (id === tour.at) return;
@@ -2370,6 +2372,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     };
     travel.current = contextSafe ? contextSafe(goToWing) : goToWing;
     if (import.meta.env.DEV) {
+      exposeLoop("hall", { camera, renderer, frame: draw });
       Object.assign(window, { __arkham: {
         THREE, scene, camera, renderer, model, draw, features: FEATURES,
         pose(position: [number, number, number], look: [number, number, number]) {
