@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
+import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
 import { createDuskSky } from "../scene/duskSky";
 import { air, stormNoise, startStorm } from "../scene/storm";
 import { FEATURES } from "../scene/features";
@@ -111,7 +112,9 @@ export function EstateBackdrop() {
       panel(1.4,y,.09,2.42,1.88,.09,trim);
       panel(1.4,y,.15,2.24,1.68,.08,iron);
     }
-    panel(2.44,2.1,.21,.33,.09,.15,trim);
+    panel(2.44,2.1,.21,.33,.09,.15,doorTrim);
+    const doorShade = createDoorShade(doorWidth, .06);
+    hinge.add(doorShade.mesh);
     // Shallow joints give the walking surface depth as the door swings past.
     for (let row = 0; row < 9; row++) {
       const z = frontZ + 1.5 - row * 1.05;
@@ -199,10 +202,31 @@ export function EstateBackdrop() {
       batch.computeBoundingSphere();scene.add(batch);
       instanceBatches.push(batch);
     }
-    // Three soft pools of light follow the traveller through the cloister.
-    scene.add(new THREE.HemisphereLight(0x90b9e3,0x3a302d,2.4));
-    const moon=new THREE.DirectionalLight(0x9bbde8,2.6);
-    moon.position.set(-9,16,7);scene.add(moon);
+    // The sky's soft light, and the moon. Every lantern is worked out in the materials, where it hangs (estateSurface.ts).
+    scene.add(new THREE.HemisphereLight(0x90b9e3,0x3a302d,reflective ? 2.3 : 3));
+    const MOONLIGHT = 3.4;
+    const moon=new THREE.DirectionalLight(0xa9c6ee,MOONLIGHT);
+    moon.position.set(...MOON).multiplyScalar(30);scene.add(moon);
+    let surroundings: THREE.WebGLRenderTarget | null = null;
+    const reflectSurroundings = () => {
+      if (!reflective) return;
+      surroundings?.dispose();
+      surroundings = estateSurroundings(renderer);
+      scene.environment = surroundings.texture;
+    };
+    reflectSurroundings();
+    const stains: Decal[] = FEATURES.decals ? [
+      ...muddyTrail(YARD_DOOR, false),
+      ...[[-1, 0, .9], [1, 1, .8], [-1, 2, .7], [1, 3, 1], [-1, 5, .9], [1, 6, .7]].map(([side, bay, strength]) => ({ kind: "leak" as const, on: side < 0 ? "+x" as const : "-x" as const, x: side * (YARD.wallX - .012), y: 6.1, z: pillarZ(bay) - 1.3, width: 2.4, height: 3.6, strength })),
+      ...[[-1, 1], [1, 4]].map(([side, bay]) => ({ kind: "rust" as const, on: side < 0 ? "+x" as const : "-x" as const, x: side * (YARD.wallX - .056), y: 1.33, z: pillarZ(bay) - PILLARS.step / 2, width: 2.6, height: .85 })),
+      ...[[-1, 0], [1, 2], [-1, 4]].map(([side, bay]) => ({ kind: "moss" as const, on: "floor" as const, x: side * 9.2, y: .008, z: pillarZ(bay) - 2.2, width: 1.9, height: 2.6 })),
+      { kind: "crack", on: "floor", x: 2.6, y: .008, z: -6.5, width: 2.7, height: 2.7, strength: .8 }, { kind: "crack", on: "floor", x: -3.2, y: .008, z: -24, width: 3.1, height: 3.1, turn: 1.2, strength: .8 },
+      { kind: "suit", on: "floor", x: -1.5, y: .009, z: -13.5, width: 2.1, height: 2.1, turn: .24, strength: .7 },
+      { kind: "scratch", on: "+z", x: -2.35, y: 1.6, z: frontZ + .012, width: 1, height: 1.2, strength: .55 },
+      { kind: "leak", on: "+z", x: 3.1, y: 4.1, z: endZ + 4.36, width: 1.1, height: 2.4, strength: .6 },
+    ] : [];
+    const decals = stains.length ? createDecals(phone ? stains.filter((_, i) => i % 2 === 0 || i < 5) : stains, phone) : null;
+    if (decals) { addEstateLook(decals.material, { lamps: lampCount, plain: true }); scene.add(decals.mesh); }
     const doorLight = new THREE.PointLight(0xffc998, 26, 7);
     doorLight.position.set(-1.4, 3.8, frontZ + 1.6);
     scene.add(doorLight);
