@@ -323,6 +323,7 @@ export function EstateBackdrop() {
     materials.add(cardMaterial);
     const cardGeometry=new THREE.PlaneGeometry(.37,.53);geometries.add(cardGeometry);
     const cards=Array.from({length:6},()=>place(cardGeometry,cardMaterial,0,0,0));
+    cards.forEach(card=>{card.name="playing-card";});
 
     mirror?.include(standing);
     // Last, so that it finds every material: one description of the air for everything in it.

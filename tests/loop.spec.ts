@@ -88,6 +88,15 @@ for (const [from, to] of [[0, 50], [50, 100]]) test(`the doorway and the screen 
   await toHallEnd(page);
   // The header and the "Exit to events" link are page content, not part of the picture.
   await page.addStyleTag({ content: ".site-header,.hall-exit-walk a,.hall-gallery-frame{visibility:hidden!important}" });
+  // A pale playing card that tumbles past the lens by itself is no flash in the walk, but it can change a strip by 2 to 3.
+  const cards = await page.evaluate(() => {
+    let found = 0;
+    (window.__loop.yard as unknown as { scene: { traverse(visit: (object: { name: string; visible: boolean }) => void): void } }).scene.traverse(object => {
+      if (object.name === "playing-card") { object.visible = false; found++; }
+    });
+    return found;
+  });
+  expect(cards).toBe(6);
   const centre: number[] = [], top: number[] = [], bottom: number[] = [];
   await toExit(page, from / 100, 30);
   for (let step = from; step <= to; step++) {
