@@ -1400,7 +1400,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   box(2.36, 2.38, .2, .36, .11, .17, brass, exitDoor);
   // Punch through the hall framebuffer. The physical jamb and door leaf
   // depth-test this opening against the live courtyard canvas underneath.
-  const opening = new THREE.MeshBasicMaterial({ transparent:true, opacity:0, blending:THREE.NoBlending });
+  // Black, without fog or tone mapping: any colour here is added to the courtyard as glare, even at alpha 0.
+  const opening = new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0, premultipliedAlpha:true, fog:false, toneMapped:false, blending:THREE.NoBlending });
   materials.push(opening);
   const portal = box(exitX, 3.3, -104.9, 11, 7, .04, opening);
   portal.castShadow = false;
