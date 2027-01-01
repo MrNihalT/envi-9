@@ -9,7 +9,7 @@ test.describe.configure({ timeout: 90_000 });
 type Probe = {
   loop: { phase: string; exit: number; courtyard: number; passage: number; backDoor: number; farDoor: number };
   log: { name: string; at: number }[];
-  hall?: { camera: Camera; renderer: { getContext(): WebGL2RenderingContext; info: Info }; frame(): void };
+  hall?: { camera: Camera; renderer: { getContext(): WebGL2RenderingContext; info: Info }; frame(): void; lens?: { drawn: number } | null };
   yard?: { camera: Camera; renderer: { getContext(): WebGL2RenderingContext; info: Info }; frame(): void };
 };
 type Camera = { fov: number; position: { x: number; y: number; z: number; toArray(): number[] }; projectionMatrix: unknown; matrixWorldInverse: unknown };
@@ -131,6 +131,21 @@ test("without halos and light shafts the doorway holds no colour at all", async 
     await toExit(page, exit, 6);
     expect.soft(await doorwayPixel(page), `pixel at ${exit}`).toEqual([0, 0, 0, 0]);
   }
+});
+
+test("the lens rests while posters can be read, and again at the front after a lap", async ({ page }) => {
+  await open(page, "?quality=high");
+  await toHallEnd(page);
+  const drawn = () => page.evaluate(() => window.__loop.hall!.lens!.drawn);
+  expect(await drawn(), "poster tour").toBe(0);
+  await toExit(page, .6, 8);
+  expect(await drawn(), "back door").toBeGreaterThan(0);
+  await toBottom(page);
+  const before = await drawn();
+  await page.locator(".estate-return button").evaluate(button => (button as HTMLElement).click());
+  await throughFarDoor(page);
+  await page.waitForTimeout(600);
+  expect(await drawn(), "front").toBe(before);
 });
 
 test("both rooms are seen through one lens", async ({ page }) => {

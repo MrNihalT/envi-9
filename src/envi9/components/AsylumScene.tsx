@@ -44,6 +44,7 @@ import { createRoomCulling } from "../scene/roomCulling";
 import { mergeScenery } from "../scene/mergeScenery";
 import { DOOR_EXPOSURE, sharedToneMapping } from "../scene/toneMapping";
 import { ANTIALIAS, createDrawTimer, createQualityMeter, onQuality, quality } from "../scene/quality";
+import { eye, lensParts, startLens } from "../scene/lensDirector";
 import { createLensPass } from "../scene/lensPass";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
@@ -1926,7 +1927,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       });
     }
     const lensPass = mobile ? null : createLensPass(renderer);
-    const lensParts = { blur: false, aberration: false, grade: false, grain: false };
+    /** Exposure for the visitor's place, before their eyes get used to it; and the adaptation that was last drawn. */
+    let exposure = renderer.toneMappingExposure, seenEye = 1;
     /** Measures the first frames at the front and settles on one quality for both worlds. */
     const meter = createQualityMeter(), timeDraw = createDrawTimer(renderer.getContext() as WebGL2RenderingContext, ms => meter.add(ms));
     const current = new THREE.Vector3();
@@ -2151,12 +2153,13 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         previousGateAngle = model.leaves[0].rotation.y;
         renderer.shadowMap.needsUpdate = true;
       }
+      renderer.toneMappingExposure = exposure * (seenEye = eye.value);
       const picture = () => {
         renderer.render(scene, camera);
         model.bloom?.render(renderer, camera);
         if (lensPass) {
           if (loop.exit > 0) lensPass.focusOn(camera, BACK_DOOR.x - 1.9, BACK_DOOR.x + 1.9, 0, 5.6, BACK_DOOR.z);
-          lensPass.render(performance.now() / 1000, lensParts);
+          lensPass.render(performance.now() / 1000, lensParts("hall"));
         }
       };
       if (meter.wanted && sceneReadySent && loop.exit === 0 && state.progress < .1) timeDraw(picture); else picture();
@@ -2266,7 +2269,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       facadeLight.intensity = THREE.MathUtils.lerp(2.2, .9, dusk);
       // On the way out the exposure meets the courtyard's, so a lamp is equally bright on both sides of the door.
       const indoorExposure = THREE.MathUtils.lerp(mobile ? 1.72 : 1.42, FEATURES.sharedTone ? DOOR_EXPOSURE : mobile ? 1.72 : 1.42, THREE.MathUtils.smoothstep(exit, .3, .9));
-      renderer.toneMappingExposure = THREE.MathUtils.lerp(indoorExposure, mobile ? 1.55 : 1.4, dusk);
+      exposure = THREE.MathUtils.lerp(indoorExposure, mobile ? 1.55 : 1.4, dusk);
       const fog = scene.fog as THREE.FogExp2;
       fog.color.copy(interiorFog).lerp(sunsetFog, dusk);
       fog.density = .005 - .002 * dusk + .012 * THREE.MathUtils.smoothstep(Math.abs(current.x), 8.6, 13);
@@ -2388,6 +2391,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
           else if (sponsorHover.pointerType === "touch") hideSponsorCard();
         }
       } else if (sponsorHover.index >= 0) hideSponsorCard();
+      if (Math.abs(eye.value - seenEye) > .002) render();
       if (cameraDirty) poseCamera();
     };
     const drawIfNeeded = () => {
@@ -2413,7 +2417,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     surface.addEventListener("webglcontextrestored", onContextRestored);
     const onIntroDone = () => { clockSecond = -1; nextClockCheck = 0; };
     window.addEventListener("envi9-intro-done", onIntroDone);
-    const offTicker = [onTick("hallPose", tick), onTick("hallDraw", drawIfNeeded)];
+    const offTicker = [startLens(), onTick("hallPose", tick), onTick("hallDraw", drawIfNeeded)];
     const trackSponsorPointer = (event: PointerEvent) => {
       sponsorHover.pointerType = event.pointerType || "mouse";
       sponsorHover.x = event.clientX; sponsorHover.y = event.clientY; sponsorHover.inside = true;

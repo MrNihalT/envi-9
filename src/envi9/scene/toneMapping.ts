@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FEATURES } from "./features";
 
 /** Both worlds are developed like one film: three's ACES curve, in a slot of its own where the base grade can be set. */
 const SLOT = "vec3 CustomToneMapping( vec3 color ) { return color; }";

@@ -449,7 +449,7 @@ export function EstateBackdrop() {
     const OWN_EXPOSURE = 1.18;
     const present = (time: number) => {
       // Through the back door both rooms share one exposure; the courtyard's own takes over with its lens.
-      renderer.toneMappingExposure = FEATURES.sharedTone && !walk ? THREE.MathUtils.lerp(DOOR_EXPOSURE, OWN_EXPOSURE, loop.settle) : OWN_EXPOSURE;
+      renderer.toneMappingExposure = eye.value * (FEATURES.sharedTone && !walk ? THREE.MathUtils.lerp(DOOR_EXPOSURE, OWN_EXPOSURE, loop.settle) : OWN_EXPOSURE);
       mirror?.draw(renderer, camera);
       renderer.render(scene, camera);
       if (bloom) {
@@ -463,7 +463,7 @@ export function EstateBackdrop() {
       }
       if (lensPass) {
         if (walk) lensPass.focusOn(camera, -1.9, 1.9, 0, 4.9, frontZ);
-        lensPass.render(time, lensParts);
+        lensPass.render(time, lensParts("yard"));
       }
     };
 
@@ -511,6 +511,7 @@ export function EstateBackdrop() {
 
     const disconnect = [
       startStorm(),
+      startLens(),
       connectWorld("yard", {
         ready: () => ready && !lost,
         failed: () => lost,
