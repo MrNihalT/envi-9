@@ -262,7 +262,7 @@ export function EstateBackdrop() {
     let disposed = false, ready = false, lost = false, lastDraw = -1, moved = "";
     /** Set while the canvas lies above the whole page: where the walk to the far door began, and its lens. */
     let walk: { from: THREE.Vector3; rotation: THREE.Quaternion; fov: number } | null = null;
-    let sizedFor = "";
+    let sizedFor = "", still: HTMLCanvasElement | null = null;
 
     const resize = () => {
       // On phones the address bar may slide in after the page has jumped. That must not resize a picture in full view.
@@ -411,6 +411,13 @@ export function EstateBackdrop() {
         failed: () => lost,
         cover() {
           const stageHeight = element.clientHeight;
+          // The picture stays where it was, as a still, while the live one fades in above the page. Otherwise the background
+          // behind the footer would blink to a plain colour.
+          still = document.createElement("canvas");
+          still.width = canvas.width; still.height = canvas.height;
+          present(lastDraw);
+          still.getContext("2d")?.drawImage(canvas, 0, 0);
+          element.append(still);
           canvas.style.opacity = "0";
           canvas.style.visibility = "visible";
           canvas.classList.remove("courtyard-through-door");
@@ -425,6 +432,7 @@ export function EstateBackdrop() {
         openPortal() { canvas.style.opacity = "1"; portal.visible = true; },
         land() {
           walk = null;
+          still?.remove(); still = null;
           portal.visible = false;
           canvas.classList.remove("estate-passage-canvas");
           canvas.style.removeProperty("opacity");
@@ -449,8 +457,9 @@ export function EstateBackdrop() {
       canvas.removeEventListener("webglcontextlost", contextLost);
       canvas.removeEventListener("webglcontextrestored", contextRestored);
       instanceBatches.forEach(batch=>batch.dispose());
-      geometries.forEach(geo=>geo.dispose());materials.forEach(material=>material.dispose());masonry.dispose();sky.dispose();cardTexture.dispose();
-      lensPass?.dispose();renderer.dispose();canvas.remove();delete element.dataset.ready;
+      geometries.forEach(geo=>geo.dispose());materials.forEach(material=>material.dispose());masonry.dispose();sky.dispose();noise.dispose();detail?.dispose();
+      bakedLight.forEach(texture=>texture.dispose());groundwork.dispose();decals?.dispose();doorShade.dispose();surroundings?.dispose();cardTexture.dispose();
+      lensPass?.dispose();renderer.dispose();canvas.remove();still?.remove();delete element.dataset.ready;
     };
   },[]);
   return <div className="estate-world" aria-hidden="true"><div className="estate-world-stage" ref={host}><div className="loop-vignette" ref={vignette}/></div></div>;
