@@ -1885,7 +1885,11 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       const { from, to, fraction } = tourSample();
       const a = from.approach ? { x: 0, z: from.approachZ ?? -55.5, yaw: 0 } : posterPose(from.index);
       const b = to.approach ? { x: 0, z: to.approachZ ?? -55.5, yaw: 0 } : posterPose(to.index);
-      const t = THREE.MathUtils.smootherstep(fraction, .08, .92);
+      // The straight walk should respond immediately, including when backing
+      // away from the poster. Keep the pause at each side-wall display.
+      const t = from.approach && to.view === "ahead"
+        ? THREE.MathUtils.lerp(fraction, THREE.MathUtils.smoothstep(fraction, 0, 1), .3)
+        : THREE.MathUtils.smootherstep(fraction, .08, .92);
       if (a.yaw * b.yaw < 0) {
         const turnOut = THREE.MathUtils.smootherstep(t, 0, .28);
         const travel = THREE.MathUtils.smootherstep(t, .2, .8);

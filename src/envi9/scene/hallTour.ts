@@ -30,7 +30,7 @@ export function createHallTour(count: number) {
   const marks = [0];
   for (let i = 1; i < stops.length; i++) {
     const changingWall = stops[i - 1].view !== stops[i].view;
-    marks.push(marks[i - 1] + (changingWall ? 3 : stops[i - 1].approach ? 1.8 : 1));
+    marks.push(marks[i - 1] + (changingWall ? 3 : stops[i - 1].approach ? 1.5 : 1));
   }
   const total = marks[marks.length - 1];
 
