@@ -6,6 +6,7 @@ import { createShaft } from "../scene/lightShafts";
 import { createRain } from "../scene/rain";
 import { addTranslucency } from "../scene/translucency";
 import { readGust } from "../scene/wind";
+import { createYardMirror } from "../scene/yardMirror";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
 import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
 import { createDuskSky } from "../scene/duskSky";
@@ -98,6 +99,8 @@ export function EstateBackdrop() {
       return texture;
     };
     const bakedLight = [baked("light-floor"), baked("light-wall-west"), baked("light-wall-east")] as const;
+    // The mirror draws the yard a second time, so it is decided by the quality the page starts with.
+    const mirror = !phone && FEATURES.yardMirror && quality.settings.yardMirror ? createYardMirror(scene) : null;
     const groundwork = createEstateGround(scene, {
       mirror, ripples: !phone && FEATURES.ripples, sheen: !reflective, phone, noise, stone, baked: FEATURES.bakedCourtyard, weathered,
       parallax: !phone && FEATURES.parallaxCobbles && quality.tier === "high", floorLight: bakedLight[0], wallLight: [bakedLight[1], bakedLight[2]],
@@ -226,7 +229,7 @@ export function EstateBackdrop() {
       }
     }
     // Instance repeated static geometry by material and geometry to keep draw calls low.
-    const instanceBatches: THREE.InstancedMesh[] = [];
+    const instanceBatches: THREE.InstancedMesh[] = [], standing: THREE.Object3D[] = [sky.mesh, hinge];
     const batches = new Map<string, THREE.Mesh[]>();
     for (const object of scene.children) {
       if (!(object instanceof THREE.Mesh)) continue;
@@ -235,11 +238,11 @@ export function EstateBackdrop() {
       list.push(object);batches.set(key,list);
     }
     for(const list of batches.values()){
-      if(list.length < 2)continue;
+      if(list.length < 2){standing.push(...list);continue;}
       const batch = new THREE.InstancedMesh(list[0].geometry,list[0].material,list.length);
       list.forEach((mesh,i)=>{mesh.updateMatrix();batch.setMatrixAt(i,mesh.matrix);scene.remove(mesh);});
       batch.computeBoundingSphere();scene.add(batch);
-      instanceBatches.push(batch);
+      instanceBatches.push(batch);standing.push(batch);
     }
     // The sky's soft light, and the moon. Every lantern is worked out in the materials, where it hangs (estateSurface.ts).
     scene.add(new THREE.HemisphereLight(0x90b9e3,0x3a302d,reflective ? 2.3 : 3));
@@ -317,6 +320,8 @@ export function EstateBackdrop() {
     materials.add(cardMaterial);
     const cardGeometry=new THREE.PlaneGeometry(.37,.53);geometries.add(cardGeometry);
     const cards=Array.from({length:6},()=>place(cardGeometry,cardMaterial,0,0,0));
+
+    mirror?.include(standing);
     // Last, so that it finds every material: one description of the air for everything in it.
     if (FEATURES.heightFog) addAir(scene, "yard");
 
@@ -336,6 +341,7 @@ export function EstateBackdrop() {
       if (walk && loop.passage + loop.stride > 0 && width === oldWidth && Math.abs(height - oldHeight) < 120) return;
       sizedFor = size;
       renderer.setSize(width, height, false);
+      mirror?.resize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       lastDraw = -1;
@@ -429,6 +435,7 @@ export function EstateBackdrop() {
     const present = (time: number) => {
       // Through the back door both rooms share one exposure; the courtyard's own takes over with its lens.
       renderer.toneMappingExposure = FEATURES.sharedTone && !walk ? THREE.MathUtils.lerp(DOOR_EXPOSURE, OWN_EXPOSURE, loop.settle) : OWN_EXPOSURE;
+      mirror?.draw(renderer, camera);
       renderer.render(scene, camera);
       if (lensPass) {
         if (walk) lensPass.focusOn(camera, -1.9, 1.9, 0, 4.9, frontZ);
@@ -464,10 +471,11 @@ export function EstateBackdrop() {
       if (disposed) return;
       for (const texture of [masonry, cardTexture, ...bakedLight]) renderer.initTexture(texture);
       portal.visible = true;
-      await renderer.compileAsync(scene, camera).catch(() => undefined);
+      await Promise.all([renderer.compileAsync(scene, camera), mirror?.compile(renderer, camera)]).catch(() => undefined);
       if (disposed) return;
       resize();
       animate(0);
+      mirror?.draw(renderer, camera, true);
       renderer.render(scene, camera);
       portal.visible = false;
       renderer.render(scene, camera);

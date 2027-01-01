@@ -93,6 +93,9 @@ const float COBBLE_DEPTH = 0.035;
     return off / max( reach, 1e-3 ) * sin( front ) * exp( -front * front * 0.16 ) * ( 1.0 - age ) * ( 1.0 - age ) * step( chance.x * 0.5 + chance.y * 0.5, 0.25 + 0.5 * storm );
   }
 #endif
+#ifdef MIRROR
+  uniform sampler2D mirrored; uniform mat4 mirrorMatrix;
+#endif
 `;
 const COBBLE_COLOUR = /* glsl */`
 {
@@ -123,7 +126,7 @@ const COBBLE_COLOUR = /* glsl */`
   float edge = vPaint.r * ( 0.75 + 0.5 * broad ) + ( 0.5 - cobble.r ) * 0.5;
   soaked = smoothstep( 0.4, 0.6, edge );
   // Standing water has one level: low stones disappear in it first.
-  float level = smoothstep( 0.5, 0.66, broad + ( vPaint.r - 0.8 ) * 0.35 ) * 0.72 - 0.05;
+  float level = smoothstep( 0.47, 0.6, broad + ( vPaint.r - 0.8 ) * 0.4 ) * 1.02 - 0.05;
   standing = smoothstep( -0.02, 0.1, level - cobble.r ) * step( 0.3, vPaint.r );
   joint = smoothstep( 0.45, 0.12, cobble.r );
   vec3 stone = diffuseColor.rgb * ( 0.34 + cobble.a * 1.15 ) * ( 0.8 + fine * 0.45 );
@@ -151,8 +154,35 @@ const COBBLE_NORMAL = /* glsl */`
   #endif
   normal = normalize( ( viewMatrix * vec4( normalize( vec3( slope.x, 1.0, slope.y ) ), 0.0 ) ).xyz );
 }
+`;
+/** The picture upside down, where water stands. It keeps away from both doors: this world cannot mirror the other one. */
+const MIRRORED = /* glsl */`
+#ifdef SHEEN
+  {
+    vec3 toEye = normalize( cameraPosition - vPlace ), mirroredWay = vec3( -toEye.x, toEye.y, -toEye.z );
+    float glancing = pow( 1.0 - clamp( toEye.y, 0.0, 1.0 ), 2.0 ), shine = 0.0;
+    // A lantern's long upright streak on wet ground.
+    float bay = lampBay( vPlace.z ), ahead = max( bay, min( bay + 1.0, 9.0 ) );
+    for ( int i = 0; i < 2; i ++ ) {
+      vec3 reach = lampPlace( ahead, i == 0 ? -1.0 : 1.0 ) - vPlace;
+      float aside = dot( normalize( reach.xz ), normalize( mirroredWay.xz ) );
+      shine += smoothstep( 0.985, 1.0, aside ) / ( 1.0 + 0.04 * dot( reach, reach ) );
+    }
+    outgoingLight += standing * glancing * ( vec3( 0.05, 0.075, 0.115 ) + LAMP * 0.02 * shine );
+  }
+#endif
+#ifdef MIRROR
+  float still = standing * smoothstep( 7.7, 5.6, vPlace.z ) * smoothstep( -57.0, -55.0, vPlace.z );
+  if ( still > 0.01 ) {
+    vec3 toEye = cameraPosition - vPlace;
+    float apart = length( toEye ), grazing = 1.0 - toEye.y / apart;
+    vec4 spot = mirrorMatrix * vec4( vPlace.x, 0.0, vPlace.z, 1.0 );
     vec2 at = spot.xy / spot.w + rings * 0.05 / max( 1.5, apart * 0.4 );
     vec2 soft = vec2( 0.0012, 0.003 );
+    vec3 seen = ( texture2D( mirrored, at ).rgb * 2.0 + texture2D( mirrored, at + soft ).rgb + texture2D( mirrored, at - soft ).rgb ) * 0.25;
+    outgoingLight = mix( outgoingLight, seen * 0.9, still * mix( 0.12, 0.85, pow( clamp( grazing, 0.0, 1.0 ), 2.0 ) ) );
+  }
+#endif
 `;
 const WALL_COLOUR = /* glsl */`
 {
@@ -172,6 +202,10 @@ const WALL_COLOUR = /* glsl */`
 `;
 
 export type GroundOptions = { phone: boolean; parallax: boolean; baked: boolean; weathered: boolean; floorLight: THREE.Texture; wallLight: [THREE.Texture, THREE.Texture]; noise: THREE.Texture; stone: THREE.MeshStandardMaterial; ripples: boolean;
+  /** Without surroundings to reflect, standing water borrows the sky's colour and the shine of the nearest lanterns */
+  sheen: boolean;
+  /** Picture and matrix of the mirror, on the sharpest tier */
+  mirror: { picture: THREE.IUniform; matrix: THREE.IUniform } | null };
 
 /** Cobbled floor and the two long walls: their own fine meshes, painted by the weather and lit by the baked pictures. */
 export function createEstateGround(scene: THREE.Scene, { phone, parallax, baked, weathered, floorLight, wallLight, noise, stone, ripples, sheen, mirror }: GroundOptions) {
@@ -194,7 +228,8 @@ export function createEstateGround(scene: THREE.Scene, { phone, parallax, baked,
       .replace("varying vec3 vPlace;", COBBLE_HEAD + "varying vec3 vPlace;")
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + COBBLE_COLOUR)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n" + COBBLE_ROUGH)
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + COBBLE_NORMAL);
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + COBBLE_NORMAL)
+      .replace("#include <opaque_fragment>", MIRRORED + "#include <opaque_fragment>");
   });
   floorMaterial.defines = { ...floorMaterial.defines, ...(parallax ? { PARALLAX: "" } : {}), ...(ripples ? { RIPPLES: "" } : {}), ...(sheen ? { SHEEN: "" } : {}), ...(mirror ? { MIRROR: "" } : {}) };
   const floor = new THREE.Mesh(floorGeometry, floorMaterial);

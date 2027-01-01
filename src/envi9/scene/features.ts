@@ -60,6 +60,8 @@ const defaults = {
   rain: true,
   /** Rings where drops land on standing water (not on phones). */
   ripples: true,
+  /** Standing water in the courtyard that mirrors arches, lanterns and the far building (sharpest tier only). */
+  yardMirror: true,
   /** One gust through the back door for cobwebs and dust, and trees that sway at the front. */
   wind: true,
   /** Flames that are never quite still, lanterns that gutter in the gust, and one that is failing. */
