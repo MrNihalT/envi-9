@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { seeded } from "./asylumTextures";
-import { YARD } from "./estateLayout";
+import { LANTERN, PILLARS, YARD } from "./estateLayout";
 import { addEstateLook } from "./estateSurface";
 import { patchMaterial } from "./materialPatch";
 import { air } from "./storm";
@@ -158,17 +158,33 @@ const COBBLE_NORMAL = /* glsl */`
 /** The picture upside down, where water stands. It keeps away from both doors: this world cannot mirror the other one. */
 const MIRRORED = /* glsl */`
 #ifdef SHEEN
-  {
-    vec3 toEye = normalize( cameraPosition - vPlace ), mirroredWay = vec3( -toEye.x, toEye.y, -toEye.z );
-    float glancing = pow( 1.0 - clamp( toEye.y, 0.0, 1.0 ), 2.0 ), shine = 0.0;
-    // A lantern's long upright streak on wet ground.
-    float bay = lampBay( vPlace.z ), ahead = max( bay, min( bay + 1.0, 9.0 ) );
-    for ( int i = 0; i < 2; i ++ ) {
-      vec3 reach = lampPlace( ahead, i == 0 ? -1.0 : 1.0 ) - vPlace;
-      float aside = dot( normalize( reach.xz ), normalize( mirroredWay.xz ) );
-      shine += smoothstep( 0.985, 1.0, aside ) / ( 1.0 + 0.04 * dot( reach, reach ) );
+  if ( standing > 0.01 ) {
+    // Without a second drawing the mirrored line of sight is followed by sum: it meets the row of pillars and lanterns,
+    // then the long wall or the far building, or passes over them into the sky.
+    vec3 toEye = cameraPosition - vPlace;
+    float apart = length( toEye ), grazing = 1.0 - toEye.y / apart;
+    vec3 way = normalize( vec3( -toEye.x, toEye.y, -toEye.z ) / apart + vec3( rings.x, 0.0, rings.y ) * 0.08 );
+    float side = way.x < 0.0 ? -1.0 : 1.0, across = max( abs( way.x ), 1e-4 ), from = side * vPlace.x;
+    float toWall = ( ${YARD.wallX.toFixed(2)} - from ) / across, toFront = way.z < 0.0 ? ( vPlace.z + ${(-YARD.frontZ).toFixed(2)} ) / -way.z : 1e4;
+    float open = toFront < toWall ? smoothstep( 17.0, 18.0, way.y * toFront ) : smoothstep( ${(YARD.wallHeight - .15).toFixed(2)}, ${(YARD.wallHeight + .25).toFixed(2)}, way.y * toWall );
+    vec3 seen = mix( vec3( 0.006, 0.009, 0.015 ), vec3( 0.03, 0.046, 0.082 ), open );
+    if ( toFront < toWall ) {
+      // The far building's two rows of lit windows: three on each side.
+      vec2 at = vec2( abs( vPlace.x + way.x * toFront ), way.y * toFront );
+      vec2 pane = abs( at - vec2( at.x < 4.95 ? 3.4 : at.x < 8.25 ? 6.5 : 10.0, at.y < 9.9 ? 7.7 : 11.8 ) ) - vec2( 0.6, 1.45 );
+      seen += vec3( 0.5, 0.27, 0.1 ) * ( 1.0 - smoothstep( -0.3, 0.3, max( pane.x, pane.y ) ) );
     }
-    outgoingLight += standing * glancing * ( vec3( 0.05, 0.075, 0.115 ) + LAMP * 0.02 * shine );
+    seen = mix( vec3( 0.014, 0.022, 0.035 ), seen, exp( -0.028 * min( toWall, toFront ) ) );
+    float toLamp = ( ${LANTERN.x.toFixed(2)} - from ) / across;
+    if ( toLamp > 0.0 && toLamp < toFront ) {
+      float z = vPlace.z + way.z * toLamp, high = way.y * toLamp, bay = lampBay( z ), blur = 0.05 + toLamp * 0.012;
+      vec2 off = abs( vec2( z - lampPlace( bay, side ).z, high - ${LANTERN.y.toFixed(2)} ) );
+      seen *= 1.0 - 0.8 * ( 1.0 - smoothstep( 0.45, 0.45 + blur, off.x ) ) * step( high, ${PILLARS.height.toFixed(1)} );
+      vec2 miss = off - vec2( 0.18, 0.34 );
+      float flame = 1.0 - smoothstep( -blur, blur, max( miss.x, miss.y ) );
+      seen += vec3( 1.0, 0.56, 0.22 ) * flameOf( bay, side ) * ( flame + 0.07 * exp( -dot( off, off ) * 1.5 ) ) / ( 1.0 + toLamp * 0.03 );
+    }
+    outgoingLight = mix( outgoingLight, seen, standing * mix( 0.12, 0.85, pow( clamp( grazing, 0.0, 1.0 ), 2.0 ) ) );
   }
 #endif
 #ifdef MIRROR
@@ -202,7 +218,7 @@ const WALL_COLOUR = /* glsl */`
 `;
 
 export type GroundOptions = { phone: boolean; parallax: boolean; baked: boolean; weathered: boolean; floorLight: THREE.Texture; wallLight: [THREE.Texture, THREE.Texture]; noise: THREE.Texture; stone: THREE.MeshStandardMaterial; ripples: boolean;
-  /** Without surroundings to reflect, standing water borrows the sky's colour and the shine of the nearest lanterns */
+  /** Without the mirror, standing water works out what it reflects: sky, walls, pillars and lanterns */
   sheen: boolean;
   /** Picture and matrix of the mirror, on the sharpest tier */
   mirror: { picture: THREE.IUniform; matrix: THREE.IUniform } | null };

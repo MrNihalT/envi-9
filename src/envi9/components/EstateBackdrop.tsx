@@ -104,7 +104,7 @@ export function EstateBackdrop() {
     // The mirror draws the yard a second time, so it is decided by the quality the page starts with.
     const mirror = !phone && FEATURES.yardMirror && quality.settings.yardMirror ? createYardMirror(scene) : null;
     const groundwork = createEstateGround(scene, {
-      mirror, ripples: !phone && FEATURES.ripples, sheen: !reflective, phone, noise, stone, baked: FEATURES.bakedCourtyard, weathered,
+      mirror, ripples: !phone && FEATURES.ripples, sheen: !mirror, phone, noise, stone, baked: FEATURES.bakedCourtyard, weathered,
       parallax: !phone && FEATURES.parallaxCobbles && quality.tier === "high", floorLight: bakedLight[0], wallLight: [bakedLight[1], bakedLight[2]],
     });
     const place = (geo: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
@@ -446,6 +446,8 @@ export function EstateBackdrop() {
       { material: glass, color: 0xffb36a, strength: .75, patch: look => { dimHalos = addGlassHalo(look, scene.fog as THREE.FogExp2); } },
     ], { strength: HALO, keep: 120 }) : null;
     bloom?.begin([]);
+    // Without a halo to warm it, the glass itself has to look like fire; the film curve bleaches a pale flame to grey.
+    if (!bloom) { glass.color.setHex(0x5a3415); glass.emissive.setHex(0xff8f2e); glass.emissiveIntensity = 1.25; }
     const OWN_EXPOSURE = 1.18;
     const present = (time: number) => {
       // Through the back door both rooms share one exposure; the courtyard's own takes over with its lens.
