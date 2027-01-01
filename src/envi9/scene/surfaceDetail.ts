@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { seeded } from "./asylumTextures";
+import { patchMaterial } from "./materialPatch";
 
 /**
  * Surface detail for plain-colour materials. Boxes stretch their UVs and the batched ones share a unit cube, so the
@@ -149,7 +150,7 @@ const normalStep = /* glsl */`
 export function addSurfaceDetail(material: THREE.MeshStandardMaterial, kind: DetailKind, map: THREE.Texture, options: { mobile: boolean; local?: boolean }) {
   const { mobile, local } = options;
   const look = LOOK[kind];
-  material.onBeforeCompile = shader => {
+  patchMaterial(material, `detail-${kind}-${mobile ? "phone" : "full"}-${local ? "local" : "world"}`, shader => {
     shader.uniforms.detailMap = { value: map };
     shader.uniforms.detailLook = { value: new THREE.Vector4(look.scale, look.colour * (mobile ? .8 : 1), look.bump, look.rough) };
     shader.vertexShader = (local ? "#define DETAIL_LOCAL\n" : "") + shader.vertexShader
@@ -162,6 +163,5 @@ export function addSurfaceDetail(material: THREE.MeshStandardMaterial, kind: Det
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor + ( detail.g - 0.502 ) * detailLook.w, 0.05, 1.0 );\n${roughStep[kind]}`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + normalStep.replace("FLATTEN", kind === "wetStone" ? "* ( 1.0 - puddle )" : ""));
-  };
-  material.customProgramCacheKey = () => `detail-${kind}-${mobile ? "phone" : "full"}-${local ? "local" : "world"}`;
+  });
 }
