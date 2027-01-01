@@ -51,7 +51,7 @@ a.sponsor-card:focus-visible { outline: 2px solid #f0dcaa; outline-offset: 3px; 
 .sponsor-marquee-toggle, .sponsor-marquee-copy { display: none; }
 @keyframes sponsor-loop { to { transform: translateX(-50%); } }
 
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (min-width:761px) and (pointer:fine) {
   .sponsor-marquee { --sponsor-gap: clamp(.75rem, 1.6vw, 1.15rem); --sponsor-width: 13.5rem; }
   .sponsor-marquee-toggle { display: inline-flex; align-items: center; justify-self: end; gap: .4rem; min-height: 44px; padding: 0 1rem; border: 1px solid #b5bd9473; border-radius: 999px; background: #18231c; color: #ece8d6; font: 700 .78rem/1 "Barlow", sans-serif; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
   .sponsor-marquee-toggle:hover { border-color: #f0dcaa; color: #f0dcaa; }

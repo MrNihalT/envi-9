@@ -58,8 +58,8 @@ const mobileStops: Stop[] = [
 function scenePixelRatio(mobile: boolean, width: number, height: number) {
   if (!mobile) return Math.min(window.devicePixelRatio || 1, 1.5);
   // Keep phone scenes crisp while bounding the GPU buffer on tall phones and small tablets.
-  const pixelBudget = 1_500_000;
-  return Math.max(1.2, Math.min(1.6, Math.sqrt(pixelBudget / Math.max(1, width * height))));
+  const pixelBudget = 850_000;
+  return Math.min(window.devicePixelRatio || 1, 1.35, Math.sqrt(pixelBudget / Math.max(1, width * height)));
 }
 
 function jokerMuralTexture(manager: THREE.LoadingManager, mobile = false) {

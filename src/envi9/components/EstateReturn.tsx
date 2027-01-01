@@ -28,7 +28,6 @@ export function EstateReturn({ passage }: { passage: MutableRefObject<((arrive: 
     const atGate = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
     const canReturn = () => atGate() && !matchMedia("(prefers-reduced-motion: reduce)").matches
       && !document.querySelector('[aria-modal="true"], dialog[open]') && !lenis?.isStopped;
-    let touchStart: number | null = null;
     let lastReturn = -Infinity;
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaY <= 0) return;
@@ -44,20 +43,9 @@ export function EstateReturn({ passage }: { passage: MutableRefObject<((arrive: 
         button.current?.click();
       }
     };
-    const start = (event: TouchEvent) => {
-      touchStart = canReturn() && event.touches.length === 1 ? event.touches[0].clientY : null;
-    };
-    const end = (event: TouchEvent) => {
-      if (touchStart !== null && touchStart - event.changedTouches[0].clientY > 40 && canReturn()) button.current?.click();
-      touchStart = null;
-    };
     window.addEventListener("wheel", wheel, { passive: false, capture: true });
-    window.addEventListener("touchstart", start, { passive: true });
-    window.addEventListener("touchend", end);
     return () => {
       window.removeEventListener("wheel", wheel, true);
-      window.removeEventListener("touchstart", start);
-      window.removeEventListener("touchend", end);
     };
   }, [lenis]);
 

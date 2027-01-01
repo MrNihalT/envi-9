@@ -70,7 +70,7 @@ export function StoryExperience() {
         <section className="asylum-step asylum-step-arrival" aria-labelledby="arkham-title">
           <div className="wrap asylum-step-frame">
             <div className="arkham-header-spacer" aria-hidden="true"/>
-            <div className="asylum-hero-layout"><div className="asylum-step-copy asylum-hero-copy"><h1 id="arkham-title">Enter Arkham.</h1><p className="arkham-hero-lead">A different kind of madness is coming to Devagiri.</p></div></div>
+            <div className="asylum-hero-layout"><div className="asylum-step-copy asylum-hero-copy"><h1 id="arkham-title">Enter Arkham.</h1><p className="arkham-hero-lead">A different kind of madness is coming to Devagiri.</p><a className="mobile-event-shortcut" href="#event-files">Explore events <ArrowUpRight size={16} aria-hidden="true"/></a></div></div>
             <div className="arkham-hero-bottom"><span>ENVI NINE / THE GATES ARE OPEN</span><button type="button" className="sound-toggle" onClick={sound.toggle} aria-pressed={sound.active} aria-label={!sound.enabled ? "Turn site sound on" : sound.active ? "Turn site sound off" : "Tap to start site sound"}>{sound.active ? <Volume2 size={21}/> : <VolumeX size={21}/>}</button></div>
           </div>
         </section>

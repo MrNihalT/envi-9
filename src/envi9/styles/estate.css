@@ -139,44 +139,46 @@
 /* Night settles over the grounds after the entrance tour. Keep atmospheric
    artwork on the section surfaces and leave their layout and controls alone. */
 .envi9 .estate-directory {
-  background:#11181e;
+  background:linear-gradient(#111b24e8,#11181ee8),url("/images/scene/asylum-aged-stone.webp") center top/420px repeat;
 }
 .envi9 .estate-directory > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors) {
   --night-scene:url("/images/story/arkham-hall-cinematic.webp");
   --night-position:center 28%;
-  background:#11181e linear-gradient(#111b24d9,#111b24d9);
-  background-image:linear-gradient(#111b24d9,#111b24d9),url("/images/scene/asylum-aged-stone.webp");
-  background-size:auto,420px;
-  background-repeat:repeat;
-  box-shadow:inset 0 5px #414b52,inset 0 9px #11171d,inset 0 -4px #0b1117;
+  --night-glow:#45637438;
+  background:radial-gradient(ellipse at 12% 42%,var(--night-glow),transparent 70%);
+  box-shadow:none;
 }
 .envi9 .estate-directory > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors)::before {
   content:"";
   position:absolute;
   inset:0 0 auto;
-  height:min(760px,100%);
+  height:min(900px,100%);
   width:100%;
   z-index:-1;
   pointer-events:none;
   opacity:.9;
   background:linear-gradient(#11182065,#111820b5),var(--night-scene) var(--night-position)/cover no-repeat;
   background-blend-mode:luminosity;
-  mask-image:linear-gradient(#000 10%,#000c 45%,transparent 100%);
+  mask-image:linear-gradient(transparent,#000 18%,#000c 55%,transparent 100%);
 }
 .envi9 .estate-directory > .event-files-section {
   --night-position:center 43%;
+  --night-glow:#8d493c40;
 }
 .envi9 .estate-directory > .past-events {
   --night-scene:url("/images/scene/asylum-sunset.webp");
   --night-position:center 40%;
+  --night-glow:#72527548;
 }
 .envi9 .estate-directory > .coordinators {
   --night-scene:url("/images/story/arkham-gate-cinematic.webp");
   --night-position:center 32%;
+  --night-glow:#315c5645;
 }
 .envi9 .estate-directory > .sponsors {
   --night-scene:url("/images/story/arkham-asylum-reference.webp");
   --night-position:center 45%;
+  --night-glow:#9a71463b;
 }
 /* Cool, muted interior surfaces preserve the contrast of the existing ivory and brass text. */
 .envi9 .estate-directory .footer-event-card { background:#182027; }
@@ -192,10 +194,11 @@
 .envi9 .estate-directory .support-tile:hover { background:#2e3b44; }
 .envi9 .site-finale {
   --finale-bg:#11181e;
-  background:linear-gradient(#111820e8,#111820e8),url("/images/scene/asylum-aged-stone.webp") center/420px repeat;
+  background:linear-gradient(transparent,#101820a8 20%,#101820b3 75%,#11181e);
 }
 .envi9 .finale-stage::before {
   background:linear-gradient(90deg,#111820ed,#11182088),linear-gradient(0deg,#11181e,transparent 65%),url("/images/scene/arrival-sunset.webp") center 65%/cover;
+  mask-image:linear-gradient(transparent,#000 20%,#000 72%,transparent);
 }
 /* One continuous world behind the directory. The sticky canvas never participates
    in layout or pointer interaction; existing scenery remains the fallback. */
@@ -208,8 +211,8 @@
   background:linear-gradient(90deg,#10172040,transparent 25%,transparent 75%,#10172040);
 }
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors) {
-  background:transparent;
-  box-shadow:inset 0 1px #b5c3d224;
+  background:radial-gradient(ellipse at 12% 45%,var(--night-glow),transparent 76%),linear-gradient(transparent,#10182054 22%,#10182054 78%,transparent);
+  box-shadow:none;
 }
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors)::before { display:none; }
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) #schedule.schedule-section { background:#172027ed; }
@@ -227,7 +230,7 @@
 }
 .estate-return button { background:#10191ded; padding:.45rem 1rem .45rem .5rem; }
 .envi9 .estate-directory:has(.estate-world-stage[data-ready="true"]) .site-finale {
-  background:linear-gradient(to bottom,#0c141cde 0%,#0c141cda 65%,#0c141ca6 87%,#0c141c75 100%);
+  background:linear-gradient(to bottom,transparent 0%,#0c141cda 22%,#0c141cda 65%,#0c141ca6 87%,#0c141c75 100%);
 }
 .envi9 .finale-base { padding-block:1rem; }
 @media(prefers-reduced-motion:reduce){
@@ -255,3 +258,38 @@ canvas.estate-passage-canvas { position:fixed; inset:0; width:100vw; height:100s
 
 /* Only the physical entrance is visible through the open door. */
 body:has(> .estate-passage-canvas) :is(.asylum-hero-layout,.arkham-hero-bottom,.site-header) { visibility:hidden; }
+
+/* Keep the courtyard atmospheric without dividing the page into horizontal panels. */
+.envi9 .estate-directory .finale-stage { border-bottom:0; }
+.envi9 .estate-directory > .sponsors::before,
+.envi9 .estate-directory > .past-events::before { opacity:.9; }
+.envi9 .estate-directory .footer-event-photo img,
+.envi9 .estate-directory .footer-event-art img { filter:saturate(.78) sepia(.08); }
+@media (max-width:760px) {
+  .envi9 .estate-directory .wrap { width:calc(100% - 2rem); }
+  .envi9 .estate-directory > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors) {
+    padding-block:clamp(2.5rem,8vw,4rem);
+  }
+  .envi9 .estate-directory > :is(.schedule-band,.event-files-section,.past-events,.coordinators,.sponsors)::before {
+    height:min(580px,100%);
+    mask-image:linear-gradient(transparent,#000 24%,#0008 57%,transparent);
+  }
+  .envi9 .estate-directory { background-image:linear-gradient(#111b24e8,#11181ee8),url("/images/scene/mobile/asylum-aged-stone.webp"); }
+  .envi9 .estate-directory .footer-event-heading { margin-bottom:1.25rem; }
+  .envi9 .estate-directory .footer-event-card { min-height:0; transform:none; box-shadow:0 4px 10px #0007; }
+  .envi9 .estate-directory .footer-event-card-featured .footer-event-content strong { font-size:clamp(1.3rem,5vw,2rem); }
+  .envi9 .estate-directory #schedule.schedule-section { border-width:2px; padding:1rem; }
+  .envi9 .estate-directory #schedule .schedule-head { margin-bottom:1rem; }
+  .envi9 .estate-directory .finale-stage-inner { gap:1.5rem; padding-block:2.5rem; }
+  .envi9 .estate-directory .finale-title { font-size:clamp(2.7rem,10vw,4.2rem); line-height:1.02; }
+  .envi9 .estate-directory .finale-actions { margin-top:1.5rem; }
+  .envi9 .finale-stage::before { background-image:linear-gradient(180deg,#1118209c,#111820dd 65%,#11181e),url("/images/scene/mobile/arrival-sunset.webp"); }
+}
+@media (max-width:560px) {
+  .envi9 .estate-directory .footer-event-card .footer-event-corner { top:9px; left:9px; }
+  .envi9 .estate-directory .footer-event-content { gap:.4rem; }
+  .envi9 .estate-directory .footer-event-content strong { font-size:clamp(.95rem,4vw,1.15rem); overflow-wrap:anywhere; }
+}
+@media (max-width:359px) {
+  .envi9 .estate-directory .footer-event-grid { grid-template-columns:minmax(0,1fr); }
+}

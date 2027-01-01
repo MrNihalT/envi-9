@@ -1066,3 +1066,10 @@
   .asylum-stage { height:68svh; }
   .asylum-world { background:#4d3e50 url('/images/scene/mobile/arrival-sunset.webp') center 65%/cover no-repeat; }
 }
+
+.mobile-event-shortcut { display:none; }
+@media (max-width:760px) {
+  .mobile-event-shortcut { display:inline-flex; align-items:center; gap:.45rem; margin-top:.85rem; padding:.65rem .95rem; min-height:44px; border:1px solid #ecd8b78c; border-radius:3px; background:#161b26dc; color:#fff0db; font:700 .95rem/1.2 "Barlow",sans-serif; text-decoration:none; }
+  .mobile-event-shortcut:focus-visible { outline:2px solid #fff0db; outline-offset:3px; }
+  .asylum-journey:not(:has(.courtyard-through-door)) .hall-exit-walk { background:linear-gradient(transparent 45%,#11181e 100%); }
+}

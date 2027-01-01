@@ -14,7 +14,8 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
     } catch {
       return;
     }
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+    const phone = matchMedia("(max-width: 760px), (max-height: 470px)").matches;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1 : 1.25));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
@@ -30,7 +31,7 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
     sky.colorSpace = THREE.SRGBColorSpace;
     scene.background = sky;
     scene.backgroundIntensity = .65;
-    const masonry = loader.load("/images/scene/asylum-aged-stone.webp");
+    const masonry = loader.load(phone ? "/images/scene/mobile/asylum-aged-stone.webp" : "/images/scene/asylum-aged-stone.webp");
     masonry.colorSpace = THREE.SRGBColorSpace;
     masonry.wrapS = masonry.wrapT = THREE.RepeatWrapping;
     masonry.repeat.set(2, 2);
@@ -195,7 +196,7 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
 
     // Soft points of floating dust, distributed in real 3D depth.
     const dustGeometry=new THREE.BufferGeometry();
-    const dustCount=65;
+    const dustCount=phone ? 24 : 65;
     const dustPositions=new Float32Array(dustCount*3);
     for(let i=0;i<dustCount;i++){
       dustPositions[i*3]=Math.sin(i*23.71)*10;
@@ -272,7 +273,7 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
     const render=(time:number)=>{
       if((!visible && !journey)||document.hidden){frame=0;return;}
       frame=requestAnimationFrame(render);
-      if(time-last<1000/30)return;
+      if(time-last<1000/(phone ? 24 : 30))return;
       last=time;
       const bounds=directory.getBoundingClientRect();
       // Let the hall renderer itself mask the courtyard while its door opens.
@@ -288,7 +289,7 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
         element.append(renderer.domElement);
       }
       const target=THREE.MathUtils.clamp(-bounds.top/Math.max(1,bounds.height-innerHeight),0,1);
-      progress=THREE.MathUtils.lerp(progress,target,.08);
+      progress=THREE.MathUtils.lerp(progress,target,phone ? .1 : .08);
       const z = 6 - progress * 52;
       const sway=Math.sin(progress*Math.PI*2)*1.5;
       camera.position.set(sway,3.7,z);
