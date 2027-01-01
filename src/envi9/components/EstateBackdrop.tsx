@@ -4,6 +4,7 @@ import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smo
 import { createDuskSky } from "../scene/duskSky";
 import { FEATURES } from "../scene/features";
 import { createLensPass } from "../scene/lensPass";
+import { ANTIALIAS, onQuality, quality } from "../scene/quality";
 import { DOOR_EXPOSURE, sharedToneMapping } from "../scene/toneMapping";
 
 /** The night courtyard behind the public programme. The loop director decides where the visitor stands in it. */
@@ -15,16 +16,17 @@ export function EstateBackdrop() {
     const element = host.current;
     const directory = element?.parentElement?.parentElement;
     if (!element || !directory) return;
+    const phone = matchMedia("(max-width: 760px), (max-height: 470px)").matches;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "low-power" });
+      renderer = new THREE.WebGLRenderer({ antialias: !phone && ANTIALIAS && FEATURES.edgeSmoothing, alpha: true, powerPreference: phone ? "low-power" : "high-performance" });
     } catch {
       // Tells the hall not to wait: its back door then opens onto a dark night.
       const nothing = () => undefined;
       return connectWorld("yard", { ready: () => false, failed: () => true, cover: nothing, reveal: nothing, openPortal: nothing, land: nothing });
     }
-    const phone = matchMedia("(max-width: 760px), (max-height: 470px)").matches;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1 : 1.25));
+    const setSharpness = () => renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1 : quality.settings.pixelRatio));
+    setSharpness();
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = FEATURES.sharedTone ? sharedToneMapping() : THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
@@ -433,6 +435,7 @@ export function EstateBackdrop() {
       onTick("yardPose", pose),
       onTick("swap", settleCanvas),
       onTick("yardDraw", draw),
+      onQuality(() => { setSharpness(); sizedFor = ""; resize(); }),
     ];
     const sizeObserver = new ResizeObserver(resize);
     sizeObserver.observe(element);

@@ -33,6 +33,7 @@ import { connectVignette, connectWorld, exposeLoop, HALL_DOOR as BACK_DOOR, loop
 import { createRoomCulling } from "../scene/roomCulling";
 import { mergeScenery } from "../scene/mergeScenery";
 import { DOOR_EXPOSURE, sharedToneMapping } from "../scene/toneMapping";
+import { ANTIALIAS, createDrawTimer, createQualityMeter, onQuality, quality } from "../scene/quality";
 import { createLensPass } from "../scene/lensPass";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
@@ -62,7 +63,7 @@ const mobileStops: Stop[] = [
 ];
 
 function scenePixelRatio(mobile: boolean, width: number, height: number) {
-  if (!mobile) return Math.min(window.devicePixelRatio || 1, 1.5);
+  if (!mobile) return Math.min(window.devicePixelRatio || 1, quality.settings.pixelRatio);
   // Keep phone scenes crisp while bounding the GPU buffer on tall phones and small tablets.
   const pixelBudget = 850_000;
   return Math.min(window.devicePixelRatio || 1, 1.35, Math.sqrt(pixelBudget / Math.max(1, width * height)));
@@ -1809,7 +1810,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     const exteriorPlate = element.querySelector<HTMLElement>(".asylum-exterior-plate");
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas: surface, alpha: true, antialias: !mobile, powerPreference: mobile ? "low-power" : "high-performance" });
+      renderer = new THREE.WebGLRenderer({ canvas: surface, alpha: true, antialias: !mobile && ANTIALIAS, powerPreference: mobile ? "low-power" : "high-performance" });
     } catch {
       surface.style.display = "none";
       element.classList.add("asylum-world-no-webgl");
@@ -2466,7 +2467,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       frontDrawn = shown;
       queueCamera();
     });
-    offTicker.push(connectWorld("hall", { camera, settleFront }));
+    offTicker.push(connectWorld("hall", { camera, settleFront }), onQuality(resize));
     /** Back in the room after turning round in the middle of the walk out: finish the walk in. */
     const resumeRoom = (room: RoomId, from: THREE.Vector3) => {
       tour.at = "hall";
