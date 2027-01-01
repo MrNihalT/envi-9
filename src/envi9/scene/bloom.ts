@@ -124,7 +124,7 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[], options: 
   const drawLights = (renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) => {
     lens.copy(camera);
     // Lamps farther off than this are specks; leaving them out saves drawing the whole hall from the gate.
-    lens.far = 95;
+    lens.far = 90;
     lens.updateProjectionMatrix();
     renderer.setRenderTarget(lights);
     renderer.autoClear = true;

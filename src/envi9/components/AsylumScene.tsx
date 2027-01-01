@@ -2148,7 +2148,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (cameraDirty) poseCamera();
       if (debugPose) { camera.position.copy(debugPose.position); camera.lookAt(debugPose.look); }
       model.beforeDraw(camera);
-      if (model.culling) { camera.updateMatrixWorld(); if (renderer.shadowMap.needsUpdate) model.culling.showAll(); else model.culling.update(camera); }
+      if (model.culling) { camera.updateMatrixWorld(); if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) model.culling.showAll(); else model.culling.update(camera); }
       if (renderer.shadowMap.enabled && previousGateAngle !== model.leaves[0].rotation.y) {
         previousGateAngle = model.leaves[0].rotation.y;
         renderer.shadowMap.needsUpdate = true;
