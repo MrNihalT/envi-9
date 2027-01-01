@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { BAKED_LIGHT, LANTERN, PILLARS } from "./estateLayout";
+import { FEATURES } from "./features";
 import { patchMaterial } from "./materialPatch";
 import { air } from "./storm";
 

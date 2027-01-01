@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { seeded } from "./asylumTextures";
+import { FEATURES } from "./features";
 import { addOverSky } from "./lightBeams";
+import { GUST, gustExit } from "./wind";
 
 /** Inside faces of the hall; dust fades out before it reaches them. */
 const HALL = { x: 7.9, floor: .15, ceiling: 9.4, front: -21.5, back: -100.6 };
@@ -29,7 +31,9 @@ void place( vec3 at, float radius, float strength ) {
 `;
 const dustVertex = /* glsl */`
 uniform vec3 boxCorner;
+uniform float boxEnd;
 uniform vec3 lamps[ LAMPS ];
+${GUST}
 ${shared}
 void main() {
   float a = hash( seed + 1.0 ), b = hash( seed + 2.0 ), c = hash( seed + 3.0 );
@@ -38,6 +42,9 @@ void main() {
   vec3 size = vec3( ${BOX.toArray().map(v => v.toFixed(3)).join(", ")} );
   vec3 inBox = mod( position + drift + wobble - boxCorner, size );
   vec3 at = boxCorner + inBox;
+  // The gust from the back door pushes the dust up the hall. Tied to the scroll, so it drifts back when the door closes.
+  float away = max( 0.0, at.z - boxEnd );
+  at += vec3( 0.25, 0.3 + 0.3 * a, 1.5 + b ) * gustAhead( away ) * exp( -away * 0.07 ) * WIND;
   // Every wrap happens at zero brightness.
   vec3 edge = smoothstep( vec3( 0.0 ), vec3( 0.7, 0.5, 4.0 ), min( inBox, size - inBox ) );
   float inside = edge.x * edge.y * edge.z * smoothstep( ${HALL.back.toFixed(1)}, ${(HALL.back + 1).toFixed(1)}, at.z ) * ( 1.0 - smoothstep( ${(HALL.front - 2).toFixed(1)}, ${HALL.front.toFixed(1)}, at.z ) );
@@ -109,7 +116,7 @@ export function createParticles(shared: Shared, hallLamps: THREE.Vector3[], gate
   const dustCount = mobile ? 100 : 400;
   const boxCorner = new THREE.Vector3(-HALL.x, HALL.floor, 0);
   const dust = points(shared, Array.from({ length: dustCount }, () => [random() * BOX.x, random() * BOX.y, random() * BOX.z]).flat(), dustCount,
-    0xffd8a2, mobile ? 2.2 : 2, 7, dustVertex, { boxCorner: { value: boxCorner }, lamps: { value: hallLamps } }, { LAMPS: hallLamps.length });
+    0xffd8a2, mobile ? 2.2 : 2, 7, dustVertex, { boxCorner: { value: boxCorner }, boxEnd: { value: HALL.back }, gustExit, lamps: { value: hallLamps } }, { LAMPS: hallLamps.length, WIND: FEATURES.wind ? "1.0" : "0.0" });
   const emberCount = 40;
   const embers = mobile ? null : points(shared, Array.from({ length: emberCount }, (_, i) => {
     const lamp = gateLamps[i % gateLamps.length];

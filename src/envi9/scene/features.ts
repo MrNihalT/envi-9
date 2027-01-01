@@ -52,6 +52,8 @@ const defaults = {
   stormSky: true,
   /** Moonlight through three barred windows, and the back door's shadow sweeping over the hall floor. */
   moonPatches: true,
+  /** One gust through the back door for cobwebs and dust, and trees that sway at the front. */
+  wind: true,
 };
 
 export type SceneFeature = keyof typeof defaults;

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { readGust } from "../scene/wind";
 import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
 import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/decals";
 import { createDuskSky } from "../scene/duskSky";
@@ -264,21 +265,9 @@ export function EstateBackdrop() {
     doorLight.position.set(-1.4, 3.8, frontZ + 1.6);
     scene.add(doorLight);
 
-    // Soft points of floating dust, distributed in real 3D depth.
-    const dustGeometry=new THREE.BufferGeometry();
-    const dustCount=phone ? 24 : 65;
-    const dustPositions=new Float32Array(dustCount*3);
-    for(let i=0;i<dustCount;i++){
-      dustPositions[i*3]=Math.sin(i*23.71)*10;
-      dustPositions[i*3+1]=.5+(i*1.73)%8;
-      dustPositions[i*3+2]=12-(i*3.89)%65;
-    }
-    dustGeometry.setAttribute("position",new THREE.BufferAttribute(dustPositions,3));
-    geometries.add(dustGeometry);
-    const dustMaterial=new THREE.PointsMaterial({color:0xe8d1a6,size:.07,transparent:true,opacity:.45,depthWrite:false,sizeAttenuation:true});
-    materials.add(dustMaterial);
-    const dust=new THREE.Points(dustGeometry,dustMaterial);
-    scene.add(dust);
+      middle: new THREE.Vector3(YARD.wallX - .2, WINDOW.bottom + WINDOW.height / 2, pillarZ(bay) - PILLARS.step / 2), across: axisZ, up: axisY, into: axisX.clone().negate(),
+      halfWidth: WINDOW.width / 2, halfHeight: WINDOW.height / 2, ray: new THREE.Vector3(...MOON).negate(), depth: (WINDOW.bottom + WINDOW.height) * MOON[0] / MOON[1], floor: .03, color: 0x9fc3d8, opacity: .09, bars: 4,
+    })) : [];
     // Small articulated bats in the near and far air, independent of the page content.
     const shape=new THREE.Shape();
     shape.moveTo(0,0);shape.quadraticCurveTo(.35,.32,.64,.19);shape.quadraticCurveTo(1.12,.32,1.26,-.12);
@@ -381,7 +370,8 @@ export function EstateBackdrop() {
       sky.mesh.position.copy(camera.position);
       moon.intensity = MOONLIGHT * (.3 + .7 * air.moon.value);
       moonPane.color.setHex(0x62799a).multiplyScalar(.35 + .65 * air.moon.value);
-      dust.position.y=Math.sin(time*.3)*.35;
+      moonShafts.forEach(shaft => shaft.set(-WINDOW.width / 2, WINDOW.width / 2, .09 * air.moon.value));
+      readGust();
       bats.forEach(({bat,wings},i)=>{
         const phase=time*.45+i*1.8;
         bat.position.set(Math.sin(phase)*8,8.9+Math.sin(phase*1.3)*.65+i*.2,z-11-i*2);

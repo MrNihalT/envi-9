@@ -24,6 +24,7 @@ import { createBeams, doorwayLight, lanternGlows, type GlowSpot } from "../scene
 import { paneGlowTexture, WINDOW_LEVELS, WINDOW_LOOK, type WindowLevel } from "../scene/emissiveLights";
 import { createAmbientClock } from "../scene/ambientClock";
 import { ENTRANCE, groundMist } from "../scene/groundMist";
+import { createCobwebs, readGust } from "../scene/wind";
 import { createParticles } from "../scene/particles";
 import { createPuddles, REFLECTED } from "../scene/puddles";
 import { createBloom } from "../scene/bloom";
@@ -1418,6 +1419,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
   ] : [];
   const decals = stains.length ? createDecals(stains, mobile) : null;
   if (decals) scene.add(decals.mesh);
+  const cobwebs = FEATURES.wind ? createCobwebs(mobile) : null;
+  if (cobwebs) scene.add(cobwebs.mesh);
   // Punch through the hall framebuffer. The physical jamb and door leaf
   // depth-test this opening against the live courtyard canvas underneath.
   // Black, without fog or tone mapping: any colour here is added to the courtyard as glare, even at alpha 0.
@@ -1718,6 +1721,8 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     mist?.update(camera);
     particles?.update(camera);
     puddles?.update(camera);
+    readGust();
+    if (cobwebs) { cobwebs.mesh.visible = camera.position.z < -60; cobwebs.time.value = driftClock?.time.value ?? 0; }
   };
   /** Moves the drifting effects on; true when that needs a new frame. */
   const drift = (time: number) => driftClock?.tick(time, !!mist?.mesh.visible || !!particles?.visible) ?? false;
@@ -1763,7 +1768,7 @@ function makeAsylum(scene: THREE.Scene, mobile: boolean, manager: THREE.LoadingM
     /** Shader versions that the first frame would not ask for by itself. */
     compile: (renderer: THREE.WebGLRenderer, camera: THREE.Camera) => Promise.all([puddles?.compile(renderer, camera), bloom?.compile(renderer, camera)]),
     resize: (width: number, height: number) => { puddles?.resize(width, height); bloom?.resize(width, height); },
-    dispose: () => { neighborhood.dispose(); decals?.dispose(); exitShade?.dispose(); driftClock?.dispose(); mist?.dispose(); particles?.dispose(); puddles?.dispose(); bloom?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); disposeMerged.forEach(dispose => dispose()); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
+    dispose: () => { neighborhood.dispose(); cobwebs?.dispose(); blade?.dispose(); decals?.dispose(); exitShade?.dispose(); driftClock?.dispose(); mist?.dispose(); particles?.dispose(); puddles?.dispose(); bloom?.dispose(); paneGlow?.dispose(); beams?.dispose(); glows?.dispose(); doorway?.dispose(); contacts.forEach(contact => contact.dispose()); contactMap?.dispose(); detailMap?.dispose(); wallRelief?.height.dispose(); wallRelief?.light.dispose(); roofRelief?.dispose(); tileRelief?.dispose(); if (occlusionMaps) Object.values(occlusionMaps).forEach(texture => texture.dispose()); disposeScenery(); disposeMerged.forEach(dispose => dispose()); wings.dispose(); dialMap.dispose(); foregroundPath.dispose(); stoneMap.dispose(); hallStoneMap.dispose(); roofMap.dispose(); groundMap.dispose(); wallMap.dispose(); tileMap.dispose(); Object.values(muralMaps).forEach(texture => texture.dispose()); floorMaskMaps.forEach(texture => texture.dispose()); doorMaskMaps.forEach(texture => texture.dispose()); wantedMap.dispose(); harleyGateMap.dispose(); archiveMap.dispose(); stainMap.dispose(); paintMaps.laugh.dispose(); paintMaps.harley.dispose(); gateLetters.dispose(); ivyMap.dispose(); crackMap.dispose(); windowCrackMap.dispose(); posterTextures.forEach(texture => texture.dispose()); geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); } };
 }
 
 /**

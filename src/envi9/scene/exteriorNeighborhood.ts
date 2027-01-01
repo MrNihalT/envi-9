@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { FEATURES } from "./features";
+import { addSway } from "./wind";
 
 /** A small Victorian district surrounding the original asylum, built from original geometry. */
 export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, masonry: THREE.Material, roof: THREE.Material) {
@@ -10,6 +12,8 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
   const textures: THREE.Texture[] = [];
   const staticMeshes: THREE.Mesh[] = [];
   const geometries: THREE.BufferGeometry[] = [];
+  /** Seconds, for the trees */
+  const wind = { value: 0 };
 
   const material = (color: number, options: THREE.MeshStandardMaterialParameters = {}) => {
     const result = new THREE.MeshStandardMaterial({ color, roughness: .94, ...options });
@@ -192,6 +196,7 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
     textures.push(texture);
     const leafMaterial = new THREE.MeshBasicMaterial({ map: texture, color: seed === 27 ? 0xbcb4a9 : 0x939e96, toneMapped: false, alphaTest: .38, side: THREE.DoubleSide });
     materials.push(leafMaterial);
+    if (FEATURES.wind) addSway(leafMaterial, wind, .14);
     return leafMaterial;
   };
   const boughs = [paintBough(27), paintBough(93)];
@@ -347,6 +352,7 @@ export function makeExteriorNeighborhood(scene: THREE.Scene, mobile: boolean, ma
   });
 
   const animate = (time: number) => {
+    wind.value = time;
     bats.forEach(({ bat, wings, parts }, index) => {
       const side = index % 2 === 0 ? -1 : 1;
       const phase = time * .55 + index * 1.4;
