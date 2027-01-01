@@ -78,9 +78,9 @@ async function brightness(page: Page, decoder: Page, boxes: [number, number, num
   }, { shot, boxes });
 }
 /** The largest step between neighbours, and where it happened. */
-const worst = (values: number[]) => values.slice(1).reduce((max, value, i) => Math.abs(value - values[i]) > max.step ? { step: Math.abs(value - values[i]), at: i / 100 } : max, { step: 0, at: 0 });
+const worst = (values: number[]) => values.slice(1).reduce((max, value, i) => Math.abs(value - values[i]) > max.step ? { step: Math.abs(value - values[i]), at: i } : max, { step: 0, at: 0 });
 
-test("the doorway and the screen edges never flash while the back door opens", async ({ page, context }) => {
+for (const [from, to] of [[0, 50], [50, 100]]) test(`the doorway and the screen edges never flash, exit ${from} to ${to}%`, async ({ page, context }) => {
   await page.setViewportSize({ width: 960, height: 600 });
   await open(page);
   const decoder = await context.newPage();
@@ -89,7 +89,8 @@ test("the doorway and the screen edges never flash while the back door opens", a
   // The header and the "Exit to events" link are page content, not part of the picture.
   await page.addStyleTag({ content: ".site-header,.hall-exit-walk a,.hall-gallery-frame{visibility:hidden!important}" });
   const centre: number[] = [], top: number[] = [], bottom: number[] = [];
-  for (let step = 0; step <= 100; step++) {
+  await toExit(page, from / 100, 30);
+  for (let step = from; step <= to; step++) {
     await toExit(page, step / 100, 2);
     const [c, t, b] = await brightness(page, decoder, [[.35, .3, .3, .4], [0, 0, 1, .08], [0, .92, 1, .08]]);
     centre.push(c); top.push(t); bottom.push(b);
@@ -104,8 +105,8 @@ test("the doorway and the screen edges never flash while the back door opens", a
 const doorwayPixel = (page: Page) => page.evaluate(() => {
   const { camera, renderer, frame } = window.__loop.hall!;
   frame();
-  // A point near the handle side of the frame, which the leaf leaves first.
-  const at = (camera.position as unknown as { clone(): { set(x: number, y: number, z: number): { project(c: unknown): { x: number; y: number } } } }).clone().set(-4.72, 2.6, -101.75).project(camera);
+  // A point on the handle side, which the leaf leaves first and the jamb never hides from this camera.
+  const at = (camera.position as unknown as { clone(): { set(x: number, y: number, z: number): { project(c: unknown): { x: number; y: number } } } }).clone().set(-4.95, 2.6, -101.75).project(camera);
   const gl = renderer.getContext(), pixel = new Uint8Array(4);
   const x = Math.min(.98, at.x) * .5 + .5;
   gl.readPixels(Math.round(x * gl.drawingBufferWidth), Math.round((at.y * .5 + .5) * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -272,37 +273,47 @@ test("later laps start at the courtyard entrance, leave no link lit and leak not
   expect.soft(errors).toEqual([]);
 });
 
-test("resizing and losing the graphics context during the walk end in a usable page", async ({ page }) => {
+/** The walk is over, the header is back, and the page scrolls. */
+async function usable(page: Page, when: string) {
+  await page.waitForFunction(() => !document.querySelector(".estate-passage-canvas"), null, { timeout: 20_000 });
+  await expect(page.locator(".site-header"), when).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY), { message: when }).toBeLessThan(5);
+  await page.mouse.move(500, 300);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => page.evaluate(() => scrollY), { message: `${when}: scrolls again` }).toBeGreaterThan(100);
+  // Smooth scrolling has to come to rest first, or it would override the next jump.
+  await page.waitForFunction(() => !document.documentElement.classList.contains("lenis-scrolling"));
+  await page.waitForTimeout(300);
+}
+
+test("resizing during either door walk ends in a usable page", async ({ page }) => {
   await open(page);
-  const usable = async (when: string) => {
-    await page.waitForFunction(() => !document.querySelector(".estate-passage-canvas"), null, { timeout: 20_000 });
-    await expect(page.locator(".site-header"), when).toBeVisible();
-    await expect.poll(() => page.evaluate(() => scrollY), { message: when }).toBeLessThan(5);
-    await page.mouse.move(500, 300);
-    await page.mouse.wheel(0, 500);
-    await expect.poll(() => page.evaluate(() => scrollY), { message: `${when}: scrolls again` }).toBeGreaterThan(100);
-  };
   await toBottom(page);
   await startWalk(page);
   await page.waitForTimeout(900);
   await page.setViewportSize({ width: 1000, height: 640 });
-  await usable("resize");
+  await usable(page, "resize");
   await toExit(page, .7, 6);
   await page.setViewportSize({ width: 1200, height: 700 });
   await toExit(page, .7, 10);
-  expect.soft((await doorwayPixel(page))[3], "doorway after a resize").toBe(0);
-  for (const world of ["yard", "hall"] as const) {
-    await toBottom(page);
-    await startWalk(page);
-    await page.waitForTimeout(700);
-    await page.evaluate(name => {
-      const lose = window.__loop[name]!.renderer.getContext().getExtension("WEBGL_lose_context")!;
-      lose.loseContext();
-      setTimeout(() => lose.restoreContext(), 1500);
-    }, world);
-    await usable(`${world} context lost`);
-    await page.waitForTimeout(2500);
-  }
+  expect((await doorwayPixel(page))[3], "doorway after a resize").toBe(0);
+});
+
+for (const world of ["yard", "hall"] as const) test(`losing the ${world}'s graphics context during the walk ends in a usable page`, async ({ page }) => {
+  await open(page);
+  await toBottom(page);
+  await startWalk(page);
+  await page.waitForTimeout(700);
+  await page.evaluate(name => {
+    const lose = window.__loop[name]!.renderer.getContext().getExtension("WEBGL_lose_context")!;
+    lose.loseContext();
+    setTimeout(() => lose.restoreContext(), 1500);
+  }, world);
+  await usable(page, `${world} context lost`);
+  // Both worlds are back for the next lap.
+  await toExit(page, .7, 20);
+  await expect.poll(async () => (await doorwayPixel(page))[3], { message: "doorway after the context came back" }).toBe(0);
+  await expect.poll(() => page.locator('.estate-world-stage[data-ready="true"]').count()).toBe(1);
 });
 
 test("a hidden tab pauses the walk instead of skipping it", async ({ page }) => {
