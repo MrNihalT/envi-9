@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { addOverSky } from "./lightBeams";
 
-const SOLID = 2, GLOW = 3;
+const SOLID = 2;
+/** What only exists for the halo picture goes on this layer alone. */
+export const GLOW = 3;
 /** The glow picture is drawn at a quarter of the canvas size, then shrunk and softened three times. */
 const DIVISOR = 4, STEPS = 3, STRENGTH = .42;
 
@@ -54,7 +56,8 @@ export type GlowSource = { material: THREE.Material; color: THREE.ColorRepresent
  * drawn as always. Then a small second picture holds only those lights, with solid scenery in black in front of them;
  * it is blurred and added on top. The canvas's alpha never changes, so the sky behind it stays as it is.
  */
-export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
+export function createBloom(scene: THREE.Scene, sources: GlowSource[], options: { strength?: number; /** Milliseconds a picture of resting lights may be used again */ keep?: number } = {}) {
+  const { strength = STRENGTH, keep = 1000 } = options;
   const looks = new Map(sources.map(({ material, color, strength, map, patch }) => {
     const look = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength), map: map ?? null, fog: false, toneMapped: false });
     // A lamp whose flame moves takes its halo along.
@@ -68,7 +71,7 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
   const quad = new THREE.BufferGeometry();
   quad.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const pass = (fragmentShader: string, additive = false) => {
-    const uniforms = { source: { value: null as THREE.Texture | null }, texel: { value: new THREE.Vector2() }, strength: { value: STRENGTH } };
+    const uniforms = { source: { value: null as THREE.Texture | null }, texel: { value: new THREE.Vector2() }, strength: { value: strength } };
     const material = new THREE.ShaderMaterial({ uniforms, vertexShader: fullScreen, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
     if (additive) addOverSky(material);
     const mesh = new THREE.Mesh(quad, material);
@@ -125,6 +128,9 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
     lens.updateProjectionMatrix();
     renderer.setRenderTarget(lights);
     renderer.autoClear = true;
+    // A background colour would be added to the whole picture as haze.
+    const { background } = scene;
+    scene.background = null;
     scene.overrideMaterial = black;
     lens.layers.set(SOLID);
     renderer.render(scene, lens);
@@ -134,6 +140,7 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
     const restore = wear(glowing, material => looks.get(material)!);
     renderer.render(scene, lens);
     restore();
+    scene.background = background;
     renderer.autoClear = true;
     levels.forEach((level, i) => run(renderer, passes.shrink, i ? levels[i - 1] : lights, level));
     renderer.autoClear = false;
@@ -151,7 +158,7 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
       inWing = nowInWing;
       const now = performance.now(), autoClear = renderer.autoClear;
       // Mist and dust redraw the scene while the visitor stands still; the lights have not moved.
-      if (inWing || now - drawnAt > 1000 || !lastPose.equals(camera.matrixWorld) || !lastLens.equals(camera.projectionMatrix)) {
+      if (inWing || now - drawnAt > keep || !lastPose.equals(camera.matrixWorld) || !lastLens.equals(camera.projectionMatrix)) {
         drawLights(renderer, camera);
         lastPose.copy(camera.matrixWorld); lastLens.copy(camera.projectionMatrix); drawnAt = now;
       }
@@ -177,6 +184,7 @@ export function createBloom(scene: THREE.Scene, sources: GlowSource[]) {
       levels.forEach((level, i) => level.setSize(Math.max(2, w >> (i + 1)), Math.max(2, h >> (i + 1))));
       drawnAt = -Infinity;
     },
+    setStrength(value: number) { passes.combine.uniforms.strength.value = value; },
     /** Dev only: the glow by itself, for checking. */
     levels,
     dispose() {

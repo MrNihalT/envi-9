@@ -12,11 +12,13 @@ import { createDecals, createDoorShade, muddyTrail, type Decal } from "../scene/
 import { createDuskSky } from "../scene/duskSky";
 import { createEstateGround } from "../scene/estateGround";
 import { MOON, OPEN_BAYS, PILLARS, WINDOW, YARD, pillarZ } from "../scene/estateLayout";
-import { addEstateLook, type EstateLook } from "../scene/estateSurface";
+import { addEstateLook, addGlassHalo, type EstateLook } from "../scene/estateSurface";
 import { estateSurroundings } from "../scene/roomLight";
 import { air, stormNoise, startStorm } from "../scene/storm";
 import { addSurfaceDetail, detailTexture } from "../scene/surfaceDetail";
 import { FEATURES } from "../scene/features";
+import { createBloom, GLOW } from "../scene/bloom";
+import { eye, lensParts, startLens } from "../scene/lensDirector";
 import { createLensPass } from "../scene/lensPass";
 import { ANTIALIAS, onQuality, quality } from "../scene/quality";
 import { DOOR_EXPOSURE, sharedToneMapping } from "../scene/toneMapping";
@@ -343,6 +345,7 @@ export function EstateBackdrop() {
       sizedFor = size;
       renderer.setSize(width, height, false);
       mirror?.resize(width, height);
+      bloom?.resize(width, height);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       lastDraw = -1;
@@ -398,7 +401,7 @@ export function EstateBackdrop() {
       moonPane.color.setHex(0x62799a).multiplyScalar(.35 + .65 * air.moon.value);
       moonShafts.forEach(shaft => shaft.set(-WINDOW.width / 2, WINDOW.width / 2, .09 * air.moon.value));
       // As wide as the door's gap. Gone before the visitor walks out of it on the other side.
-      warmShaft?.set(doorWidth * (Math.cos(hinge.rotation.y) - .5), doorWidth / 2, .15 * smoothstep(hinge.rotation.y, 0, .12) * (1 - smoothstep(loop.stride, .6, .9)));
+      warmShaft?.set(doorWidth * (Math.cos(hinge.rotation.y) - .5), doorWidth / 2, .1 * smoothstep(hinge.rotation.y, 0, .12) * (1 - smoothstep(loop.passage, .6, .9)));
       readGust();
       if (FEATURES.flicker) updateYardFlames(air.time.value);
       if (FEATURES.heightFog) updateYardAir(scene.fog as THREE.FogExp2);
@@ -431,13 +434,33 @@ export function EstateBackdrop() {
     };
 
     const lensPass = phone ? null : createLensPass(renderer);
-    const lensParts = { blur: false, aberration: false, grade: false, grain: false };
+    // Halos around the lanterns and windows, and around the evening light behind the far door while it opens.
+    let dimHalos = () => undefined as void;
+    const halo = new THREE.MeshBasicMaterial({ color: 0xffb877, fog: false, toneMapped: false }), farGlow = new THREE.Mesh(boxGeometry, halo);
+    materials.add(halo);
+    farGlow.position.set(0, 2.2, endZ - 2.6); farGlow.scale.set(2.7, 4.3, .05);
+    farGlow.layers.set(GLOW); farGlow.visible = false;
+    scene.add(farGlow);
+    const HALO = quality.tier === "high" ? .35 : .25;
+    const bloom = !phone && FEATURES.yardBloom && quality.tier !== "low" ? createBloom(scene, [
+      { material: glass, color: 0xffb36a, strength: .75, patch: look => { dimHalos = addGlassHalo(look, scene.fog as THREE.FogExp2); } },
+    ], { strength: HALO, keep: 120 }) : null;
+    bloom?.begin([]);
     const OWN_EXPOSURE = 1.18;
     const present = (time: number) => {
       // Through the back door both rooms share one exposure; the courtyard's own takes over with its lens.
       renderer.toneMappingExposure = FEATURES.sharedTone && !walk ? THREE.MathUtils.lerp(DOOR_EXPOSURE, OWN_EXPOSURE, loop.settle) : OWN_EXPOSURE;
       mirror?.draw(renderer, camera);
       renderer.render(scene, camera);
+      if (bloom) {
+        // The first crack of light glows. As the door opens wider the glow sinks, so that it never veils the front behind it.
+        const crack = smoothstep(hinge.rotation.y, 0, .1) * (1 - smoothstep(hinge.rotation.y, .25, .9));
+        farGlow.visible = crack > .01;
+        halo.color.setHex(0xffb877).multiplyScalar(.5 * crack);
+        bloom.setStrength(HALO * (1 + .25 * crack));
+        dimHalos();
+        bloom.render(renderer, camera);
+      }
       if (lensPass) {
         if (walk) lensPass.focusOn(camera, -1.9, 1.9, 0, 4.9, frontZ);
         lensPass.render(time, lensParts);
@@ -472,7 +495,7 @@ export function EstateBackdrop() {
       if (disposed) return;
       for (const texture of [masonry, cardTexture, ...bakedLight]) renderer.initTexture(texture);
       portal.visible = true;
-      await Promise.all([renderer.compileAsync(scene, camera), mirror?.compile(renderer, camera)]).catch(() => undefined);
+      await Promise.all([renderer.compileAsync(scene, camera), mirror?.compile(renderer, camera), bloom?.compile(renderer, camera), lensPass?.compile()]).catch(() => undefined);
       if (disposed) return;
       resize();
       animate(0);
@@ -545,7 +568,7 @@ export function EstateBackdrop() {
       instanceBatches.forEach(batch=>batch.dispose());
       geometries.forEach(geo=>geo.dispose());materials.forEach(material=>material.dispose());masonry.dispose();sky.dispose();noise.dispose();detail?.dispose();
       bakedLight.forEach(texture=>texture.dispose());groundwork.dispose();decals?.dispose();doorShade.dispose();surroundings?.dispose();cardTexture.dispose();
-      rain.dispose();moonShafts.forEach(shaft=>shaft.dispose());warmShaft?.dispose();mirror?.dispose();lensPass?.dispose();renderer.dispose();canvas.remove();still?.remove();delete element.dataset.ready;
+      rain.dispose();moonShafts.forEach(shaft=>shaft.dispose());warmShaft?.dispose();mirror?.dispose();bloom?.dispose();lensPass?.dispose();renderer.dispose();canvas.remove();still?.remove();delete element.dataset.ready;
     };
   },[]);
   return <div className="estate-world" aria-hidden="true"><div className="estate-world-stage" ref={host}><div className="loop-vignette" ref={vignette}/></div></div>;

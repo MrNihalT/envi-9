@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { AIR, ground } from "./airFog";
 import { BAKED_LIGHT, LANTERN, PILLARS } from "./estateLayout";
 import { FEATURES } from "./features";
 import { LANTERN_GLASS, YARD_FLAMES, yardFlames } from "./flicker";
@@ -62,7 +63,7 @@ export function addEstateLook(material: THREE.MeshStandardMaterial, look: Estate
       .replace("#include <lights_fragment_begin>", lights(lamps, !!baked))
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n" + (plain ? "" : baked ? "{ float open = bakedField( 2.0 ); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open; }"
         : "{ float open = mix( 0.5, 1.0, smoothstep( 0.0, 1.2, vPlace.y ) ); reflectedLight.indirectDiffuse *= open; reflectedLight.indirectSpecular *= open; }"));
-    if (glass && FEATURES.flicker) shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\nif ( ${LANTERN_GLASS} ) totalEmissiveRadiance *= flameOf( lampBay( vPlace.z ), vPlace.x );`);
+    if (glass && FEATURES.flicker) shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\nif ( ${LANTERN_GLASS} ) totalEmissiveRadiance *= flameOf( lampBay( vPlace.z ), vPlace.x );\n${OLD_PANES}`);
     if (!plain) shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", /* glsl */`
       #ifdef USE_MAP
       {
@@ -72,6 +73,38 @@ export function addEstateLook(material: THREE.MeshStandardMaterial, look: Estate
       }
       #endif`);
   });
+}
+
+/** The tall windows of the far building: small leaded panes, no two equally clean, and darker toward the top. */
+const OLD_PANES = /* glsl */`
+else if ( vPlace.y > 5.5 ) {
+  vec2 pane = vec2( vPlace.x * 2.9 + 0.5, vPlace.y * 1.9 ), at = fract( pane ) - 0.5;
+  float dirt = fract( sin( dot( floor( pane ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+  float lead = smoothstep( 0.5, 0.43, abs( at.x ) ) * smoothstep( 0.5, 0.45, abs( at.y ) );
+  float low = 1.0 - 0.5 * smoothstep( 0.0, 3.3, mod( vPlace.y - 6.1, 4.1 ) );
+  float kept = mix( 0.25, 1.0, lead ) * ( 0.4 + 0.5 * dirt ) * low;
+  totalEmissiveRadiance *= kept; diffuseColor.rgb *= kept;
+}`;
+/** The same glass in the halo picture: it follows the flame, and the air between dims it. */
+export function addGlassHalo(material: THREE.Material, fog: THREE.FogExp2) {
+  const density = { value: 0 };
+  patchMaterial(material, "glass-halo", shader => {
+    Object.assign(shader.uniforms, { flames: yardFlames, airDensity: density, lowFog: ground.yard });
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPlace;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+      {
+        vec4 placed = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          placed = instanceMatrix * placed;
+        #endif
+        vPlace = ( modelMatrix * placed ).xyz;
+      }`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vPlace;\nuniform float airDensity, lowFog;\n${AIR}${LAMP_GLSL}${YARD_FLAMES}`)
+      .replace("vec3 outgoingLight = reflectedLight.indirectDiffuse;", `vec3 outgoingLight = reflectedLight.indirectDiffuse * ( 1.0 - yardAir( vPlace, airDensity, lowFog ) );
+      if ( ${LANTERN_GLASS} ) outgoingLight *= flameOf( lampBay( vPlace.z ), vPlace.x );
+      else outgoingLight *= 0.28;`);
+  });
+  return () => { density.value = fog.density; };
 }
 
 const BAKED_HEAD = /* glsl */`

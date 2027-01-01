@@ -74,6 +74,12 @@ const defaults = {
   eyeAdaptation: true,
   /** Each place's own colours, blended in the doorways (not on phones). */
   placeGrade: true,
+  /** Soft halos around the courtyard's lanterns and windows, and the far door's crack of light (desktop). */
+  yardBloom: true,
+  /** A brief drift of red and blue at each threshold (sharpest tier only). */
+  aberration: true,
+  /** The room around an opening door goes soft (sharpest tier only). */
+  focusPull: true,
   /** Fine noise in the dark gradients from the back door to the far one (not on phones). */
   filmGrain: true,
 };

@@ -54,11 +54,14 @@ void main() {
   if ( inside <= 0.0 ) discard;
   float middleAt = ( span.x + span.y ) * 0.5;
   vec2 place = vec2( dot( flat_ + slant * middleAt, across ) / max( halfSize.x, 0.02 ), ( deep + deeper * middleAt ) / depth );
+  // Fades toward its sides, so the wedge has no cut edge against a wall.
+  float high = abs( dot( flat_ + slant * middleAt, up ) ) / halfSize.y;
+  float soft = smoothstep( 1.0, 0.6, abs( place.x ) ) * smoothstep( 1.0, 0.55, high );
   float streak = 0.8 + 0.2 * sin( place.x * 9.0 + sin( place.x * 23.0 ) );
   if ( bars > 0.0 ) streak *= 1.0 - 0.45 * smoothstep( 0.72, 0.95, cos( place.x * 3.14159 * bars * 0.5 ) );
   // Brightest at the opening, and when looking toward the light.
   float facing = pow( clamp( dot( way, -normalize( ray ) ), 0.0, 1.0 ), 3.0 );
-  float strength = opacity * 1.7 * ( 1.0 - exp( -inside * 1.1 ) ) * ( 1.0 - 0.75 * place.y ) * streak * ( 0.75 + 0.6 * facing ) * smoothstep( 0.3, 2.5, span.y );
+  float strength = opacity * 2.0 * soft * ( 1.0 - exp( -inside * 1.1 ) ) * ( 1.0 - 0.75 * place.y ) * streak * ( 0.75 + 0.6 * facing ) * smoothstep( 0.3, 2.5, span.y );
   gl_FragColor = vec4( color, max( 0.0, strength + dither() / 255.0 * step( 0.0005, strength ) ) );
   #include <colorspace_fragment>
 }`;
