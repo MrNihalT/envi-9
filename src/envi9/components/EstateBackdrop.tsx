@@ -1,19 +1,24 @@
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { exposeLoop, loop } from "../scene/loopDirector";
+import { connectVignette, connectWorld, exposeLoop, HALL_DOOR, loop, onTick, smoothstep, worlds, YARD_DOOR, YARD_WALK } from "../scene/loopDirector";
+import { createDuskSky } from "../scene/duskSky";
 
-/** A single, scroll-driven courtyard behind the public programme. */
-export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive: () => void) => Promise<void>) | null> }) {
+/** The night courtyard behind the public programme. The loop director decides where the visitor stands in it. */
+export function EstateBackdrop() {
   const host = useRef<HTMLDivElement>(null);
+  const vignette = useRef<HTMLDivElement>(null);
+  useEffect(() => connectVignette("shared", vignette.current!), []);
   useEffect(() => {
     const element = host.current;
     const directory = element?.parentElement?.parentElement;
-    if (!element || !directory || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!element || !directory) return;
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "low-power" });
     } catch {
-      return;
+      // Tells the hall not to wait: its back door then opens onto a dark night.
+      const nothing = () => undefined;
+      return connectWorld("yard", { ready: () => false, failed: () => true, cover: nothing, reveal: nothing, openPortal: nothing, land: nothing });
     }
     const phone = matchMedia("(max-width: 760px), (max-height: 470px)").matches;
     renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1 : 1.25));
@@ -23,16 +28,21 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
     element.append(renderer.domElement);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x101923);
+    // A dome, not a flat picture: it turns with the camera, so the yard has depth through the doorway.
+    const sky = createDuskSky();
+    scene.add(sky.mesh);
     scene.fog = new THREE.FogExp2(0x101923, .035);
     const camera = new THREE.PerspectiveCamera(58, 1, .1, 95);
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
+    const pictures: Promise<unknown>[] = [];
     const loader = new THREE.TextureLoader();
-    const sky = loader.load("/images/scene/asylum-sunset.webp");
-    sky.colorSpace = THREE.SRGBColorSpace;
-    scene.background = sky;
-    scene.backgroundIntensity = .65;
-    const masonry = loader.load(phone ? "/images/scene/mobile/asylum-aged-stone.webp" : "/images/scene/asylum-aged-stone.webp");
+    const picture = (url: string) => {
+      let loaded = () => undefined as void;
+      pictures.push(new Promise<void>(done => { loaded = done; }));
+      return loader.load(url, loaded, undefined, loaded);
+    };
+    const masonry = picture(phone ? "/images/scene/mobile/asylum-aged-stone.webp" : "/images/scene/asylum-aged-stone.webp");
     masonry.colorSpace = THREE.SRGBColorSpace;
     masonry.wrapS = masonry.wrapT = THREE.RepeatWrapping;
     masonry.repeat.set(2, 2);
@@ -242,122 +252,187 @@ export function EstateBackdrop({ passage }: { passage: MutableRefObject<((arrive
     const cardGeometry=new THREE.PlaneGeometry(.37,.53);geometries.add(cardGeometry);
     const cards=Array.from({length:6},()=>place(cardGeometry,cardMaterial,0,0,0));
 
-    let frame=0,visible=false,last=0,progress=0;
-    let journey: { start:number; from:THREE.Vector3; rotation:THREE.Quaternion; arrive:(()=>void) | null; resolve:()=>void } | null = null;
-    const finish = () => {
-      if (!journey) return;
-      element.append(renderer.domElement);
-      renderer.domElement.classList.remove("estate-passage-canvas");
-      renderer.domElement.style.removeProperty("opacity");
-      camera.fov = 58; resize();
-      portal.visible = false; hinge.rotation.y = 0; loop.farDoor = loop.passage = 0;
-      journey.resolve(); journey = null;
+    const canvas = renderer.domElement;
+    const hallCanvas = () => document.querySelector<HTMLCanvasElement>(".asylum-canvas");
+    let disposed = false, ready = false, lost = false, lastDraw = -1, moved = "";
+    /** Set while the canvas lies above the whole page: where the walk to the far door began, and its lens. */
+    let walk: { from: THREE.Vector3; rotation: THREE.Quaternion; fov: number } | null = null;
+    let sizedFor = "";
+
+    const resize = () => {
+      // On phones the address bar may slide in after the page has jumped. That must not resize a picture in full view.
+      const place = walk ? canvas : element;
+      const width = place.clientWidth, height = place.clientHeight, size = `${width}x${height}`;
+      if (!width || !height || size === sizedFor) return;
+      const [oldWidth, oldHeight] = sizedFor.split("x").map(Number);
+      if (walk && loop.passage + loop.stride > 0 && width === oldWidth && Math.abs(height - oldHeight) < 120) return;
+      sizedFor = size;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      lastDraw = -1;
     };
-    passage.current = arrive => {
-      if (!element.dataset.ready || renderer.getContext().isContextLost()) { arrive(); return Promise.resolve(); }
-      return new Promise<void>(resolve => {
-        journey = { start:performance.now(), from:camera.position.clone(), rotation:camera.quaternion.clone(), arrive, resolve };
-        document.body.append(renderer.domElement);
-        renderer.domElement.classList.add("estate-passage-canvas");
-        renderer.domElement.style.opacity = "0";
-        portal.visible = true;
-        sync();
-      });
-    };
-    let hallCanvas = document.querySelector<HTMLCanvasElement>(".asylum-canvas");
-    const resize=()=>{
-      const width=element.clientWidth,height=element.clientHeight;
-      if(!width||!height)return;
-      renderer.setSize(width,height,false);
-      camera.aspect=width/height;camera.updateProjectionMatrix();
-    };
-    const render=(time:number)=>{
-      if((!visible && !journey)||document.hidden){frame=0;return;}
-      frame=requestAnimationFrame(render);
-      if(time-last<1000/(phone ? 24 : 30))return;
-      last=time;
-      const bounds=directory.getBoundingClientRect();
-      // Let the hall renderer itself mask the courtyard while its door opens.
-      // Once the visitor is through, the same canvas resumes its sticky position.
-      hallCanvas ??= document.querySelector<HTMLCanvasElement>(".asylum-canvas");
-      element.style.visibility = bounds.top > element.clientHeight ? "hidden" : "";
-      const inHall = !journey && bounds.top > element.clientHeight && hallCanvas?.parentElement;
-      if (inHall && renderer.domElement.parentElement !== inHall) {
-        inHall.insertBefore(renderer.domElement, hallCanvas);
-        renderer.domElement.classList.add("courtyard-through-door");
-      } else if (!inHall && !journey && renderer.domElement.parentElement !== element) {
-        renderer.domElement.classList.remove("courtyard-through-door");
-        element.append(renderer.domElement);
-      }
-      const target=THREE.MathUtils.clamp(-bounds.top/Math.max(1,bounds.height-innerHeight),0,1);
-      progress=loop.courtyard=THREE.MathUtils.lerp(progress,target,phone ? .1 : .08);
-      const z = 6 - progress * 52;
-      const sway=Math.sin(progress*Math.PI*2)*1.5;
-      camera.position.set(sway,3.7,z);
-      camera.lookAt(sway*.25,6.7,z-21);
+
+    const gaze = new THREE.Object3D();
+    const doorOffset = new THREE.Vector3(YARD_DOOR.x - HALL_DOOR.x, YARD_DOOR.y - HALL_DOOR.y, YARD_DOOR.z - HALL_DOOR.z);
+    const setLens = (fov: number) => { if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } };
+    /** The courtyard's own view, at the visitor's place on the walk. */
+    const ownView = () => {
+      const progress = loop.courtyard, z = 6 - progress * YARD_WALK, sway = Math.sin(progress * Math.PI * 2) * 1.5;
+      camera.position.set(sway, 3.7, z);
+      camera.lookAt(sway * .25, 6.7, z - 21);
       // Frame the real doorway low in the same view used behind the footer.
-      const landing = THREE.MathUtils.smoothstep(target,.9,1);
-      if (landing && !journey) {
-        const distance = camera.position.z - frontZ;
-        const sillPitch = Math.atan2(-camera.position.y, distance);
-        const screenOffset = .94; // keep the sill just above the bottom edge
-        const pitch = sillPitch + Math.atan(screenOffset * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-        camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, pitch, landing);
-      }
-      if (journey) {
-        const elapsed = time - journey.start;
-        const reveal = THREE.MathUtils.smoothstep(elapsed, 0, 360);
-        renderer.domElement.style.opacity = String(reveal);
-        if (reveal === 1 && journey.arrive) {
-          journey.arrive();
-          journey.arrive = null;
+      const landing = smoothstep(progress, .9, 1);
+      if (!landing) return;
+      const sillPitch = Math.atan2(-camera.position.y, camera.position.z - frontZ);
+      const screenOffset = .94; // keep the sill just above the bottom edge
+      const pitch = sillPitch + Math.atan(screenOffset * Math.tan(THREE.MathUtils.degToRad(58 / 2)));
+      camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, pitch, landing);
+    };
+    const pose = () => {
+      if (walk) {
+        const stride = loop.stride;
+        camera.position.lerpVectors(walk.from, gaze.position.set(0, 2.2, endZ - 2.45), stride);
+        // Keeps clear of the door leaf, which swings in on the left.
+        camera.position.x += Math.sin(stride * Math.PI) * .25;
+        camera.lookAt(0, 2.2, endZ - 4);
+        camera.quaternion.slerp(walk.rotation, 1 - smoothstep(stride, 0, .6));
+        setLens(walk.fov);
+      } else {
+        ownView();
+        const hall = worlds.hall?.camera, settle = hall ? loop.settle : 1;
+        if (settle < 1) {
+          // Both rooms are seen through one lens: the hall's camera, carried over by the step between the two doorways.
+          gaze.position.copy(hall!.position).add(doorOffset);
+          gaze.position.z -= loop.courtyard * YARD_WALK;
+          camera.position.lerpVectors(gaze.position, camera.position, settle);
+          camera.quaternion.slerp(hall!.quaternion, 1 - settle);
         }
-        const t = THREE.MathUtils.clamp((elapsed - 360) / 1900, 0, 1);
-        const walk = THREE.MathUtils.smootherstep(t, 0, 1);
-        loop.passage = t;
-        loop.farDoor = THREE.MathUtils.smoothstep(t, .14, .72);
-        hinge.rotation.y = 1.55 * loop.farDoor;
-        camera.position.copy(journey.from);
-        camera.position.x *= 1-walk;
-        camera.position.y = THREE.MathUtils.lerp(journey.from.y, 2.2, walk);
-        camera.position.z = THREE.MathUtils.lerp(journey.from.z, endZ-2.45, walk);
-        camera.lookAt(0, 2.2, endZ-4);
-        camera.quaternion.slerp(journey.rotation, 1-THREE.MathUtils.smoothstep(t,0,.58));
-        if (t === 1) { finish(); return; }
+        setLens(THREE.MathUtils.lerp(hall?.fov ?? 58, 58, settle));
       }
+      hinge.rotation.y = 1.55 * loop.farDoor + THREE.MathUtils.degToRad(4) * smoothstep(loop.intent) * (1 - loop.farDoor);
+      // Light leaks through the crack while the visitor is deciding.
+      thresholdLight.intensity = 10 + 16 * loop.intent;
+    };
+
+    const animate = (time: number) => {
+      // Everything that follows the visitor is tied to the walk, not to the camera, which may still be in the hall.
+      const z = 6 - loop.courtyard * YARD_WALK;
+      sky.mesh.position.copy(camera.position);
       lamps.forEach((light,i)=>{light.position.z=z-6-(i*4);});
-      dust.position.y=Math.sin(time*.0003)*.35;
+      dust.position.y=Math.sin(time*.3)*.35;
       bats.forEach(({bat,wings},i)=>{
-        const phase=time*.00045+i*1.8;
+        const phase=time*.45+i*1.8;
         bat.position.set(Math.sin(phase)*8,8.9+Math.sin(phase*1.3)*.65+i*.2,z-11-i*2);
         bat.rotation.y=Math.sin(phase)*.45;
-        const flap=Math.sin(time*.009+i)*.65;
+        const flap=Math.sin(time*9+i)*.65;
         wings[0].rotation.z=-flap;wings[1].rotation.z=flap;
       });
       cards.forEach((card,i)=>{
-        const t=(time*.000075+i*.167)%1;
+        const t=(time*.075+i*.167)%1;
         const side=i%2===0?-1:1;
         card.position.set(side*(4.1+Math.sin(t*6.28+i)*1.8),8.1-t*6.6,z-6-i*.45);
         card.rotation.set(t*Math.PI*2+i,t*Math.PI*1.7,i+t*3);
       });
-      renderer.render(scene,camera);
-      element.dataset.ready="true";
     };
-    const sync=()=>{if((visible || journey)&&!document.hidden&&!frame)frame=requestAnimationFrame(render);};
-    const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
-    observer.observe(element.parentElement!);
-    const sizeObserver=new ResizeObserver(resize);sizeObserver.observe(element);
-    document.addEventListener("visibilitychange",sync);
+
+    /** The canvas lies inside the hall, behind its doorway, until the visitor is through; then in its own sticky stage. */
+    const settleCanvas = () => {
+      if (walk) return;
+      const beyond = loop.exit >= 1, hall = hallCanvas(), home = beyond || !hall?.parentElement ? element : hall.parentElement;
+      if (canvas.parentElement !== home) {
+        if (home === element) element.append(canvas); else home.insertBefore(canvas, hall);
+        canvas.classList.toggle("courtyard-through-door", home !== element);
+      }
+      element.style.visibility = beyond ? "" : "hidden";
+      canvas.style.visibility = ready && !lost && loop.exit > .1 ? "visible" : "hidden";
+    };
+
+    const draw = (time: number) => {
+      if (!ready || lost || document.hidden || !(walk || loop.exit > .1)) { moved = ""; return; }
+      // Atmosphere alone may run slowly. While a door is being walked through, both worlds are drawn on every tick.
+      const now = `${loop.exit} ${loop.settle} ${loop.stride} ${loop.passage} ${loop.intent.toFixed(3)}`;
+      if (now === moved && !walk && time - lastDraw < 1 / (phone ? 24 : 30) - .004) return;
+      moved = now;
+      lastDraw = time;
+      animate(time);
+      renderer.render(scene, camera);
+    };
+
+    const contextLost = (event: Event) => { event.preventDefault(); lost = true; delete element.dataset.ready; settleCanvas(); };
+    const contextRestored = () => {
+      if (!ready) return;
+      lost = false; lastDraw = -1;
+      element.dataset.ready = "true";
+    };
+    canvas.addEventListener("webglcontextlost", contextLost);
+    canvas.addEventListener("webglcontextrestored", contextRestored);
+
+    // Ready means ready: pictures uploaded, shaders linked, and one whole frame drawn while nobody can see it.
+    const prepare = async () => {
+      await Promise.all(pictures);
+      if (disposed) return;
+      for (const texture of [masonry, cardTexture]) renderer.initTexture(texture);
+      portal.visible = true;
+      await renderer.compileAsync(scene, camera).catch(() => undefined);
+      if (disposed) return;
+      resize();
+      animate(0);
+      renderer.render(scene, camera);
+      portal.visible = false;
+      renderer.render(scene, camera);
+      ready = true;
+      if (!lost) element.dataset.ready = "true";
+    };
+    settleCanvas();
+    void prepare();
+
+    const disconnect = [
+      connectWorld("yard", {
+        ready: () => ready && !lost,
+        failed: () => lost,
+        cover() {
+          const stageHeight = element.clientHeight;
+          canvas.style.opacity = "0";
+          canvas.style.visibility = "visible";
+          canvas.classList.remove("courtyard-through-door");
+          canvas.classList.add("estate-passage-canvas");
+          document.body.append(canvas);
+          // The covering canvas can be taller than the stage. A matching lens keeps the picture the same size in both.
+          const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * canvas.clientHeight / Math.max(1, stageHeight)));
+          walk = { from: camera.position.clone(), rotation: camera.quaternion.clone(), fov };
+          resize();
+        },
+        reveal(opacity) { canvas.style.opacity = String(opacity); },
+        openPortal() { canvas.style.opacity = "1"; portal.visible = true; },
+        land() {
+          walk = null;
+          portal.visible = false;
+          canvas.classList.remove("estate-passage-canvas");
+          canvas.style.removeProperty("opacity");
+          settleCanvas();
+          resize();
+        },
+      }),
+      onTick("yardPose", pose),
+      onTick("swap", settleCanvas),
+      onTick("yardDraw", draw),
+    ];
+    const sizeObserver = new ResizeObserver(resize);
+    sizeObserver.observe(element);
     resize();
     exposeLoop("yard", { camera, renderer, frame: () => renderer.render(scene, camera) });
     return ()=>{
-      passage.current = null; finish();
-      cancelAnimationFrame(frame);observer.disconnect();sizeObserver.disconnect();
-      document.removeEventListener("visibilitychange",sync);
+      disposed = true;
+      exposeLoop("yard", undefined);
+      disconnect.forEach(stop => stop());
+      sizeObserver.disconnect();
+      canvas.removeEventListener("webglcontextlost", contextLost);
+      canvas.removeEventListener("webglcontextrestored", contextRestored);
       instanceBatches.forEach(batch=>batch.dispose());
       geometries.forEach(geo=>geo.dispose());materials.forEach(material=>material.dispose());masonry.dispose();sky.dispose();cardTexture.dispose();
-      renderer.dispose();renderer.domElement.remove();delete element.dataset.ready;
+      renderer.dispose();canvas.remove();delete element.dataset.ready;
     };
-  },[passage]);
-  return <div className="estate-world" aria-hidden="true"><div className="estate-world-stage" ref={host}/></div>;
+  },[]);
+  return <div className="estate-world" aria-hidden="true"><div className="estate-world-stage" ref={host}><div className="loop-vignette" ref={vignette}/></div></div>;
 }

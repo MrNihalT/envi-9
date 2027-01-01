@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { ReactLenis, useLenis } from "lenis/react";
-import { useReducedMotion } from "motion/react";
+import { connectScroller } from "../scene/loopDirector";
+import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
@@ -11,20 +12,14 @@ interface SmoothScrollWrapperProps {
   children: ReactNode;
 }
 
-/** Mount once around the ENVI 9 page. GSAP owns Lenis's only animation loop. */
+/** Mount once around the ENVI 9 page. The loop director, on GSAP's ticker, runs Lenis's only animation loop. */
 function LenisTickerBridge({ children, reducedMotion }: SmoothScrollWrapperProps & { reducedMotion: boolean }) {
   // The instance appears after ReactLenis mounts, so subscribe through its context.
   const lenis = useLenis();
   useEffect(() => {
     if (!lenis) return;
 
-    const tick = (time: number) => lenis.raf(time * 1000);
-    // ScrollTrigger already listens for native scroll, including touch momentum.
-    const unsubscribe = lenis.on("scroll", instance => {
-      if (instance.isScrolling === "smooth") ScrollTrigger.update();
-    });
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
+    const disconnect = connectScroller(lenis);
 
     const handleAnchorClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -55,8 +50,7 @@ function LenisTickerBridge({ children, reducedMotion }: SmoothScrollWrapperProps
     document.addEventListener("click", handleAnchorClick);
     return () => {
       document.removeEventListener("click", handleAnchorClick);
-      gsap.ticker.remove(tick);
-      unsubscribe();
+      disconnect();
     };
   }, [lenis, reducedMotion]);
 
@@ -64,7 +58,7 @@ function LenisTickerBridge({ children, reducedMotion }: SmoothScrollWrapperProps
 }
 
 export function SmoothScrollWrapper({ children }: SmoothScrollWrapperProps) {
-  const reducedMotion = useReducedMotion() === true;
+  const reducedMotion = usePrefersReducedMotion();
 
   return (
     <ReactLenis

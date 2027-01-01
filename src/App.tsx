@@ -11,6 +11,8 @@ import { PastEvents } from "./envi9/sections/PastEvents";
 import { Coordinators } from "./envi9/sections/Coordinators";
 import { Sponsors } from "./envi9/sections/Sponsors";
 import { SiteHeader } from "./envi9/components/SiteHeader";
+import { connectPage } from "./envi9/scene/loopDirector";
+import { usePrefersReducedMotion } from "./envi9/components/usePrefersReducedMotion";
 import { CARDS_ENABLED } from "./envi9/scoreboard/features";
 import "./envi9/styles/theme.css";
 import "./envi9/styles/cinematic.css";
@@ -54,21 +56,28 @@ function Route() {
 }
 
 function FestivalPage() {
-  const returnPassage = useRef<((arrive: () => void) => Promise<void>) | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
   const estateDirectory = useRef<HTMLDivElement>(null);
   const [showEstateWorld, setShowEstateWorld] = useState(false);
   useEffect(() => {
     const directory = estateDirectory.current;
-    if (!directory || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setShowEstateWorld(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: "220% 0px" });
-    observer.observe(directory);
-    return () => observer.disconnect();
+    return directory ? connectPage(directory) : undefined;
   }, []);
+  useEffect(() => {
+    const directory = estateDirectory.current;
+    if (!directory || reducedMotion) return;
+    let idle = 0;
+    // From the middle of the poster tour there is time to build the courtyard while the browser has nothing else to do.
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      const show = () => setShowEstateWorld(true);
+      if ("requestIdleCallback" in window) idle = window.requestIdleCallback(show, { timeout: 1200 });
+      else show();
+    }, { rootMargin: matchMedia("(max-width: 760px)").matches ? "340% 0px" : "480% 0px" });
+    observer.observe(directory);
+    return () => { observer.disconnect(); if (idle) window.cancelIdleCallback(idle); };
+  }, [reducedMotion]);
 
   useLayoutEffect(() => {
     // Old bookmarks open the current programme instead of last year's registration.
@@ -90,13 +99,13 @@ function FestivalPage() {
           <main id="main" tabIndex={-1}>
             <StoryExperience />
             <div className="estate-directory" ref={estateDirectory}>
-            {showEstateWorld && <Suspense fallback={null}><EstateBackdrop passage={returnPassage} /></Suspense>}
+            {showEstateWorld && !reducedMotion && <Suspense fallback={null}><EstateBackdrop /></Suspense>}
             <EventFiles />
             <div className="schedule-band"><ScheduleTimeline /></div>
             <PastEvents />
             <Coordinators />
             <Sponsors />
-            <SiteFooter><EstateReturn passage={returnPassage} /></SiteFooter>
+            <SiteFooter><EstateReturn /></SiteFooter>
             </div>
           </main>
         </div>

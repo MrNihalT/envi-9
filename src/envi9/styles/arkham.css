@@ -228,7 +228,7 @@
 .asylum-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none; opacity:0; }
 .asylum-canvas.asylum-canvas-ready { opacity:1; }
 .asylum-world-interactive .asylum-canvas { pointer-events:auto; cursor:pointer; }
-.asylum-world-vignette { position:absolute; inset:0; opacity:calc(1 - var(--arrival-light,1)); background:linear-gradient(90deg,#030808d6 0%,#03080888 27%,transparent 68%),linear-gradient(0deg,#030808fb 0%,#030808a3 19%,transparent 43%,#03080852 100%); }
+.asylum-world-vignette { position:absolute; inset:0; opacity:0; background:linear-gradient(90deg,#030808d6 0%,#03080888 27%,transparent 68%),linear-gradient(0deg,#030808fb 0%,#030808a3 19%,transparent 43%,#03080852 100%); }
 .asylum-steps { position:relative; z-index:1; pointer-events:none; }
 .asylum-steps a,.asylum-steps button,.asylum-steps select { pointer-events:auto; }
 .asylum-step { position:relative; min-height:100svh; }

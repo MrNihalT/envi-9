@@ -11,7 +11,7 @@ import { sponsors } from "../data/sponsors";
 import type { Envi9Event } from "../data/types";
 import { displayPoster, known, posterDetailsConfirmed } from "../data/eventMeta";
 import { hallPosters } from "../data/hallPosters";
-import { buildWings, ROTUNDA_SPIN, WING_ROUTES } from "../scene/asylumWings";
+import { buildWings, ROTUNDA_SPIN, WING_ROUTES, type RoomId } from "../scene/asylumWings";
 import { DOOR_NORTH_Z, HALL_DOOR, type WingId } from "../scene/wings";
 import { createHallTour } from "../scene/hallTour";
 import { batchStaticScenery } from "../scene/staticScenery";
@@ -29,7 +29,8 @@ import { createPuddles, REFLECTED } from "../scene/puddles";
 import { createBloom } from "../scene/bloom";
 import { bowedPlane, cutoutTexture, CUTOFF, CUTOUT_ORDER, makeCutout } from "../scene/cutouts";
 import { contactShadows, contactShadowTexture, fitMoonShadow, type ContactSpot } from "../scene/softShadows";
-import { exposeLoop, loop } from "../scene/loopDirector";
+import { connectVignette, connectWorld, exposeLoop, HALL_DOOR as BACK_DOOR, loop, measured, onTick, worlds, YARD_WALK } from "../scene/loopDirector";
+import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -1767,12 +1768,19 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
   // Set inside the GSAP context; called when the wing prop changes.
   const travel = useRef<(id: WingId) => void>();
   useEffect(() => { travel.current?.(wing); }, [wing]);
+  const reducedMotion = usePrefersReducedMotion();
+  const scrim = useRef<HTMLDivElement>(null);
+  const vignette = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const stops = [connectVignette("hall", scrim.current!), connectVignette("shared", vignette.current!)];
+    return () => stops.forEach(stop => stop());
+  }, []);
   useGSAP((_context, contextSafe) => {
     const element = host.current;
     const journey = element?.closest<HTMLDivElement>(".asylum-journey");
     const hall = journey?.querySelector<HTMLElement>("#hall");
     const surface = canvas.current;
-    if (!journey || !hall || !element || !surface || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!journey || !hall || !element || !surface || reducedMotion) {
       announceSceneReady();
       return;
     }
@@ -1871,7 +1879,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     let reportedView: HallView = gallery.current.hallView;
     let handledViewRequest = gallery.current.viewRequest;
     const viewMotion = posterPose(1);
-    const state = { progress: 0, hallProgress: 0, hallScroll: 0, exitProgress: 0 };
+    const state = { progress: 0, hallProgress: 0, hallScroll: 0 };
     let lastScrollAt = 0;
     let hasCameraPose = false;
     const previousCamera = new THREE.Vector3();
@@ -1986,14 +1994,39 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       else ahead.sub(position).setY(0).normalize().multiplyScalar(10).add(position);
       look.copy(tourStartLook).lerp(ahead, THREE.MathUtils.smoothstep(s, 0, .2)).lerp(tourEndLook, THREE.MathUtils.smoothstep(s, .55, 1));
     };
+    /* Walking out of a side room by scrolling on. The way is fixed when the exit walk starts: back through the room's
+       doorway, into the hall, then to the back door. The scroll position alone says where on it the camera is, so
+       scrolling up leads back into the room. */
+    type Leaving = { room: RoomId; path: THREE.CatmullRomCurve3; from: THREE.Vector3; yaw: number; pitch: number; start: number; partial: boolean };
+    let leaving: Leaving | null = null;
+    /** Exit progress when the last walk into a room began, so a room opened a few pixels into the exit walk still opens. */
+    let tourExit = 0;
+    const gazeYaw = (from: THREE.Vector3, to: THREE.Vector3) => Math.atan2(from.x - to.x, from.z - to.z);
+    const leaveRoom = (from: THREE.Vector3, look: THREE.Vector3) => {
+      const room = tour.at as RoomId, route = WING_ROUTES[room].path, partial = tour.active;
+      tour.tween?.kill();
+      tour.tween = null; tour.active = false; tour.curve = null;
+      const inside = route.filter(point => Math.abs(point.x) > 5 && Math.abs(point.x) < Math.abs(from.x) - .4).reverse();
+      const points = [from.clone(), ...inside];
+      if (room === "rotunda" || Math.abs(from.x) < 5) points.push(new THREE.Vector3(0, 3.7, Math.min(from.z, route[0].z)));
+      points.push(new THREE.Vector3(BACK_DOOR.x, 2.65, -93.4));
+      const away = look.clone().sub(from);
+      leaving = {
+        room, partial, from: from.clone(), start: loop.exit < .03 ? 0 : loop.exit,
+        path: new THREE.CatmullRomCurve3(points, false, "centripetal"),
+        yaw: gazeYaw(from, look), pitch: Math.atan2(away.y, Math.hypot(away.x, away.z)),
+      };
+    };
+    const reportWing = (id: WingId) => { if (gallery.current.wing !== id) gallery.current.onWingChange(id); };
     const resetToHall = () => {
+      leaving = null;
       tour.tween?.kill();
       tour.tween = null;
       tour.active = false;
       tour.curve = null;
       tour.at = "hall";
       model.wings.setActive("hall");
-      if (gallery.current.wing !== "hall") gallery.current.onWingChange("hall");
+      reportWing("hall");
     };
     /* The archive cinema is built and its shaders compiled during idle time once the visitor nears the room
        selector, so the walk into the room does not stall on first entry. */
@@ -2020,17 +2053,17 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       const scheduleIdle = window.requestIdleCallback as typeof window.requestIdleCallback | undefined;
       prepareHandle = scheduleIdle ? scheduleIdle.call(window, run, { timeout: 1500 }) : window.setTimeout(run, 200);
     };
-    let renderFrame = 0, cameraDirty = true, walking = false;
+    let dirty = true, cameraDirty = true, walking = false, contextLost = false;
+    /** Set while the front is being prepared behind the covering courtyard; the observers report too late for that. */
+    let forced = false, frontDrawn: (() => void) | null = null;
+    const mayDraw = () => !disposed && (sceneVisible || forced) && !document.hidden;
     let previousGateAngle = NaN;
     /** Dev only: a fixed camera for before/after comparisons (see window.__arkham below). */
     let debugPose: { position: THREE.Vector3; look: THREE.Vector3 } | null = null;
     const draw = () => {
-      renderFrame = 0;
-      if (disposed || !sceneVisible || document.hidden || !shadersReady) return;
-      if (cameraDirty) {
-        setCamera(state.progress, walking);
-        cameraDirty = walking = false;
-      }
+      if (!mayDraw() || !shadersReady || contextLost) return;
+      dirty = false;
+      if (cameraDirty) poseCamera();
       if (debugPose) { camera.position.copy(debugPose.position); camera.lookAt(debugPose.look); }
       model.beforeDraw(camera);
       if (renderer.shadowMap.enabled && previousGateAngle !== model.leaves[0].rotation.y) {
@@ -2046,12 +2079,14 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         // Two frames later the textured view has been presented, not just queued.
         requestAnimationFrame(() => requestAnimationFrame(announceSceneReady));
       }
+      if (frontDrawn && texturesLoaded) { const drawn = frontDrawn; frontDrawn = null; drawn(); }
     };
-    // ScrollTrigger, the damped camera, and texture loading can all update in one frame.
-    // Queue one WebGL draw instead of rendering the same pose several times.
-    const render = () => {
-      if (disposed || !sceneVisible || document.hidden || renderFrame) return;
-      renderFrame = requestAnimationFrame(draw);
+    // ScrollTrigger, the damped camera, and texture loading can all ask for a picture in one frame.
+    // The loop director then draws it once, after every camera has moved.
+    const render = () => { dirty = true; };
+    const poseCamera = () => {
+      setCamera(state.progress, walking);
+      cameraDirty = walking = false;
     };
     const queueCamera = (walk = false) => {
       cameraDirty = true;
@@ -2095,14 +2130,37 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         target.copy(route.look);
         if (tour.at === "rotunda") target.sub(current).applyAxisAngle(yAxis, spin.yaw).add(current);
       }
-      if (state.exitProgress > 0) {
-        const exitX = model.exitDoor.position.x + 1.4;
-        const turn = THREE.MathUtils.smoothstep(state.exitProgress, 0, .55);
-        const approach = THREE.MathUtils.smoothstep(state.exitProgress, .45, 1);
-        current.lerp(start.set(exitX, 2.65, -93.4 - approach * 10), turn);
-        target.lerp(end.set(exitX, 2.65, -106), turn);
+      const exit = loop.exit;
+      if (exit > 0) {
+        if (tour.at !== "hall" && !leaving && (!tour.active || Math.abs(exit - tourExit) > .01)) leaveRoom(current, target);
+        // Steps through the door at the pace the courtyard is walked at, so nothing stops at the threshold.
+        const u = THREE.MathUtils.clamp((exit - .45) / .55, 0, 1);
+        const yardPace = YARD_WALK * measured.walk / Math.max(1, measured.directory);
+        const approach = (10 * u * u * (3 - 2 * u) + yardPace * .55 * u * u * (u - 1)) * THREE.MathUtils.lerp(.55, 1, THREE.MathUtils.smoothstep(waiting, 0, 1));
+        if (leaving) {
+          const s = THREE.MathUtils.smoothstep(exit, leaving.start, .6);
+          if (!leaving.partial && tour.at === "rotunda") leaving.yaw = gazeYaw(current, target);
+          leaving.path.getPointAt(s, current);
+          // Turns to face the way out, then to the back door. Both turns pass over the far end of the hall.
+          const side = leaving.room === "archive" ? -1 : 1;
+          let yaw = THREE.MathUtils.lerp(leaving.yaw, side * 1.15, THREE.MathUtils.smootherstep(exit, leaving.start, .24));
+          yaw = THREE.MathUtils.lerp(yaw, 0, THREE.MathUtils.smootherstep(exit, .26, .52));
+          const pitch = leaving.pitch * (1 - THREE.MathUtils.smoothstep(exit, leaving.start, .3));
+          current.z -= approach;
+          target.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(12).add(current);
+        } else {
+          const turn = THREE.MathUtils.smoothstep(exit, 0, .55);
+          current.lerp(start.set(BACK_DOOR.x, 2.65, -93.4 - approach), turn);
+          target.lerp(end.set(BACK_DOOR.x, 2.65, -106), turn);
+        }
+      } else if (leaving) {
+        const { room, partial, from } = leaving;
+        leaving = null;
+        if (partial) { current.copy(from); resumeRoom(room, from); }
       }
-      loop.backDoor = THREE.MathUtils.smoothstep(state.exitProgress, .34, .8);
+      if (leaving) reportWing(exit > .36 ? "hall" : leaving.room);
+      // Until the courtyard is ready to be seen the door stands on its chain, a hand's width open.
+      loop.backDoor = Math.min(THREE.MathUtils.smoothstep(exit, .34, .8), THREE.MathUtils.lerp(.07, 1, THREE.MathUtils.smoothstep(waiting, 0, 1)));
       model.exitDoor.rotation.y = 1.48 * loop.backDoor;
       // Warm sunset illumination reaches the original exterior, then fades into
       // the existing indoor lighting as the camera passes through the entrance.
@@ -2118,7 +2176,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       const fog = scene.fog as THREE.FogExp2;
       fog.color.copy(interiorFog).lerp(sunsetFog, dusk);
       fog.density = .005 - .002 * dusk + .012 * THREE.MathUtils.smoothstep(Math.abs(current.x), 8.6, 13);
-      element.style.setProperty("--arrival-light", String(dusk));
+      loop.indoors = 1 - dusk;
       lastLook.copy(target);
       if (hasCameraPose && walking) {
         const travel = previousCamera.distanceTo(current);
@@ -2128,9 +2186,9 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       previousCamera.copy(current);
       hasCameraPose = true;
       camera.lookAt(target);
-      element.toggleAttribute("data-entering-courtyard", state.exitProgress > .15);
-      element.toggleAttribute("data-through-exit", current.z < -101.8 && state.exitProgress > .7);
-      hall.toggleAttribute("data-leaving", state.exitProgress > .12);
+      // The door has left the view on every screen shape by here; all that is left of this canvas is the doorway's hole.
+      element.toggleAttribute("data-through-exit", exit > .7 && current.z < -103.3 && !!worlds.yard?.ready());
+      hall.toggleAttribute("data-leaving", exit > .12);
       const posterActive = progress > .98 && !inWing();
       const tabIndex = posterActive ? 0 : -1;
       if (surface.tabIndex !== tabIndex) surface.tabIndex = tabIndex;
@@ -2160,7 +2218,8 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (visible) queueCamera();
     };
     let visibilityKnown = false;
-    const visibilityObserver = new IntersectionObserver(([entry]) => {
+    const visibilityObserver = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];
       sceneVisible = entry.isIntersecting;
       // Opened scrolled past the scene (a link to #events, restored scroll): nothing 3D is on screen to wait for.
       if (!visibilityKnown && !sceneVisible) announceSceneReady();
@@ -2187,8 +2246,14 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     };
     let lastWingFrame = 0;
     let lastBatFrame = 0;
-    const tick = (time: number, deltaMs: number) => {
-      if (!sceneVisible || document.hidden) return;
+    /** 0 while the courtyard is still loading, 1 once it may be seen through the back door. */
+    let waiting = 0, seenExit = loop.exit;
+    const tick = (time: number, dt: number) => {
+      const open = worlds.yard?.ready() || worlds.yard?.failed() ? 1 : 0;
+      if (waiting !== open && loop.exit <= .3) waiting = open;
+      else if (waiting < open) { waiting = Math.min(1, waiting + dt / .9); queueCamera(); }
+      if (loop.exit !== seenExit) { seenExit = loop.exit; lastScrollAt = performance.now(); queueCamera(true); }
+      if (!sceneVisible || document.hidden) { if (cameraDirty && loop.exit > 0 && loop.exit < 1) poseCamera(); return; }
       tickClock(time);
       let exteriorDirty = model.drift(time);
       // The flock is only rendered while the exterior is in view, at up to 24 fps.
@@ -2207,7 +2272,6 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       if (state.progress >= .65 && !inWing()) {
         const pose = galleryPose();
         // One response rate keeps the camera's position and gaze in sync on slow frames.
-        const dt = Math.min(deltaMs, 50) / 1000;
         const yaw = THREE.MathUtils.damp(viewMotion.yaw, pose.yaw, 7, dt);
         const x = THREE.MathUtils.damp(viewMotion.x, pose.x, 7, dt);
         const z = THREE.MathUtils.damp(viewMotion.z, pose.z, 7, dt);
@@ -2221,7 +2285,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       }
       if (spinning()) {
         const yawTarget = spinTarget();
-        const next = THREE.MathUtils.damp(spin.yaw, yawTarget, 7, deltaMs / 1000);
+        const next = THREE.MathUtils.damp(spin.yaw, yawTarget, 7, dt);
         if (Math.abs(next - spin.yaw) > .00005) {
           spin.yaw = next;
           queueCamera();
@@ -2230,10 +2294,31 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
           else if (sponsorHover.pointerType === "touch") hideSponsorCard();
         }
       } else if (sponsorHover.index >= 0) hideSponsorCard();
+      if (cameraDirty) poseCamera();
     };
+    const drawIfNeeded = () => {
+      // Past the threshold the courtyard covers this canvas completely.
+      if (dirty && (loop.exit < 1 || forced || !worlds.yard?.ready())) draw();
+    };
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      surface.classList.remove("asylum-canvas-ready");
+      element.classList.add("asylum-world-no-webgl");
+      frontDrawn?.(); frontDrawn = null;
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      renderer.shadowMap.needsUpdate = true;
+      element.classList.remove("asylum-world-no-webgl");
+      surface.classList.add("asylum-canvas-ready");
+      queueCamera();
+    };
+    surface.addEventListener("webglcontextlost", onContextLost);
+    surface.addEventListener("webglcontextrestored", onContextRestored);
     const onIntroDone = () => { clockSecond = -1; nextClockCheck = 0; };
     window.addEventListener("envi9-intro-done", onIntroDone);
-    gsap.ticker.add(tick);
+    const offTicker = [onTick("hallPose", tick), onTick("hallDraw", drawIfNeeded)];
     const trackSponsorPointer = (event: PointerEvent) => {
       sponsorHover.pointerType = event.pointerType || "mouse";
       sponsorHover.x = event.clientX; sponsorHover.y = event.clientY; sponsorHover.inside = true;
@@ -2328,20 +2413,48 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
     });
     queueCamera();
 
-    ScrollTrigger.create({
-      trigger: hall, start: "bottom bottom", endTrigger: journey, end: "bottom bottom",
-      invalidateOnRefresh: true,
-      onUpdate: self => { state.exitProgress = loop.exit = self.progress; queueCamera(true); },
+    /** The page has jumped to the top: put everything the visitor can see there into its exact first state, and show it. */
+    const settleFront = () => new Promise<void>(resolve => {
+      forced = true;
+      const scrub = timeline.scrollTrigger;
+      scrub?.update();
+      scrub?.getTween()?.progress(1);
+      if (state.progress > 0) timeline.progress(0);
+      state.hallProgress = state.hallScroll = 0;
+      resetToHall();
+      resetSpin();
+      Object.assign(viewMotion, posterPose(1));
+      reportPoster();
+      model.neighborhood.setExteriorVisible(true);
+      renderer.shadowMap.needsUpdate = true;
+      model.setClock(new Date());
+      hasCameraPose = false;
+      const shown = () => requestAnimationFrame(() => requestAnimationFrame(() => { forced = false; resolve(); }));
+      if (contextLost || disposed) { shown(); return; }
+      frontDrawn = shown;
+      queueCamera();
     });
-    const goToWing = (id: WingId) => {
+    offTicker.push(connectWorld("hall", { camera, settleFront }));
+    /** Back in the room after turning round in the middle of the walk out: finish the walk in. */
+    const resumeRoom = (room: RoomId, from: THREE.Vector3) => {
+      tour.at = "hall";
+      goToWing(room, [from.clone(), ...WING_ROUTES[room].path.filter(point => Math.abs(point.x) > Math.abs(from.x) + .3)]);
+    };
+    const goToWing = (id: WingId, along?: THREE.Vector3[]) => {
+      // The selector follows the camera while a room is being left; that is not a wish to go anywhere.
+      if (leaving && id === (loop.exit > .36 ? "hall" : leaving.room)) return;
+      leaving = null;
       if (id === tour.at) return;
+      tourExit = loop.exit;
       // Wings open only from the hall view; earlier in the scroll the selector is not reachable anyway.
       if (id !== "hall" && state.progress < .98) { gallery.current.onWingChange("hall"); return; }
       tour.tween?.kill();
       model.wings.setActive(id);
-      const points = [camera.position.clone()];
-      if (tour.at !== "hall") points.push(...WING_ROUTES[tour.at].path.slice(0, -1).reverse());
-      if (id === "hall") {
+      const points = along ?? [camera.position.clone()];
+      if (along) tourEndLook.copy(WING_ROUTES[id as RoomId].look);
+      else if (tour.at !== "hall") points.push(...WING_ROUTES[tour.at].path.slice(0, -1).reverse());
+      if (along) { if (id === "rotunda") resetSpin(); }
+      else if (id === "hall") {
         const pose = hallPoseTarget();
         points.push(pose.position);
         tourEndLook.copy(pose.look);
@@ -2371,7 +2484,7 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
         },
       });
     };
-    travel.current = contextSafe ? contextSafe(goToWing) : goToWing;
+    travel.current = contextSafe ? contextSafe((id: WingId) => goToWing(id)) : id => goToWing(id);
     if (import.meta.env.DEV) {
       exposeLoop("hall", { camera, renderer, frame: draw });
       Object.assign(window, { __arkham: {
@@ -2388,7 +2501,6 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       travel.current = undefined;
       tour.tween?.kill();
       disposed = true;
-      cancelAnimationFrame(renderFrame);
       clearTimeout(prepareTimer);
       if (prepareHandle) {
         if ("cancelIdleCallback" in window) window.cancelIdleCallback(prepareHandle);
@@ -2396,7 +2508,10 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       }
       observer.disconnect();
       visibilityObserver.disconnect();
-      gsap.ticker.remove(tick);
+      offTicker.forEach(stop => stop());
+      surface.removeEventListener("webglcontextlost", onContextLost);
+      surface.removeEventListener("webglcontextrestored", onContextRestored);
+      exposeLoop("hall", undefined);
       window.removeEventListener("envi9-intro-done", onIntroDone);
       surface.removeEventListener("click", selectPoster);
       surface.removeEventListener("pointerdown", trackSponsorPointer);
@@ -2410,12 +2525,13 @@ export function AsylumScene({ viewRequest, hallView, hallPoster, wing, onViewCha
       model.dispose();
       renderer.dispose();
     };
-  }, { scope: host });
+  }, { scope: host, dependencies: [reducedMotion], revertOnUpdate: true });
 
   return <div className="asylum-world" ref={host} aria-hidden="true">
     <div className="asylum-exterior-plate" />
-    <canvas ref={canvas} className="asylum-canvas" role="button" tabIndex={-1} aria-label="Open wall poster details" />
-    <div className="asylum-world-vignette" />
+    <canvas key={reducedMotion ? "still" : "live"} ref={canvas} className="asylum-canvas" role="button" tabIndex={-1} aria-label="Open wall poster details" />
+    <div className="asylum-world-vignette" ref={scrim} />
+    <div className="loop-vignette" ref={vignette} />
     <div ref={hoverCard} className="sponsor-hover-card" hidden>
       <span className="sponsor-hover-kicker">ENVI 9 sponsor</span>
       <strong data-name />

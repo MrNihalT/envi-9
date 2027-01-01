@@ -1,53 +1,54 @@
 import { useEffect, useRef } from "react";
-import type { MutableRefObject } from "react";
 import { useLenis } from "lenis/react";
+import { isWalking, onTick, setIntent, startReturn } from "../scene/loopDirector";
+import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
-export function EstateReturn({ passage }: { passage: MutableRefObject<((arrive: () => void) => Promise<void>) | null> }) {
+/** A pause this long ends a gesture, momentum included (ms). */
+const REST = 180;
+/** A new gesture must cover this many pixels within this many milliseconds to count as meant. */
+const PUSH = 160, WINDOW = 700;
+
+/** The far door: a button for everyone, and for a wheel or trackpad a second, deliberate push at the bottom of the page. */
+export function EstateReturn() {
   const lenis = useLenis();
+  const reducedMotion = usePrefersReducedMotion();
   const button = useRef<HTMLButtonElement>(null);
 
-  const crossing = useRef(false);
-  async function returnToGate() {
-    if (crossing.current) return;
-    if (!passage.current || matchMedia("(prefers-reduced-motion: reduce)").matches) { arrive(); return; }
-    crossing.current = true;
-    try { await passage.current(arrive); }
-    finally { crossing.current = false; }
-  }
-
-  function arrive() {
-    const entrance = document.getElementById("main");
-    if (!entrance) return;
+  function jump() {
     history.replaceState(history.state, "", location.pathname + location.search);
-    entrance.focus({ preventScroll: true });
+    document.getElementById("main")?.focus({ preventScroll: true });
     if (lenis) lenis.scrollTo(0, { immediate: true, force: true });
     else window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   useEffect(() => {
-    const atGate = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-    const canReturn = () => atGate() && !matchMedia("(prefers-reduced-motion: reduce)").matches
-      && !document.querySelector('[aria-modal="true"], dialog[open]') && !lenis?.isStopped;
-    let lastReturn = -Infinity;
+    if (reducedMotion) return;
+    const atBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    let lastWheel = -Infinity, arrived = Infinity, began = 0, pushed = 0, armed = false;
     const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.deltaY <= 0) return;
-      if (crossing.current || performance.now() - lastReturn < 450) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
+      if (event.ctrlKey || !event.deltaY) return;
+      const now = performance.now(), rested = now - lastWheel >= REST;
+      lastWheel = now;
+      if (event.deltaY < 0 || isWalking() || lenis?.isStopped || now - arrived < REST || document.querySelector('[aria-modal="true"], dialog[open]')) {
+        armed = false; pushed = 0;
         return;
       }
-      if (canReturn()) {
-        lastReturn = performance.now();
-        event.stopImmediatePropagation();
-        event.preventDefault();
-        button.current?.click();
-      }
+      if (rested) { armed = true; began = now; pushed = 0; }
+      if (armed && now - began > WINDOW) { armed = false; pushed = 0; }
+      if (!armed) return;
+      pushed += event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? window.innerHeight : 1);
+      setIntent(pushed / PUSH);
+      if (pushed >= PUSH) { armed = false; pushed = 0; button.current?.click(); }
     };
-    window.addEventListener("wheel", wheel, { passive: false, capture: true });
-    return () => {
-      window.removeEventListener("wheel", wheel, true);
-    };
-  }, [lenis]);
+    const stop = onTick("state", () => {
+      if (!atBottom()) { arrived = Infinity; setIntent(0); return; }
+      if (arrived === Infinity) arrived = performance.now();
+      // The door falls shut again when the visitor stops pushing.
+      if (performance.now() - lastWheel > 250) setIntent(0);
+    });
+    window.addEventListener("wheel", wheel, { passive: true });
+    return () => { window.removeEventListener("wheel", wheel); setIntent(0); stop(); };
+  }, [lenis, reducedMotion]);
 
-  return <div className="estate-return"><button ref={button} onClick={returnToGate}>Enter the asylum gate ↗</button></div>;
+  return <div className="estate-return"><button ref={button} onClick={() => void startReturn(jump)}>Enter the asylum gate ↗</button></div>;
 }
